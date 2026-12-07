@@ -40,7 +40,7 @@ When the owner says "assign a nisse":
 2. **Check it can be worked on:** CI on `main` is green and GitHub is
    starting runs. Otherwise say in one line what the owner can do.
 3. **Remind the owner of any setting only they can change.** If
-   `nisse run open` reports that automatic branch deletion is off,
+   `nisse status` reports that automatic branch deletion is off,
    the keeper passes on the reminder and its steps as a tap
    question: "Done" or "Later". The run goes ahead either way, and
    the return report repeats the reminder while it is still off.
