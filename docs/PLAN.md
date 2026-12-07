@@ -185,7 +185,7 @@ module's doc.
 
 | Phase | What | Ends when |
 |---|---|---|
-| 0. Spikes | the twelve platform checks in [`trials`](modules/trials.md), on a throwaway repository the owner creates | each has a yes or no, and any no has changed the design |
+| 0. Spikes | the thirteen platform checks in [`trials`](modules/trials.md), on a throwaway repository the owner creates | each has a yes or no, and any no has changed the design |
 | 1. The core | `doc-model` and the whole `toolkit`, with unit tests. This repository gets its own index and rules | every subcommand passes its tests on a fixture, with no model involved |
 | 2. A thin slice end to end | the `helper` kit and the `keeper` | on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
 | 3. Antikron, adopted | `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
@@ -234,6 +234,7 @@ All dated 7 December 2026.
 | A helper weakens the checks it must pass | `nisse land` runs from the keeper's own checkout and refuses diffs to the kit, the hooks, CI and `CLAUDE.md` |
 | Review on every slice costs more than it catches | every slice's table shows what its review cost and found, so the owner can revisit D9 on figures |
 | Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, each asked first; the project's own rules stay in force |
+| A keeper conversation is more than the job needs | S13 and the Phase 2 comparison try the built-in scheduled task in its place. The kit, the docs and the gates are the same either way, so only the keeper skill is at stake |
 | Research figures marked "unverified" are wrong | none of them is load-bearing: each shaped a default that the first runs will measure |
 
 ## 10. Words

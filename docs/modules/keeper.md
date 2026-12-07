@@ -263,7 +263,7 @@ Proved by the Phase 2 trial and its forced-failure cases.
 | Decision | Why | Considered |
 |---|---|---|
 | The keeper runs a script and obeys it | Deterministic, cheap wakes; nothing to forget (principle 1) | An ordered list the keeper reasons through |
-| A lasting conversation, not a scheduled task per wake | Only a conversation can start sessions and receive pull-request events. The owner returns to one place. A scheduled task starts a whole new session each time (F5) | A fresh keeper session per GitHub event; a workflow script |
+| A lasting conversation, not a scheduled task per wake (to be confirmed by spike S13 and the Phase 2 comparison in [`trials`](trials.md)) | Only a conversation can start sessions and receive pull-request events. The owner returns to one place. A scheduled task starts a whole new session each time (F5) | A fresh keeper session per GitHub event; a workflow script |
 | One run per keeper conversation | A keeper's cost is what it holds times its wakes. A new run in a new conversation starts that at nothing | A keeper that lives across runs |
 | Events first, a 50-minute check-in under them | Background commands are lost when a session's worker restarts, which happened several times while this plan was written (F8). The check-in also keeps the cache warm | A background loop polling GitHub; a check-in at twice the median slice time |
 | One helper at a time | The limit that binds is usage, not time (I3). Parallel helpers add collisions and nothing else (R6, R21) | Starting the next slice while CI runs |

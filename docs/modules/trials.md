@@ -10,7 +10,7 @@ sources: []
 done_check: trial:spikes
 review: false
 slices:
-  - {id: 1, kind: build, title: "the twelve spikes", size: M, state: todo}
+  - {id: 1, kind: build, title: "the thirteen spikes", size: M, state: todo}
   - {id: 2, kind: build, title: "the structured fixture and the Phase 2 trial", size: M, state: todo, phase: 2}
   - {id: 3, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
   - {id: 4, kind: build, title: "the idea, rough-plan and messy fixtures; the Phase 4 and 5 trials", size: M, state: todo, phase: 4}
@@ -52,6 +52,7 @@ says.
 | S10 | Does a SubagentStop hook fire for the reviewer, and say which subagent it was? | the review record | the helper writes the record itself; the review stays an aid, not a gate, as designed |
 | S11 | Can a keeper read a helper's state (working, idle, failed), message it when idle, and end it? | `next --helper`, `recover` | liveness is judged by the last push and the 50-minute check-in |
 | S12 | Is a pull-request event delivered to a keeper that did not open the pull request? | the wake | as S3 |
+| S13 | Can a scheduled task stand in for the keeper? Each firing starts a fresh session whose whole prompt is "run `nisse next` and do what it prints": it lands the last green pull request, then builds one slice itself. Does it push without a prompt, and can it switch its own task off when the run's count is reached? | whether a keeper conversation is needed at all | the keeper stays, as designed |
 
 One thing cannot be spiked: how cached reads count toward the
 subscription's limits is not documented and cannot be read from
@@ -75,7 +76,7 @@ real runs will show how many slices fit in a limit window.
 | Phase | Trial | Passes when |
 |---|---|---|
 | 1 | unit tests of the toolkit, on the structured fixture and recorded API responses | all green in CI, with no model involved |
-| 2 | a run on the structured fixture | three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; two slices forced over a ceiling bring the analyst's pass, which names the cause; a second conversation takes over as keeper; every slice has its figures table |
+| 2 | a run on the structured fixture | three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; two slices forced over a ceiling bring the analyst's pass, which names the cause; a second conversation takes over as keeper; every slice has its figures table. If S13 was a yes, the same three slices are run again with a scheduled task in place of the keeper, and the cost and the failures of the two are set side by side for the owner |
 | 3 | antikron adopted, then one module built by a run | adopt changes only what it says; the module lands; its cost per module is set beside the old nisse's rounds for a module of like size |
 | 4 | start, on the idea and rough-plan fixtures; then a first real small project | the rubric passes; the rough plan is on the shelf whole; the fresh-conversation test passes |
 | 5 | shelve and align on a copy of antikron; convert on the messy fixture | antikron's issues are listed and nothing is changed; a verified map and pin tests exist before any change |
