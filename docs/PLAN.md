@@ -1,11 +1,11 @@
 # The plan to build the nisse
 
-Status: draft, 7 December 2026. Waiting on the owner's answers to §17.
-Companions: `IDEAS.md` (the owner's ideas, I1–I31), `RESEARCH.md`
+Status: draft, 7 December 2026. The owner's decisions are in §17.
+Companions: `IDEAS.md` (the owner's ideas, I1–I38), `RESEARCH.md`
 (what others do, R1–R15, and the borrowed ideas B1–B15).
 
 This plan is the design for the nisse itself. It follows its own rule
-(§5). Once the owner has answered §17, Phase 1 splits it into one owned
+(§5). With §17 decided, Phase 1 splits it into one owned
 doc per module of the nisse, under `docs/modules/`. After that, this
 file shrinks to the index of phases and points to those docs.
 
@@ -29,7 +29,7 @@ file shrinks to the index of phases and points to those docs.
 14. Never, whatever the settings say
 15. Talking to the owner
 16. The nisse's own repository, and how it is tested
-17. Questions for the owner
+17. The owner's decisions
 18. The build order
 19. Risks
 20. Words
@@ -149,7 +149,18 @@ helper can never read the keeper's instructions by mistake. Shared
 pieces (the templates, the scripts) live once in the nisse repository
 and are copied into each skill when it is packaged (§16).
 
-The keeper keeps its folklore name per project (I31).
+**Names** (I31, I32). The skills keep plain names. Each project gets
+a name from Scandinavian folklore that fits its work, and every
+conversation of that project carries it, followed by its role:
+
+- `<Name>-start`
+- `<Name>-keeper`
+- `<Name>-helper <n>`
+- `<Name>-analyst`
+
+For example, `Urvord-keeper` and `Urvord-helper 3` for antikron's
+firmware. No two projects share a name: the keeper checks the owner's
+conversation titles before it chooses one.
 
 ## 5. The document model
 
@@ -359,6 +370,14 @@ It runs with the owner present, asking its questions as tap questions
   are touched only through a decision.
 - **Check-up:** scores an existing structure against the quality rubric
   (§6.6) and proposes fixes. It changes nothing without the owner.
+  A project that already has its designs up front is checked this way.
+  Each design is analysed, and the owner is offered three choices: keep
+  it, adjust it, or convert it completely where it is far from §5.
+- **Just in time** (I34): a mode, not the default. It is for a project
+  whose modules are only stubs, or one whose finished designs need
+  adjusting. Designs are then written or redone as design pieces
+  during runs, each just before its module is built, so it sees what
+  the earlier builds settled.
 
 ### 6.2 Steps, for New
 
@@ -392,11 +411,19 @@ to a call (§15).
    request). Commands for work not built yet print "skipped: waits for
    <module>" (antikron's pattern). Wire in the docs gate. Write the CI
    workflow so it runs exactly the full check (B5).
-7. **Designs.** Write stubs for every module. Write full designs only
-   for the first one to three modules in build order. Later modules are
-   designed just in time, as design pieces in a run (§8.4), so their
-   designs see what the earlier builds settled. This is a question for
-   the owner (§17).
+7. **Designs, all of them, up front** (I33). Every module gets its
+   full design, all 17 sections, before any run builds. The owner is
+   present, so every question a design raises is answered now.
+   - The start conversation does not write 30 designs in its own
+     context, which would bloat it. It starts one design helper per
+     module, one at a time, each with a brief like a run's (§7.4).
+   - It batches the questions those helpers raise into tap questions
+     for the owner, four at a time.
+   - It writes the answers back into the docs.
+
+   A design can still change later. The run's settings (§7.2) offer a
+   review of the next modules' designs before building. A design that
+   needs adjusting is redone as a design piece (§8.4).
 8. **Settings.** Write `docs/NISSE.md`: the keeper's name and lore, the
    commands, the reading parts of large files, and what the project
    adds to the "never" list.
@@ -429,10 +456,10 @@ to a call (§15).
   docs onto the roles in §5.1. Where it already serves a role, it stays
   as it is and `docs/NISSE.md` names it. Only the gaps that cost usage
   or break statelessness are changed, each as a proposal to the owner.
-- **Kind E** (antikron and the old nisse). The conversion for antikron
-  is listed here, and each item goes to the owner. The owner's brother
-  designed this structure, so the owner may want to ask him first
-  (§17):
+- **Kind E** (antikron and the old nisse). The start nisse identifies
+  each issue and asks the owner before changing anything. Each question
+  gives the reason for the change and its figure (I37). The issues
+  already found in antikron:
   1. Move each module's part of `docs/ROUNDS.md` into section 17 of its
      module doc, then retire `ROUNDS.md`.
   2. Split the module docs that are too large, and the modules behind
@@ -500,7 +527,7 @@ A thin coordinator (I6, B1). It holds the run, not the project.
 1. **Find the project.** Attach and clone it if needed. Read
    `CLAUDE.md`, `docs/INDEX.md` and `docs/NISSE.md`. If the project has
    no nisse structure, say so in one line and offer the start nisse
-   with a tap question. A project with no keeper name takes one (I31).
+   with a tap question. A project with no name takes one (I31, I32).
 2. **Check the project can be worked on.** CI runs on `main` and is
    green. No branch holds unmerged work that the start-up step has not
    dealt with. GitHub actually starts runs (billing, minutes). A run is
@@ -514,8 +541,8 @@ A thin coordinator (I6, B1). It holds the run, not the project.
 
    "Change" asks the questions in §7.2, four to a call, with last run's
    answer marked as such.
-4. **Write the run's opening entry** in the run log (§7.6). Name this
-   conversation `<Name>: <Project> nisse`. Start the first helper.
+4. **Open the run's issue** (§7.6) and write its opening entry. Name
+   this conversation `<Name>-keeper`. Start the first helper.
    Start the daily analyst (§9.1).
 5. **Tell the owner in three lines** what it will do, what it will not,
    and where the return report will be.
@@ -524,9 +551,16 @@ A thin coordinator (I6, B1). It holds the run, not the project.
 
 Each setting is a tap question. The recommended answer comes first.
 
-- **How far:** the module in hand and the next one (recommended) ·
-  to the end of the current phase · until the run's budget is used ·
-  a set number of modules
+- **Modules this run** (the run's budget, I36): how many modules to
+  land. A module counts when it reaches `built`. Each answer is shown
+  with the remaining modules it would cover: 1 · 2 (recommended) · 3 ·
+  a number typed in
+- **Stop at the phase's end:** yes (recommended) · no, go on into the
+  next phase
+- **Designs before building** (I33): build them as they are
+  (recommended when the designs passed the rubric) · review the next
+  modules' designs with me first · redesign the next modules just in
+  time (§6.1)
 - **Questions for the owner:** take the recommended answer when it can
   be changed later, and list it for review (recommended when the plan
   is already full) · take only questions about how it works inside ·
@@ -538,8 +572,8 @@ Each setting is a tap question. The recommended answer comes first.
 - **Model for helpers:** the owner's choice. It never changes during
   the run (I27).
 - **Effort:** extra high (recommended) · high · medium · max
-- **The run's budget:** light, normal or heavy, as a share of the
-  week's usage. Shown with what is left this week
+- **Usage:** shown, not asked: what is left this week, and what the
+  modules chosen are estimated to cost (§7.5)
 - **Leave alone** (several): the next modules in the index, each with
   its one line
 
@@ -613,17 +647,15 @@ limit or a summary (B13). It is append-only. It holds:
 - the analyst's fixes;
 - stops and waits.
 
-Where it lives is a question for the owner (§17). The recommendation
-is one GitHub issue per run, labelled `nisse-run`, with one comment per
-entry:
+It lives in the project's own repository as an issue, one per run,
+labelled `nisse-run`, with one comment per entry (the owner, 7 Dec
+2026, I38). It is per project, like everything else, but it is kept
+out of the project's files:
 
 - it survives every conversation;
 - it is readable on a phone;
-- it needs no commit;
+- it needs no commit and starts no CI run;
 - the keeper writes to it with one `gh api` call.
-
-The other answer is a file on a `nisse-runs` branch that is never
-merged.
 
 What lasts past the run goes into `docs/NISSE.md` between runs, through
 the owner: the Tuning section and the settings.
@@ -689,10 +721,9 @@ keeper and never by a scheduled task or by another helper.
    not on a missing file. Then the code is written.
 2. **The quick check while working.** The full check runs once, last,
    inside the finish command (§11.2).
-3. **A review, if the project's settings ask for one for this size of
-   piece** (§11.4). One fresh-context review subagent checks the diff
-   against the acceptance lines, then for quality. There are at most
-   two review cycles.
+3. **A fresh review, every piece** (§11.4, I35). A review subagent with
+   a fresh context checks the diff against the acceptance lines, then
+   for quality. There are at most two review cycles.
 4. **Measure once.** Every figure the doc needs is measured in one
    script.
 5. **Write the module doc, once** (§5.3): sections 8, 12, 13 and 14 as
@@ -884,11 +915,10 @@ and the owner's own rule):
 | Red it could not fix | Three consecutive failures of the same check in one piece: the helper stops trying. It writes the diagnosis (what it tried, the error in one line), pushes the branch, and tells the keeper. The keeper defers the piece, starts the analyst, and moves on to the next piece in the index that does not depend on it. A failure in the environment (CI not starting, a usage limit) does not count (B6). |
 | Flaky CI | A red on CI that passed locally: the keeper reruns the failed jobs once (`gh run rerun --failed`). Green on the rerun: it merges, and logs the test as flaky in `DEFECTS.md` with a fix-by date. The next fix piece makes it deterministic. Red again: it counts as a real red. A test is never skipped or quarantined without the owner (B8). |
 
-### 11.4 A fresh reviewer, where it pays
+### 11.4 A fresh reviewer, on every piece
 
-Optional for each project, and a question for the owner (§17). After
-the code passes and before the finish command, one subagent with a
-fresh context gets:
+The owner chose this for every piece (I35). After the code passes and
+before the finish command, one subagent with a fresh context gets:
 
 - the diff;
 - the module's acceptance lines and decisions;
@@ -896,10 +926,11 @@ fresh context gets:
 
 It returns a short list: first, any acceptance line not met; then
 quality problems ranked by severity. The helper fixes what is real.
-There are at most two cycles. The recommended default is to review
-every L piece, every M piece that touches a public interface, and
-none of the S pieces. A review costs a fraction of a piece; the rework
-it prevents costs a whole one (R2b, R9).
+There are at most two cycles. A design piece is reviewed too, against
+§5.2 and the rubric. A review costs a fraction of a piece; the rework
+it prevents costs a whole one (R2b, R9). The analyst reports what the
+reviews cost and what they caught, so the owner can revisit this choice
+on figures.
 
 ## 12. GitHub: who waits, and how
 
@@ -920,9 +951,11 @@ plan keeps it. Here is why, and how to make it cheaper still.
   moment the checks pass. The keeper only learns that it happened, and
   CI runs once per pull request. This needs GitHub Pro (or Team) for a
   private repository. On Free, auto-merge and required checks exist
-  only for public repositories (R12). So: on Pro, the start nisse
-  turns on auto-merge and a ruleset that requires the full check. On
-  Free, the keeper does the gating itself: the background watch, then
+  only for public repositories (R12). GitHub does not show the plan to
+  a session, so the start nisse finds out by trying. It turns on
+  auto-merge for the repository and adds a ruleset that requires the
+  full check. If GitHub accepts both, GitHub does the merging. If it
+  refuses, the keeper does the gating itself: the background watch, then
   `gh pr merge --merge --match-head-commit <sha>`, so a commit pushed
   after the checks started can never be merged unchecked.
 - **`main` has moved since the pull request was opened.** The keeper
@@ -952,9 +985,8 @@ The owner's choice: wait for the reset and go on with the same model
   3. If the helper's context is past the fresh-helper threshold, the
      keeper starts a fresh helper instead.
 - **The weekly limit:** wait for the reset as well, as the owner chose.
-  The return report says how long the run waited. The run's own budget
-  (§7.2) still applies. A run that has used its share of the week stops
-  even if the account still has usage.
+  The return report says how long the run waited. The run still stops
+  at its number of modules (§7.2).
 - **The model is never changed** (I27).
 
 ## 14. Never, whatever the settings say
@@ -1051,29 +1083,20 @@ owner's account, the way the current `nisse` skill was. The old `nisse`
 skill stays until the new family has passed its real trial. Then it is
 replaced.
 
-## 17. Questions for the owner
+## 17. The owner's decisions
 
-These will be asked as tap questions, not answered here.
+Asked as tap questions on 7 December 2026.
 
-1. **GitHub plan.** Pro (auto-merge, §12) or Free (the keeper gates
-   merges)?
-2. **Where the run log lives** (§7.6). A GitHub issue per run
-   (recommended), or a branch that is never merged?
-3. **Designing ahead** (§6.2 step 7). Stubs for every module and full
-   designs just in time (recommended), or every design written at the
-   start?
-4. **A fresh reviewer** (§11.4). Risk-based (recommended), always, or
-   never?
-5. **Skill names.** `nisse-start`, `nisse`, `nisse-helper`,
-   `nisse-analyst` (recommended), or folklore names for each role?
-6. **Antikron's conversion** (§6.4). Ask your brother first
-   (recommended, since he designed it), convert now, or leave antikron
-   on the old nisse until the new one is proven?
-7. **Projects with a reviewer.** Should the nisse ask for a human
-   review of the plan and module designs before building, as HumanLayer
-   does (R7)? Never, only for the architecture, or for every design?
-8. **The run's budget.** Measured as a share of the week's usage
-   (recommended), or as a number of modules or rounds?
+| # | Question | Decision |
+|---|---|---|
+| 1 | GitHub plan | Not known. The start nisse tries to turn on auto-merge and a ruleset, and the keeper gates merges itself if GitHub refuses (§12) |
+| 2 | Where the run log lives | An issue in the project's own repository, one per run (§7.6, I38) |
+| 3 | Designing ahead | Every design up front, with the option to revisit at the start of a run. An existing up-front design is analysed and then adjusted or converted. Just in time is a mode for stubs and for redesigns (§6.1, §6.2, §7.2, I33, I34) |
+| 4 | A fresh reviewer | On every piece (§11.4, I35) |
+| 5 | Names | Plain skill names. Each project's conversations are `<folklore name>-<role>` (§4, I32) |
+| 6 | Antikron | The start nisse identifies the issues and asks the owner before any change, giving its reasons. Not the owner's brother (§6.4, I37) |
+| 7 | Human review of plans | Covered by 3: the owner is present for every design at the start |
+| 8 | The run's budget | A number of modules (§7.2, I36) |
 
 ## 18. The build order
 
@@ -1082,14 +1105,14 @@ become the nisse repository's own module docs in Phase 1.
 
 | Phase | Modules | Ends when |
 |---|---|---|
-| 0. Decisions | — | §17 answered. IDEAS and PLAN updated |
+| 0. Decisions | — | done, 7 December 2026 (§17) |
 | 1. Foundations | `repo` (the layout, CLAUDE.md, CI) · `templates` (the project doc set, the module doc, NISSE.md) · `docs-check` (the gate, with tests) · `measure` (sizes and token estimates for reading lists) | the docs gate passes on the nisse repository itself and on a fixture, with tests green in CI |
 | 2. The helper | `helper` (skill) · `wait-scripts` | a helper, started by hand with a brief, builds one round on a fixture: reads once, tests first, finish command, module doc written once, pull request. Usage recorded |
 | 3. The keeper | `keeper` (skill) · `run-log` · `estimates` · `return-report` | a keeper runs three pieces on a fixture across one simulated usage wait, merges each on green, defers a piece forced red, and writes the return report with tap questions |
 | 4. The start nisse | `start-new` · `start-convert` · `rubric` | start turns the idea fixture and the rough-plan fixture into structures that pass the rubric (§6.6). The fresh-conversation test passes. Convert passes on the messy fixture and on a copy of antikron, without touching the real repository |
 | 5. The analyst | `analyst` (skill) · `daily-report` | an overrun forced on a fixture triggers a diagnosis with figures, and a brief fix appears in the next helper's brief. The daily report posts to the run's issue |
 | 6. Evals and trials | `evals` | the evals pass with the skills and fail without them where they should. A real trial on one module beats the old figures in usage per landed module, with first-pass green at least as high |
-| 7. Roll-out | `package` | the skills are uploaded. The old skill is retired. Antikron moves over, if the owner agreed (§17.6) |
+| 7. Roll-out | `package` | the skills are uploaded. The old skill is retired. The start nisse's check-up has run on antikron and the owner has decided each issue (§6.4) |
 
 Phases 2 and 3 come before 4 on purpose. The run machinery can be
 tried on the fixtures' hand-made structure, and the start nisse then

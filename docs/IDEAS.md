@@ -64,7 +64,7 @@ Last reviewed: 7 December 2026.
 |---|---|---|---|
 | I23 | All checks run and pass at the end of each component. | kept | PLAN §11 |
 | I24 | Check loops get fixed as they are found. The four kinds seen: re-running tests, waiting on CI, red checks it could not fix, flaky CI. | kept: each has a built-in rule | PLAN §11.3 |
-| I25 | Would it be more efficient for the keeper to wait on GitHub's checks? | open, with a recommendation: the keeper does wait, never the helper. Better still, GitHub's auto-merge waits for everyone at no token cost, where the repository allows it. | PLAN §12 |
+| I25 | Would it be more efficient for the keeper to wait on GitHub's checks? | kept: the keeper waits, never the helper, in a background command that costs nothing while it runs. Where GitHub allows auto-merge, GitHub does the waiting. The plan is not known, so the start nisse tries to turn auto-merge on (§17). | PLAN §12 |
 
 ## Usage and limits
 
@@ -80,4 +80,18 @@ Last reviewed: 7 December 2026.
 | I28 | Every question to the owner is tap-to-answer. No "answer like 1a 2c". | kept (owner, 7 Dec 2026) | PLAN §15 |
 | I29 | Starting a run: show the last run's settings, one tap to go, or tap to change them. | kept (owner, 7 Dec 2026) | PLAN §7.1 |
 | I30 | A report the owner reads when they come back: what landed, what it cost, what is waiting on them. | kept, renamed "the return report" | PLAN §7.7 |
-| I31 | Each project's keeper has a name from Scandinavian folklore that fits its work. | kept (from the earlier skill) | PLAN §7.1 |
+| I31 | Each project's keeper has a name from Scandinavian folklore that fits its work. | changed by I32: the name belongs to the project, and every conversation of that project carries it | PLAN §4, §7.1 |
+
+## Decisions of 7 December 2026
+
+The owner's answers to the plan's questions (PLAN §17).
+
+| # | Idea | Status | Where in the plan |
+|---|---|---|---|
+| I32 | Plain skill names, plus folklore: each project's conversations are named `<folklore name>-<role>` (`Urvord-keeper`, `Urvord-helper 3`) instead of "nisse-keeper". | kept | PLAN §4 |
+| I33 | Every design is written up front. A questionnaire at the start of a run can revisit designs. A project that already has up-front designs gets them analysed, then adjusted, or converted completely where they fall short. | kept | PLAN §6.1, §6.2 step 7, §7.2 |
+| I34 | Designing just in time is a mode: for projects that have only stubs, and for adjusting a design that already exists. | kept | PLAN §6.1 |
+| I35 | A fresh reviewer checks every piece before its pull request. | kept | PLAN §8.3, §11.4 |
+| I36 | A run's budget is a number of modules. | kept | PLAN §7.2 |
+| I37 | For antikron: identify the issues and ask the owner before changing anything, giving the reasons. The owner decides, not their brother. | kept | PLAN §6.4 |
+| I38 | The run log is per project, in the project's own repository: an issue, so it stays out of the project's files. | kept | PLAN §7.6 |
