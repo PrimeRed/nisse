@@ -12,7 +12,7 @@ so the plan is also the first test of that format.
 
 Companions:
 
-- `IDEAS.md`: the owner's ideas, I1–I51, and where each landed.
+- `IDEAS.md`: the owner's ideas, I1–I53, and where each landed.
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
@@ -190,7 +190,7 @@ module's doc.
 | 2. A thin slice end to end | the `helper` kit and the `keeper` | on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
 | 3. Antikron, adopted | `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
 | 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
-| 5. The rest of adapt | shelve, align, convert, re-plan, upgrade | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned |
+| 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
 | 6. Roll-out | packaging, retiring the old skill | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
 
 After roll-out, one part is switched off on a fixture every few
@@ -227,6 +227,8 @@ All dated 7 December 2026.
 | D22 | A run can be undone with one command, on the owner's word |
 | D23 | Setup installs two standard scans: committed secrets, and dependencies with known flaws. New dependencies are listed in the return report |
 | D24 | Risky changes are marked "worth showing a coder" in the return report, with a summary to forward. The mark never blocks |
+| D25 | The keeper and tidy-up slices run on a lighter model. Design, build, fix, review and the analyst's thinking stay on the model the owner chooses, fixed for the run |
+| D26 | The extras (D20–D24) are built after the antikron trial, not with the core |
 
 ## 9. Risks
 

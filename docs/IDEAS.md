@@ -70,7 +70,7 @@ Last reviewed: 7 December 2026, against the third draft of the plan.
 | # | Idea | Status | Where |
 |---|---|---|---|
 | I26 | When the model hits a usage limit, wait for the reset and go on with the same model. | kept (D3) | keeper |
-| I27 | Never change the helpers' model from the one the owner chose. | kept. A switch would also break the cache | keeper |
+| I27 | Never change the helpers' model from the one the owner chose. | kept for all work that needs judgment, and no model changes during a run. The keeper and tidy-up slices may run on a lighter model, by the owner's choice (D25) | keeper |
 
 ## Talking to the owner
 
@@ -115,6 +115,8 @@ Last reviewed: 7 December 2026, against the third draft of the plan.
 | I49 | Undo a run. | kept (D22): `nisse revert`, on the owner's word | toolkit, keeper |
 | I50 | Security basics: scans for committed secrets and risky dependencies; new dependencies listed. | kept (D23) | start, adapt, toolkit |
 | I51 | A coder's-eyes flag on risky changes, with a summary to forward. | kept (D24): advice, never a block | toolkit, keeper |
+| I52 | A lighter model for the roles that only follow a script. | kept (D25): the keeper and tidy-up slices | keeper, toolkit |
+| I53 | Checks that are quiet when they pass; screenshots taken by one command, not improvised. | kept | toolkit, start, helper |
 
 A usage brake per slice was also suggested and not taken up. The
 analyst's pass on two flagged slices in a row is the nearest thing

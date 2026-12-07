@@ -15,6 +15,7 @@ slices:
   - {id: 3, kind: build, title: "next and begin", size: M, state: todo}
   - {id: 4, kind: build, title: "finish and land, on GitHub's REST API", size: M, state: todo}
   - {id: 5, kind: build, title: "measure and report", size: M, state: todo}
+  - {id: 6, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
 ---
 
 # toolkit: the `nisse` command
@@ -40,6 +41,9 @@ through `gh api` (REST only: GraphQL is blocked in cloud sessions,
 F9). Every subcommand can be run twice safely. Output is short: at
 most about 40 lines, with detail written to a file whose path is
 printed. Every failure says what went wrong and what to do next.
+When it runs a project's checks it passes on failures and one
+summary line only: a screen of "passed" would be paid for again on
+every later step.
 
 | Subcommand | Used by | Does |
 |---|---|---|
@@ -112,6 +116,9 @@ slice, is not left alone by the settings, and:
 - **fix:** a defect line from `docs/QUEUE.md` that the run's settings
   took in, for a module that is `building` or `built`;
 - **garden:** always.
+
+A `start` action names the model the slice gets: the lighter one
+for a garden slice, the owner's for every other kind (D25).
 
 Modules are taken by `phase`, then `order`. Building comes first.
 When the run's count of modules is reached, the design slices for the

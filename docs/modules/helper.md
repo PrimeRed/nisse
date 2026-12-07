@@ -12,6 +12,7 @@ review: false
 slices:
   - {id: 1, kind: build, title: "the helper skill and the reviewer", size: S, state: todo}
   - {id: 2, kind: build, title: "the hooks, with tests", size: S, state: todo}
+  - {id: 3, kind: build, title: "screenshots through the project's command", size: S, state: todo, phase: 5}
 ---
 
 # helper: what runs inside a helper
@@ -95,7 +96,7 @@ a diff that touches the protected paths (see
 | fix | a red check or a queued defect put right; the cause recorded in the module's Built section | yes |
 | pin | tests that capture what existing code does, before anyone changes it (see [`adapt`](adapt.md)) | yes |
 | release | the version, the changelog and whatever else a release needs inside the repository. Publishing itself is the keeper's (see [`keeper`](keeper.md)) | yes |
-| garden | docs brought back in line with the code | no |
+| garden | docs brought back in line with the code. It runs on the lighter model (D25) | no |
 
 The run's "May do" setting uses the same six words.
 
@@ -124,12 +125,14 @@ context (R17, R21).
 
 ### Showing the work (D20)
 
-For a module with anything to look at, the helper takes screenshots
-of the finished slice doing what its acceptance lines say, using the
-browser already installed in a cloud session or the project's own
-screenshot command from `docs/NISSE.md`. They are saved under
-`docs/shots/<module>/`, replacing the last set, and the module doc's
-Built entry links them. A module with nothing to see skips this.
+For a module with anything to look at, `nisse finish` runs the
+project's screenshot command from `docs/NISSE.md` when the module's
+last slice lands. The command is written once, at setup, and the
+helper does not improvise screenshots itself: done by hand, they
+would cost several steps at the point where a helper holds the most
+context. The pictures are saved under `docs/shots/<module>/`,
+replacing the last set, and the module doc's Built entry links them.
+A module with nothing to see skips this.
 
 ### After the pull request
 

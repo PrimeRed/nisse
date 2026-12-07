@@ -64,13 +64,10 @@ The smallest step that lets a keeper run the project.
    its own size limits, where its docs live. The check enforces the
    project's format, not the nisse's.
 5. Add `nisse check` and `nisse done-checks` to the project's CI.
-6. Offer the two security scans (secrets, dependencies) and a
-   walkthrough test for the current phase, each as a tap question,
-   since each adds to the project's CI (D21, D23).
-7. Ask the owner to turn on "Automatically delete head branches",
+6. Ask the owner to turn on "Automatically delete head branches",
    with the steps for a browser, since a session cannot change the
    setting or delete a merged branch itself (F9, F16).
-8. Land it with `nisse land --setup`. A run can now be assigned.
+7. Land it with `nisse land --setup`. A run can now be assigned.
 
 The project keeps its reading rule, its gates and its hand-over
 format. If its instructions say "read these four documents first",
@@ -108,6 +105,10 @@ with the skill files the note and links it, in a minute or two.
    figure, and what the change would be. Nothing changes without a
    yes.
 3. Each yes is its own pull request, so each can be undone alone.
+4. Four additions are always offered, each as its own question,
+   since each adds to the project's checks or settings: the two
+   security scans (D23), a walkthrough test for the current phase
+   (D21), a screenshot command (D20), and quiet checks.
 
 For antikron, the issues already seen, to be put to the owner one by
 one (D5, D16). None is part of Adopt.

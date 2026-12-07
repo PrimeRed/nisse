@@ -13,6 +13,7 @@ slices:
   - {id: 1, kind: build, title: "assigning a run, and the wake", size: M, state: todo}
   - {id: 2, kind: build, title: "usage limits, recovery and closing", size: S, state: todo}
   - {id: 3, kind: build, title: "publishing, and the return report with its tap questions", size: S, state: todo}
+  - {id: 4, kind: build, title: "undo a run; screenshots and the coder's summary in the report", size: S, state: todo, phase: 5}
 ---
 
 # keeper: the skill that runs a run
@@ -46,8 +47,12 @@ When the owner says "assign a nisse":
    the return report repeats the reminder while it is still off.
 4. **Settings, as last time** (D6). One tap question shows the last
    run's settings: "Go", "Change some" or "Change all".
-5. **Open the run issue** (`nisse run open`) with the settings and
-   this conversation's id. Rename this conversation `<Name>-keeper`.
+5. **Open the run issue** (`nisse run open`) with the settings.
+   If the keeper is to run on the lighter model (D25), start it now
+   as a session of its own on that model, named `<Name>-keeper`,
+   write its id into the run issue, and tell the owner the return
+   report will be there. Otherwise this conversation is the keeper
+   and takes that name.
 6. **Tell the owner in three lines** what it will do, what it will
    not, and that the return report will be here. Then take the first
    wake.
@@ -71,7 +76,14 @@ Each is a tap question, recommended answer first.
 - **Choices about what the user sees:** park them for me
   (recommended) · take the recommended answer when it can be undone,
   and list it for review.
-- **Model for helpers:** the owner's choice, fixed for the run.
+- **Model for building and review:** the owner's choice, fixed for
+  the run. Design, build, fix, pin and release slices, the reviewer
+  and the analyst's pass all use it.
+- **Model for the keeper and tidy-up** (D25): a lighter one
+  (recommended) · the same as above. The keeper only runs a script
+  and obeys it, and a garden slice only brings docs back in line.
+  `nisse next` says which of the two a slice gets, so the keeper
+  never chooses.
 - **Effort:** high (recommended) · extra high · medium.
 - **Leave alone** (several): the next modules, each with its one
   line.
@@ -218,7 +230,8 @@ says what `main` now holds. Only the owner can ask for this.
 
 ### Never
 
-- Change the helpers' model.
+- Change a model during a run, or give a slice a different model
+  from the one `nisse next` names.
 - Merge without a green run on the exact commit.
 - Skip, weaken or rerun-until-green a check.
 - Raise a limit, or restart a closed run, without the owner.
@@ -282,6 +295,7 @@ Proved by the Phase 2 trial and its forced-failure cases.
 | A lasting conversation, not a scheduled task per wake (to be confirmed by spike S13 and the Phase 2 comparison in [`trials`](trials.md)) | Only a conversation can start sessions and receive pull-request events. The owner returns to one place. A scheduled task starts a whole new session each time (F5) | A fresh keeper session per GitHub event; a workflow script |
 | One run per keeper conversation | A keeper's cost is what it holds times its wakes. A new run in a new conversation starts that at nothing | A keeper that lives across runs |
 | Events first, a 50-minute check-in under them | Background commands are lost when a session's worker restarts, which happened several times while this plan was written (F8). The check-in also keeps the cache warm | A background loop polling GitHub; a check-in at twice the median slice time |
+| A lighter model for the keeper and tidy-up | The keeper makes no decisions: a script does. Paying for the strongest model on every wake buys nothing. The work that needs judgment keeps the owner's model (D25) | One model for everything |
 | One helper at a time | The limit that binds is usage, not time (I3). Parallel helpers add collisions and nothing else (R6, R21) | Starting the next slice while CI runs |
 | The budget is a count of modules | The owner's choice (D11). Usage is shown, not asked | A share of weekly usage |
 | The keeper publishes, not the helper | A helper's session lacks the owner's connectors | A publish step inside a release slice |

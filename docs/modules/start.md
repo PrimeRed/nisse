@@ -60,9 +60,13 @@ ends when a run could begin.
    check, which includes `nisse check` and `nisse done-checks`. A
    pull request that changes only docs takes a quick path. Fast,
    clear checks are what let a helper correct itself cheaply (R20).
+   Every check is quiet when it passes: failures and one summary
+   line, nothing else.
    The full check also gets two standard free scans, chosen for the
    stack: one for secrets committed by mistake and one for
    dependencies with known flaws (D23).
+   Where the product has a screen, one screenshot command is
+   written and recorded in `docs/NISSE.md` (D20).
 7. **The kit** is installed and `nisse check` is green.
 8. **The first phase is designed** (D15), with the owner there to
    answer. See below.
@@ -130,7 +134,8 @@ A structure passes when:
 6. every rule names its check or says "prose only";
 7. each decision has one home;
 8. every open question is ready to tap;
-9. the checks are fast and fail clearly, and include the secret
+9. the checks are fast, quiet when they pass and clear when they
+   fail, and include the secret
    scan and the dependency scan;
 10. the kit is installed, its checksums hold and its hooks pass
     their tests;
