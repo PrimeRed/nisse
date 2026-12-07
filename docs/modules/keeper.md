@@ -39,11 +39,16 @@ When the owner says "assign a nisse":
    tap question.
 2. **Check it can be worked on:** CI on `main` is green and GitHub is
    starting runs. Otherwise say in one line what the owner can do.
-3. **Settings, as last time** (D6). One tap question shows the last
+3. **Remind the owner of any setting only they can change.** If
+   `nisse run open` reports that automatic branch deletion is off,
+   the keeper passes on the reminder and its steps as a tap
+   question: "Done" or "Later". The run goes ahead either way, and
+   the return report repeats the reminder while it is still off.
+4. **Settings, as last time** (D6). One tap question shows the last
    run's settings: "Go", "Change some" or "Change all".
-4. **Open the run issue** (`nisse run open`) with the settings and
+5. **Open the run issue** (`nisse run open`) with the settings and
    this conversation's id. Rename this conversation `<Name>-keeper`.
-5. **Tell the owner in three lines** what it will do, what it will
+6. **Tell the owner in three lines** what it will do, what it will
    not, and that the return report will be here. Then take the first
    wake.
 

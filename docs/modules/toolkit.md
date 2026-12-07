@@ -177,9 +177,8 @@ cannot change the gate it passes through.
    prints `wait`.
 6. Merges with the head commit's hash as a guard, so a commit pushed
    after the checks ran cannot be merged. It leaves the branch: a
-   session cannot delete one (F16). The owner can turn on GitHub's
-   "Automatically delete head branches" setting once, in a browser,
-   and start and adapt give the steps.
+   session cannot delete one (F16). GitHub deletes it instead, once
+   the owner has turned on "Automatically delete head branches".
 7. Logs the landing, with the count of test lines the diff removed,
    for the return report.
 
@@ -215,6 +214,16 @@ short thinking pass over these figures, which the keeper calls (see
 
 Dollar cost comes from the keeper, which reads it from the helper's
 session and passes it to `nisse log landed`.
+
+### Reminders for settings only the owner can change
+
+A session cannot change a repository's settings (F9), but it can
+read them. `nisse run open` and `nisse status` read whether
+"Automatically delete head branches" is on. While it is off, they
+print a one-line reminder with the steps for a browser, and the
+count of merged branches left behind. The reminder stops by itself
+when the setting is on. Any later setting of this kind is handled
+the same way: read it, remind, never try to change it.
 
 ### The kit's integrity
 
@@ -255,9 +264,12 @@ when the last slice lands.
    `nisse land` SHALL do nothing more the second time.
 10. WHEN a kit file differs from its checksum, `nisse check` SHALL
     fail and name the file.
-11. Every failure message SHALL name the file or step, the rule, and
+11. WHEN "Automatically delete head branches" is off,
+    `nisse run open` SHALL print the reminder with its steps, and
+    SHALL NOT print it once the setting is on.
+12. Every failure message SHALL name the file or step, the rule, and
     the fix.
-12. No subcommand SHALL call GitHub's GraphQL API or change a
+13. No subcommand SHALL call GitHub's GraphQL API or change a
     repository's settings.
 
 Each is proved by unit tests against a fixture repository and

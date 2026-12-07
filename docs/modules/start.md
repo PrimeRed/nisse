@@ -134,8 +134,11 @@ A structure passes when:
 
 A cloud session cannot change a repository's settings (F9), and
 probably cannot create one (F15). The owner creates the repository. Where a setting would help,
-such as protecting `main`, start gives the owner the steps for a
-browser. None is required.
+start gives the owner the steps for a browser and asks, as a tap
+question, whether it is done. One is always asked for: "Automatically
+delete head branches", since the nisse cannot delete a merged branch
+itself (F16). Protecting `main` is offered too. None is required, and
+the keeper reminds the owner at each run until the first is on.
 
 ## 3. Interface
 
