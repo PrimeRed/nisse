@@ -38,7 +38,8 @@ telling a helper how to build. A module doc says what and why.
 | `docs/ARCHITECTURE.md` | the components, the contract every module meets, what the build refuses | start; a decision | about 16 KB |
 | `docs/RULES.md` | each rule with the check that enforces it, or "prose only" | start; the owner | about 8 KB |
 | `docs/QUEUE.md` | new ideas, discoveries outside a slice, open defects. A defect line names its module. A line leaves when it is routed | anyone | open lines only |
-| `docs/NISSE.md` | the stable settings: the project's name, its setup, quick and full commands, its publish steps, extra doc sections, and the medians from past runs | start or adapt; `nisse run close` for the medians | about 4 KB |
+| `docs/NISSE.md` | the stable settings: the project's name, its setup, quick and full commands, its publish steps, its screenshot command, the paths that count as sensitive, who to show risky changes to, extra doc sections, and the medians from past runs | start or adapt; `nisse run close` for the medians | about 4 KB |
+| `docs/shots/<module>/` | the newest screenshots of each module that has something to look at. Each slice replaces the last set | the helper | images only |
 | `docs/sources/` | the shelf (below) | the owner, through start or adapt | no cap |
 
 A run's own answers (how many modules, what it may do) are not in a
@@ -146,6 +147,12 @@ report says what is held and by what.
 
 ### How a module doc changes
 
+- **Each phase ends with a walkthrough module** (D21). Its kind is
+  `walkthrough`, it depends on every module of its phase, and its
+  done-check is one test that uses the product the way a person
+  would, across those modules. A phase is not finished until it is
+  built, so "every module passes alone" can never stand in for "the
+  product works".
 - **Stubs for all, designs one phase ahead** (D15). Every module has
   a stub from the start. Full designs exist for the phase being built
   and the one after it. Each run ends by designing what comes next.

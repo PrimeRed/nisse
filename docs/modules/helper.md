@@ -76,7 +76,7 @@ needed, and through the owner (principle 9).
 | Tier | Examples | What the helper does |
 |---|---|---|
 | Always | run the checks; write tests first; keep the module doc true | does it |
-| Decide and log | a choice inside the module that can be undone later | takes the recommended answer, records it in Decisions as "taken, for review", and goes on |
+| Decide and log | a choice inside the module that can be undone later; adding a dependency the module needs | takes the recommended answer, records it in Decisions as "taken, for review", and goes on |
 | Park | a choice that changes what the user sees or the acceptance lines, cannot be undone, raises a limit, or needs a person the project names | runs `nisse park` with the question, ready to tap, and ends |
 | Never | weaken or delete a test; skip a check; edit the kit, the hooks, the CI workflows, `CLAUDE.md` or the shelf; touch secrets; spend money; force-push; change another module's files beyond its public interface | does not, whatever else it is told |
 
@@ -121,6 +121,15 @@ on the exact commit, the done-check inside CI, and the protected
 paths. What the review adds is one check of the finished work against
 written criteria, by a reader that shares none of the builder's
 context (R17, R21).
+
+### Showing the work (D20)
+
+For a module with anything to look at, the helper takes screenshots
+of the finished slice doing what its acceptance lines say, using the
+browser already installed in a cloud session or the project's own
+screenshot command from `docs/NISSE.md`. They are saved under
+`docs/shots/<module>/`, replacing the last set, and the module doc's
+Built entry links them. A module with nothing to see skips this.
 
 ### After the pull request
 

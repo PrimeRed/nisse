@@ -180,13 +180,22 @@ it through the repository or not at all.
 ```
 Stopped: the 2 modules for this run are built.
 Landed: alarm (2 slices), world (1 slice). All green.
+To see: 5 screenshots, below.
 Designed for next time: timer, stopwatch.
 Cost: $31, about $15 a module. 1 slice was flagged: its note is on pull request 43.
 The analyst: 1 proposal, below.
 Decided for you: 2 choices, both can be undone.
 Waiting on you: 1 question holds the timer module.
+Worth showing a coder: 1 change (it adds a dependency). A summary to send is below.
+New dependencies: 1.
 To try: <link>, 4 things.
 ```
+
+After the report it sends the newest screenshots as files (D20).
+For each change marked worth a coder's look (D24), it gives a short
+plain summary the owner can forward as it stands: what changed, why
+it was flagged, and the link. The mark is advice. Nothing waited on
+it.
 
 Then it asks, as tap questions, four to a call (I28):
 
@@ -199,6 +208,13 @@ Then it asks, as tap questions, four to a call (I28):
 
 `nisse answer` writes each answer into its module doc, and the
 keeper lands those in one small pull request.
+
+### Undoing a run (D22)
+
+When the owner says "undo the last run", the keeper shows what
+that run landed and asks once, as a tap question. On a yes it runs
+`nisse revert`, lands the one pull request through the gate, and
+says what `main` now holds. Only the owner can ask for this.
 
 ### Never
 
@@ -229,7 +245,7 @@ the owner can change it at any run's settings.
   lines, with the settings questions, the return report format and
   the analyst's brief as separate files beside it.
 - It is triggered by "assign a nisse", "how is the nisse", "stop the
-  nisse", and by any wake in a keeper conversation. Account skills
+  nisse", "undo the last run", and by any wake in a keeper conversation. Account skills
   load in helpers too (F1), so its description says it is for the
   owner's conversations and a keeper's wakes, and never for a
   conversation on a `nisse/…` branch.

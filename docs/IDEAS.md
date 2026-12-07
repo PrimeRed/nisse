@@ -105,3 +105,17 @@ Last reviewed: 7 December 2026, against the third draft of the plan.
 | I44 | The owner is given a choice between a folklore name and a plain, correct name. | kept (D19): asked at setup as a tap question, three folklore names offered beside the project's own name; changeable at any run's settings | keeper, start, adapt |
 | I45 | A script can be a nisse too. Something should still think about what went wrong for efficiency and suggest solutions as the run goes. | kept (D14): the analyst is a script plus a thinking pass. It thinks at the close of every run, and mid-run when two slices in a row are flagged, when it can also stop the run. It reads small tables, not whole records | keeper, toolkit |
 | I46 | Where the nisse cannot change a setting itself, it reminds the owner to: first of all, to turn on automatic deletion of merged branches. | kept: start and adapt ask at setup; the script reads the setting and the keeper reminds at every run until it is on | toolkit, keeper, start, adapt |
+
+## Suggested by Claude and accepted by the owner, 7 December 2026
+
+| # | Idea | Status | Where |
+|---|---|---|---|
+| I47 | Screenshots of finished work in the return report, so the owner judges by looking. | kept (D20) | helper, keeper |
+| I48 | A whole-product check at the end of each phase. | kept (D21): a walkthrough module closes every phase | doc-model, start, adapt |
+| I49 | Undo a run. | kept (D22): `nisse revert`, on the owner's word | toolkit, keeper |
+| I50 | Security basics: scans for committed secrets and risky dependencies; new dependencies listed. | kept (D23) | start, adapt, toolkit |
+| I51 | A coder's-eyes flag on risky changes, with a summary to forward. | kept (D24): advice, never a block | toolkit, keeper |
+
+A usage brake per slice was also suggested and not taken up. The
+analyst's pass on two flagged slices in a row is the nearest thing
+(D14).

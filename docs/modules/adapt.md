@@ -64,10 +64,13 @@ The smallest step that lets a keeper run the project.
    its own size limits, where its docs live. The check enforces the
    project's format, not the nisse's.
 5. Add `nisse check` and `nisse done-checks` to the project's CI.
-6. Ask the owner to turn on "Automatically delete head branches",
+6. Offer the two security scans (secrets, dependencies) and a
+   walkthrough test for the current phase, each as a tap question,
+   since each adds to the project's CI (D21, D23).
+7. Ask the owner to turn on "Automatically delete head branches",
    with the steps for a browser, since a session cannot change the
    setting or delete a merged branch itself (F9, F16).
-7. Land it with `nisse land --setup`. A run can now be assigned.
+8. Land it with `nisse land --setup`. A run can now be assigned.
 
 The project keeps its reading rule, its gates and its hand-over
 format. If its instructions say "read these four documents first",

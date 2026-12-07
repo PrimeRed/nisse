@@ -57,6 +57,7 @@ printed. Every failure says what went wrong and what to do next.
 | `nisse answer <module> <question> <choice>` | keeper, start, adapt | writes the owner's answer into the module doc, and sets `approved` when no blocking question is left |
 | `nisse log <event>` | keeper, helper | appends one entry to the run issue |
 | `nisse measure` | `finish`, the Stop hook | the slice's figures, from the helper's own record |
+| `nisse revert <run>` | keeper, on the owner's word | opens one pull request that reverses everything a run merged, newest first, and sets its slices back to `todo`. It lands through the same gate |
 | `nisse report` | keeper, owner | the figures of a run or of the project, from the run issues. No model |
 
 ### The run issue
@@ -179,8 +180,13 @@ cannot change the gate it passes through.
    after the checks ran cannot be merged. It leaves the branch: a
    session cannot delete one (F16). GitHub deletes it instead, once
    the owner has turned on "Automatically delete head branches".
-7. Logs the landing, with the count of test lines the diff removed,
-   for the return report.
+7. Logs the landing with three things for the return report: the
+   count of test lines the diff removed, any dependency it added,
+   and whether it is worth a coder's look. That last mark is set
+   when the diff adds a dependency, removes tests, touches a path
+   `docs/NISSE.md` lists as sensitive (sign-in, payments, stored
+   data, deletion), or carries a review finding rated high. The mark
+   never blocks a landing.
 
 ### The analyst's figures (D14)
 
@@ -264,12 +270,15 @@ when the last slice lands.
    `nisse land` SHALL do nothing more the second time.
 10. WHEN a kit file differs from its checksum, `nisse check` SHALL
     fail and name the file.
-11. WHEN "Automatically delete head branches" is off,
+11. WHEN `nisse revert` is run for a closed run, `main` SHALL end
+    with the same files it had before that run, apart from the run's
+    own log, and the revert SHALL pass the same gate as any landing.
+12. WHEN "Automatically delete head branches" is off,
     `nisse run open` SHALL print the reminder with its steps, and
     SHALL NOT print it once the setting is on.
-12. Every failure message SHALL name the file or step, the rule, and
+13. Every failure message SHALL name the file or step, the rule, and
     the fix.
-13. No subcommand SHALL call GitHub's GraphQL API or change a
+14. No subcommand SHALL call GitHub's GraphQL API or change a
     repository's settings.
 
 Each is proved by unit tests against a fixture repository and
@@ -288,6 +297,7 @@ recorded API responses. No model is needed to test the toolkit.
 | REST through `gh api` only | `gh pr` and `gh issue` use GraphQL, which the cloud proxy refuses (F9) | `gh pr checks --watch`, `gh pr merge --auto` |
 | The keeper merges; no auto-merge | Auto-merge needs a repository setting and GraphQL, and a cloud session can change neither (F9) | Auto-merge on GitHub Pro |
 | The retry limit sits in `finish` | Limits a model is shown do not change what it does; limits enforced outside it do (R22) | "Stop after three failures" in the helper's instructions |
+| Undoing a run is one command | One slice is one pull request, so a run is a short list of merges and reversing it is mechanical. An owner who cannot read the code needs a way back that does not depend on reading it (D22) | Reverting pull requests one by one by hand |
 | Python standard library only | Runs in any cloud container with no install step | Node; a compiled binary |
 
 ## 6. Map

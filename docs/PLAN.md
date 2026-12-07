@@ -12,7 +12,7 @@ so the plan is also the first test of that format.
 
 Companions:
 
-- `IDEAS.md`: the owner's ideas, I1–I46, and where each landed.
+- `IDEAS.md`: the owner's ideas, I1–I51, and where each landed.
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
@@ -222,6 +222,11 @@ All dated 7 December 2026.
 | D17 | A separate adapt skill, beside start, brings an existing plan or project into line |
 | D18 | Material fuller than a stub, or a plan too extensive for the format, is kept whole on a shelf and pointed to |
 | D19 | Skills have plain names. Conversations are `<name>-<role>`, and the owner picks each project's name: a folklore name or the project's own plain one |
+| D20 | For anything with a screen, the helper takes screenshots and the return report shows them |
+| D21 | Every phase ends with a walkthrough module: one test that uses the whole product as a person would |
+| D22 | A run can be undone with one command, on the owner's word |
+| D23 | Setup installs two standard scans: committed secrets, and dependencies with known flaws. New dependencies are listed in the return report |
+| D24 | Risky changes are marked "worth showing a coder" in the return report, with a summary to forward. The mark never blocks |
 
 ## 9. Risks
 
@@ -235,6 +240,8 @@ All dated 7 December 2026.
 | Review on every slice costs more than it catches | every slice's table shows what its review cost and found, so the owner can revisit D9 on figures |
 | Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, each asked first; the project's own rules stay in force |
 | A keeper conversation is more than the job needs | S13 and the Phase 2 comparison try the built-in scheduled task in its place. The kit, the docs and the gates are the same either way, so only the keeper skill is at stake |
+| Every module passes alone and the product still does not work | each phase ends with a walkthrough module (D21), and the return report shows screenshots (D20) |
+| An owner who cannot read code cannot judge a risky change | the coder's-look mark with a summary to forward (D24); the security scans (D23); undoing a run (D22) |
 | Research figures marked "unverified" are wrong | none of them is load-bearing: each shaped a default that the first runs will measure |
 
 ## 10. Words
