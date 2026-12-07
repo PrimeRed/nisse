@@ -16,7 +16,6 @@ Companions:
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
-- `PLAN-v1.md`: the first draft, kept until this one is approved.
 
 ---
 
