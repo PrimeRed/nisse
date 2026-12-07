@@ -204,7 +204,7 @@ In the project's repository:
 | The review runs in the helper, before the pull request | A fix then costs no extra CI run | The keeper reviewing after CI |
 | The review is not called a gate | Anything a helper runs on itself, it can skip or fake. Saying so keeps the real gates honest | A verdict file that `land` trusts |
 | The hooks act on the branch name | A marker file the helper makes itself guards only helpers that behave | An untracked marker created in the helper's first step |
-| A flagged helper diagnoses itself | Its context is still cached, so five lines cost almost nothing. A second reader would pay to load the whole record (D14) | An analyst reading the record afterwards |
+| A flagged helper diagnoses itself first | Its context is still cached, so five lines cost almost nothing. A second reader would pay to load the whole record. The analyst's pass then reads those five lines, not the record (D14) | The analyst reading the record afterwards |
 | "Ask first" becomes "decide and log" or "park" | Nobody is there to ask. Without a middle tier a helper can only act or freeze (R19, R25) | Holding every question |
 | The kit lives in the repository | A helper's instructions arrive with the clone and are versioned with the project (F1, I40) | An account skill the helper loads by name |
 

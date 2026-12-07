@@ -24,7 +24,7 @@ slices:
 One command, `nisse`, that does everything in a run that needs no
 judgment: checking the docs, choosing the next action, briefing a
 helper, finishing a slice, landing a pull request, keeping the run's
-log and measuring what each slice cost. The keeper and the helper run
+log and measuring what each slice cost (the analyst's figures). The keeper and the helper run
 it and act on what it prints (principle 1).
 
 Not its purpose: building, reviewing or deciding anything about the
@@ -95,6 +95,7 @@ open pull requests, and prints exactly one action:
 | `rerun` | a red run that passed locally and has not been rerun yet |
 | `wait` | the helper is working, a CI run is in progress, or usage is at a limit. A wake time is given |
 | `recover` | the helper is idle or failed and left no pull request, park or blocked report. A fresh helper continues on the pushed branch. After two recoveries the slice is deferred |
+| `review` | two slices in a row were flagged and the analyst has not looked since. The analyst's pass runs before anything else starts |
 | `start` | nothing is in flight, usage allows, and a slice is ready |
 | `close` | the run is over. The reason is given: the count of modules is reached and the designs ahead are written; the phase has ended; nothing is ready (with what is held, and by what); the run was switched off; a pull request went unchecked; the environment is broken |
 
@@ -179,9 +180,12 @@ cannot change the gate it passes through.
 7. Logs the landing, with the count of test lines the diff removed,
    for the return report.
 
-### Measuring (D14)
+### The analyst's figures (D14)
 
-There is no analyst. Every slice is measured the same way, by code.
+The analyst is a nisse in two halves. This half is a script: it
+measures every slice the same way, at no cost. The other half is a
+short thinking pass over these figures, which the keeper calls (see
+[`keeper`](keeper.md)).
 
 - **`nisse measure`** reads the helper's own conversation record in
   its container and writes a fixed table into the pull request and
@@ -263,7 +267,7 @@ recorded API responses. No model is needed to test the toolkit.
 | The control decisions are code | The same state always gives the same action. The keeper's wakes shrink to one command. The best-performing loops keep no model in the control path (B1) | A keeper skill that reasons through an ordered list on every wake |
 | The keeper passes session state in | A script cannot see sessions, and without that it would wait for ever on a helper that had died | The script guessing from the time since the last entry |
 | The helper fetches its own brief | The keeper's message stays three lines, nothing is paraphrased on the way, and the keeper's context does not grow with every brief | The keeper pasting `nisse brief` into the first message |
-| Measuring is code, on every slice | A model reading a helper's record costs a fifth to a third of a slice and sees only outliers. A script costs nothing and sees waste that every slice shares (D14) | An analyst subagent on overruns and once a day |
+| The analyst's measuring is code, on every slice | A model reading a helper's record costs a fifth to a third of a slice and sees only outliers. A script costs nothing and sees waste that every slice shares. The thinking is saved for the tables, which are small (D14) | An analyst that reads helpers' records on overruns and once a day |
 | Protected paths in the gate | A helper that could edit the checks, the hooks or the kit could pass any gate | Trusting the helper's Never list alone |
 | Vendored into each project, not installed on the machine | A helper's clone always has the version the project was set up with (F1, I40) | A package installed by a setup script |
 | REST through `gh api` only | `gh pr` and `gh issue` use GraphQL, which the cloud proxy refuses (F9) | `gh pr checks --watch`, `gh pr merge --auto` |

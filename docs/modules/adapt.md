@@ -54,8 +54,9 @@ picks.
 The smallest step that lets a keeper run the project.
 
 1. Read the project's own instructions and follow them.
-2. Install the kit. Write `docs/NISSE.md`: the name, the commands
-   the project already uses, its publish steps.
+2. Install the kit. Write `docs/NISSE.md`: the name the owner picks
+   (a folklore name or the project's own, D19), the commands the
+   project already uses, its publish steps.
 3. Add front matter to each existing module doc: state, phase,
    order, what it depends on, the files it owns, its done-check and
    its slices. The body is left as written.

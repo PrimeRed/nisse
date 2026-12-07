@@ -38,7 +38,9 @@ ends when a run could begin.
 
 1. **Interview.** What it is, who it is for, what done looks like,
    what matters most, the constraints, the stack (or "you choose"),
-   whether the owner codes.
+   whether the owner codes. And the name its nisse will carry: a
+   folklore name that fits (three are offered) or the project's own
+   plain name (D19).
 2. **The owner's material goes on the shelf, whole** (D18). A rough
    plan, however long, is saved to `docs/sources/` as given and read
    once. Nothing in it is lost if it does not fit a module doc.

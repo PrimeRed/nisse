@@ -70,6 +70,7 @@ Each is a tap question, recommended answer first.
 - **Effort:** high (recommended) · extra high · medium.
 - **Leave alone** (several): the next modules, each with its one
   line.
+- **Name:** keep (recommended) · change.
 
 High effort is the recommendation because, on current models, most
 of the gain arrives by then and the level above costs much more for
@@ -96,7 +97,8 @@ one is the same:
 | `send_back` | sends the reason and the failing lines to the same helper |
 | `rerun` | reruns the failed jobs once |
 | `wait` | subscribes to the pull request's events if it has not; makes sure a wake is scheduled for the time given; ends its turn |
-| `recover` | starts a fresh helper on the pushed branch. When `next` defers the slice after two tries, a subagent reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
+| `recover` | starts a fresh helper on the pushed branch. When `next` defers the slice after two tries, the analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
+| `review` | calls the analyst's pass (below); logs its answer; wakes again |
 | `close` | closes the run (below) |
 
 CI results reach the keeper as events on the pull request (F8).
@@ -122,14 +124,36 @@ account of itself. A helper's one-line message only wakes it.
 - The model is never changed. Besides the owner's rule, a switch
   breaks the cache for the whole conversation (R17).
 
-### Watching cost (D14)
+### The analyst (D14)
 
-The keeper does not judge whether a helper is slow. `nisse finish`
-flags a slice from its measured figures, the flagged helper explains
-itself in its own pull request, and the keeper only carries the
-count of flags into the return report. A model is called to diagnose
-in one case alone: a helper that died and so could not explain
-itself.
+The analyst is a nisse, though not a conversation of its own. It is
+a script that measures every slice (see [`toolkit`](toolkit.md)) and
+a short thinking pass that the keeper calls as a subagent, with a
+brief kept beside the keeper's skill.
+
+The pass is where the thinking happens. It reads the run's figures
+tables and the five lines each flagged helper left, a few thousand
+tokens in all and never a whole record. It is asked what went wrong
+for efficiency, why, and what would fix it. It runs:
+
+- **at the close of every run,** to write the proposals for the
+  return report;
+- **when `next` prints `review`,** because two slices in a row were
+  flagged. It then also answers one question: carry on, or close the
+  run now. A run in which something is wrong for every slice stops
+  spending until the owner has seen why;
+- **when a helper died** and so could not explain itself. Only then
+  does it read the tail of a helper's record.
+
+It returns at most three proposals, each with its figure, and under
+1 k tokens to the keeper. A proposal that is a missing fact becomes
+a line in `docs/QUEUE.md` in the close pull request. A proposal that
+changes the process (`CLAUDE.md`, `docs/RULES.md`, the kit, the
+effort, what is reviewed) becomes a tap question for the owner.
+
+The keeper itself judges nothing. It does not compare a helper with
+a median, and nothing is whispered to the next helper: a fix reaches
+it through the repository or not at all.
 
 ### Closing a run
 
@@ -153,6 +177,7 @@ Stopped: the 2 modules for this run are built.
 Landed: alarm (2 slices), world (1 slice). All green.
 Designed for next time: timer, stopwatch.
 Cost: $31, about $15 a module. 1 slice was flagged: its note is on pull request 43.
+The analyst: 1 proposal, below.
 Decided for you: 2 choices, both can be undone.
 Waiting on you: 1 question holds the timer module.
 To try: <link>, 4 things.
@@ -163,10 +188,9 @@ Then it asks, as tap questions, four to a call (I28):
 - the questions that hold a module, and the questions the new
   designs raised;
 - the choices taken for review;
-- at most three proposals for the process. One pass over the run's
-  tables writes them, each with its figure. A proposal is a change
-  to `CLAUDE.md`, `docs/RULES.md` or the kit, so it happens only on
-  a yes, and through adapt.
+- the analyst's proposals for the process, at most three, each with
+  its figure. Each is a change to `CLAUDE.md`, `docs/RULES.md` or
+  the kit, so it happens only on a yes, and through adapt.
 
 `nisse answer` writes each answer into its module doc, and the
 keeper lands those in one small pull request.
@@ -186,16 +210,19 @@ keeper lands those in one small pull request.
 
 ### Names (D10)
 
-Each project has one folklore name that fits its work, recorded in
-`docs/NISSE.md`. Its conversations are `<Name>-keeper`,
-`<Name>-helper <n>`, `<Name>-start` and `<Name>-adapt`. No two
-projects share a name.
+Each project has one name for its nisse, recorded in
+`docs/NISSE.md`. The owner picks it at setup, as a tap question: a
+folklore name that fits the project's work (three are offered, each
+with a line on who it is in the stories) or the project's own plain
+name. Its conversations are `<Name>-keeper`, `<Name>-helper <n>`,
+`<Name>-start` and `<Name>-adapt`. No two projects share a name, and
+the owner can change it at any run's settings.
 
 ## 3. Interface
 
 - The skill `nisse` on the owner's account: `SKILL.md` under 200
-  lines, with the settings questions and the return report format as
-  separate files beside it.
+  lines, with the settings questions, the return report format and
+  the analyst's brief as separate files beside it.
 - It is triggered by "assign a nisse", "how is the nisse", "stop the
   nisse", and by any wake in a keeper conversation. Account skills
   load in helpers too (F1), so its description says it is for the
@@ -220,6 +247,9 @@ projects share a name.
    context.
 7. The return report SHALL ask every waiting question as a tap
    question.
+8. WHEN two slices in a row are flagged, the analyst's pass SHALL
+   run before another slice starts, and SHALL add under 1 k tokens
+   to the keeper's context.
 
 Proved by the Phase 2 trial and its forced-failure cases.
 
@@ -234,7 +264,7 @@ Proved by the Phase 2 trial and its forced-failure cases.
 | One helper at a time | The limit that binds is usage, not time (I3). Parallel helpers add collisions and nothing else (R6, R21) | Starting the next slice while CI runs |
 | The budget is a count of modules | The owner's choice (D11). Usage is shown, not asked | A share of weekly usage |
 | The keeper publishes, not the helper | A helper's session lacks the owner's connectors | A publish step inside a release slice |
-| No watchdog judgment in the keeper | Flags come from measured figures in the script. A keeper comparing a helper against medians was a model doing arithmetic (D14) | The keeper calling an analyst at twice the median |
+| The analyst thinks over tables, at the close and on repeated flags | The owner wanted something that thinks about what went wrong and suggests fixes. Thinking over small tables does that for a few thousand tokens. Reading whole records on a timer cost nearly what it saved, and one slow slice is noise where two in a row are a pattern (D14) | A standing analyst conversation; an analyst called at twice the median; no thinking pass at all |
 
 ## 6. Map
 

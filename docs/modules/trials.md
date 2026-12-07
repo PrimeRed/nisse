@@ -75,7 +75,7 @@ real runs will show how many slices fit in a limit window.
 | Phase | Trial | Passes when |
 |---|---|---|
 | 1 | unit tests of the toolkit, on the structured fixture and recorded API responses | all green in CI, with no model involved |
-| 2 | a run on the structured fixture | three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; a second conversation takes over as keeper; every slice has its figures table |
+| 2 | a run on the structured fixture | three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; two slices forced over a ceiling bring the analyst's pass, which names the cause; a second conversation takes over as keeper; every slice has its figures table |
 | 3 | antikron adopted, then one module built by a run | adopt changes only what it says; the module lands; its cost per module is set beside the old nisse's rounds for a module of like size |
 | 4 | start, on the idea and rough-plan fixtures; then a first real small project | the rubric passes; the rough plan is on the shelf whole; the fresh-conversation test passes |
 | 5 | shelve and align on a copy of antikron; convert on the messy fixture | antikron's issues are listed and nothing is changed; a verified map and pin tests exist before any change |
@@ -104,7 +104,7 @@ proves nothing.
 
 After roll-out, and after each new model, one part is switched off
 on the structured fixture: the Stop hook, the reviewer, a rule in
-the helper's skill, the flag-and-explain step. Five runs a side. If
+the helper's skill, the flag-and-explain step, the analyst's pass. Five runs a side. If
 the figures hold without it, the owner is asked whether to remove
 it. Every part encodes a guess about what the model cannot do, and
 those guesses age (B15).

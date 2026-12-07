@@ -12,7 +12,7 @@ so the plan is also the first test of that format.
 
 Companions:
 
-- `IDEAS.md`: the owner's ideas, I1–I43, and where each landed.
+- `IDEAS.md`: the owner's ideas, I1–I45, and where each landed.
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
@@ -127,18 +127,22 @@ Each part of the design follows from one of these.
 5. **CI reports to the keeper** as an event. Green: `nisse land`
    merges that exact commit and the next slice starts. Red: the
    failure goes back to the same helper.
-6. **Every slice is measured by a script.** A slice that ran over a
-   ceiling is flagged, and its helper says why in five lines before
-   it ends. There is no analyst.
+6. **The analyst** is a script and a short thinking pass, not a
+   conversation. The script measures every slice. A slice that ran
+   over a ceiling is flagged, and its helper says why in five lines
+   before it ends. The pass reads those tables at the close of a
+   run, and sooner if two slices in a row are flagged, thinks about
+   what went wrong and proposes fixes.
 7. **The run ends by designing what comes next,** one phase ahead.
 8. **The return report** tells the owner what landed, what it cost
    and what waits on them, as tap questions.
 
 ## 5. The parts
 
-Four kinds of conversation: start, adapt, keeper, helper. The
-reviewer is a subagent inside the helper. Everything else is a
-script.
+Six nisse. Four are conversations: start, adapt, keeper, helper.
+Two are not: the reviewer, a subagent inside the helper, and the
+analyst, a script with one short thinking pass that the keeper
+calls. A script can be a nisse too.
 
 | Module | What it is | State | Phase | Depends on |
 |---|---|---|---|---|
@@ -154,8 +158,8 @@ Until Phase 1 builds `nisse index`, this table is the index.
 
 Where each part lives:
 
-- **On the owner's account:** three skills, `nisse` (the keeper),
-  `nisse-start` and `nisse-adapt`.
+- **On the owner's account:** three skills, `nisse` (the keeper,
+  with the analyst's brief), `nisse-start` and `nisse-adapt`.
 - **In each project's repository** (the kit, I40): the helper skill,
   the reviewer and the hooks under `.claude/`, and the scripts under
   `tools/nisse/`. Cloud sessions load these from the clone (F1).
@@ -169,7 +173,7 @@ question the oldest assumptions.
 |---|---|---|
 | A lasting keeper conversation | holds, kept thin, one per run | only a conversation can start sessions and receive CI events; cheap steps belong in a small context |
 | Helpers one at a time | holds | the limit that binds is usage, not time |
-| A separate analyst | does not hold | it sees outliers, not waste every slice shares; reading a helper's record costs a fifth to a third of a slice; nobody acts on a daily report; notes to the next helper are live tuning by a side door |
+| An analyst as a conversation that reads helpers' records | does not hold in that form | it sees outliers, not waste every slice shares; reading a record costs a fifth to a third of a slice; nobody acts on a daily report; notes to the next helper are live tuning by a side door. The analyst stays, as a measuring script and a thinking pass over its small tables |
 | Every design up front | does not hold at antikron's size | 75 designs go stale before they are built |
 | A helper kept warm for the next slice | does not hold | it carries the first slice into every step of the second |
 | Pull requests with CI as the gate | holds | CI on the exact commit is the one check a helper cannot fake |
@@ -209,15 +213,16 @@ All dated 7 December 2026.
 | D7 | The run log is an issue in the project's own repository |
 | D8 | Superseded by D15. (Every design is written up front) |
 | D9 | A fresh reviewer checks every slice |
-| D10 | Skills have plain names; conversations are `<folklore name>-<role>` |
+| D10 | Superseded by D19. (Conversations are `<folklore name>-<role>`) |
 | D11 | A run's budget is a number of modules |
 | D12 | Helpers read a small must-read and use a map for the rest |
 | D13 | The nisse installs a kit in each project's repository |
-| D14 | The analyst is not a nisse. A script measures every slice and flags trouble; a flagged helper explains itself before it ends; figures come in the return report |
+| D14 | The analyst is a nisse made of a script and a short thinking pass, not a standing conversation. The script measures every slice and flags trouble; a flagged helper explains itself before it ends; the pass thinks over the tables at the close of a run, and sooner on repeated flags, and proposes fixes |
 | D15 | Every module gets a stub; full designs are written one phase ahead, at the end of each run |
 | D16 | Antikron is adopted early, right after the first end-to-end version works: the kit and a header on its docs, nothing else |
 | D17 | A separate adapt skill, beside start, brings an existing plan or project into line |
 | D18 | Material fuller than a stub, or a plan too extensive for the format, is kept whole on a shelf and pointed to |
+| D19 | Skills have plain names. Conversations are `<name>-<role>`, and the owner picks each project's name: a folklore name or the project's own plain one |
 
 ## 9. Risks
 
@@ -248,6 +253,7 @@ All dated 7 December 2026.
 | Must-read | the few documents a helper reads before it builds |
 | Map | a module doc's list of where to look, and why, when the need arises |
 | Run issue | the run's log: an issue in the project's repository |
+| Analyst | the script that measures every slice, and the short thinking pass over its tables |
 | Flagged | a slice whose measured figures passed a ceiling |
 | Return report | what the owner reads when they come back |
 | Parked | a module waiting on an answer only the owner can give |

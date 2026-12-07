@@ -18,6 +18,10 @@ The parts:
   runs on: a short skill, a reviewer, the hooks, and the `nisse`
   command that checks the docs, chooses the next slice, gates every
   merge and measures what each slice cost.
+- **The analyst** is that measuring script plus one short thinking
+  pass the keeper calls: at the close of a run, and sooner if two
+  slices in a row run over. It says what went wrong and proposes
+  fixes.
 
 Status: designed, third draft, not built. Start with:
 
