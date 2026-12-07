@@ -78,6 +78,6 @@ Last reviewed: 7 December 2026.
 | # | Idea | Status | Where in the plan |
 |---|---|---|---|
 | I28 | Every question to the owner is tap-to-answer. No "answer like 1a 2c". | kept (owner, 7 Dec 2026) | PLAN §15 |
-| I29 | Starting a run: show the last run's settings, one tap to go, or tap to change them. | kept (owner, 7 Dec 2026) | PLAN §7.2 |
-| I30 | A report the owner reads when they come back: what landed, what it cost, what is waiting on them. | kept, renamed "the return report" | PLAN §9.1 |
+| I29 | Starting a run: show the last run's settings, one tap to go, or tap to change them. | kept (owner, 7 Dec 2026) | PLAN §7.1 |
+| I30 | A report the owner reads when they come back: what landed, what it cost, what is waiting on them. | kept, renamed "the return report" | PLAN §7.7 |
 | I31 | Each project's keeper has a name from Scandinavian folklore that fits its work. | kept (from the earlier skill) | PLAN §7.1 |
