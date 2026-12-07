@@ -29,6 +29,7 @@ When a spike is run, its yes or no is recorded here with the date.
 | F12 | A message sent to a working session reaches it only when its turn ends | observed by the old nisse, 5 Dec 2026 | S11 |
 | F13 | One session can create another (with a repository, model, effort and title), message it, interrupt it, rename it, read its state and its events, and schedule a message to itself. It cannot see inside another session's container | observed (the tools exist in this session); behaviour to try | S11 |
 | F14 | A hook receives the path of its conversation's record on the local disk. Whether that holds in a cloud session, and whether a subagent's stop names the subagent, is not confirmed | documented for local sessions | S9, S10 |
+| F16 | A session cannot delete a branch on GitHub: both `git push --delete` and the REST call were refused with 403 | observed, 7 Dec 2026 | S2 |
 | F15 | A session probably cannot create a repository: creating one is an account-level write of the kind F9's proxy refuses. Not tried, so the owner creates repositories | expected, not tried | none |
 
 ## What these facts decided

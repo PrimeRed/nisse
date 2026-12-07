@@ -41,7 +41,7 @@ says.
 | # | Question | The design leans on it for | If no |
 |---|---|---|---|
 | S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? | the kit | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
-| S2 | Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create, label and comment on an issue? | `finish`, `land`, the run issue | the failing call is replaced or its feature dropped, call by call |
+| S2 | Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create, label and comment on an issue? (Deleting a branch is already known to fail, F16.) | `finish`, `land`, the run issue | the failing call is replaced or its feature dropped, call by call |
 | S3 | Does a CI result reach an idle keeper as an event, and how fast? | the wake | the 50-minute check-in is the only wake; shorten it while CI is running |
 | S4 | What does waking an idle helper cost inside the hour, and after it? | sending a red check back | past the hour, a fresh helper takes the fix |
 | S5 | Does a Stop hook block a helper in a cloud session, and does the session-start hook's output reach it? | the hooks | the keeper's `recover` is the only guard; `begin` prints the status |

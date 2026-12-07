@@ -176,7 +176,10 @@ cannot change the gate it passes through.
    moved without conflict: it updates the branch through the API and
    prints `wait`.
 6. Merges with the head commit's hash as a guard, so a commit pushed
-   after the checks ran cannot be merged. Deletes the branch.
+   after the checks ran cannot be merged. It leaves the branch: a
+   session cannot delete one (F16). The owner can turn on GitHub's
+   "Automatically delete head branches" setting once, in a browser,
+   and start and adapt give the steps.
 7. Logs the landing, with the count of test lines the diff removed,
    for the return report.
 
