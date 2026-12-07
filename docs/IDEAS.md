@@ -11,7 +11,7 @@ This is a list, not a log. When an idea changes, its line is edited in
 place. New ideas go at the end. The last column names the doc that
 carries the idea: `PLAN.md`, or a module doc under `docs/modules/`.
 
-Last reviewed: 7 December 2026, against the second draft of the plan.
+Last reviewed: 7 December 2026, against the third draft of the plan.
 
 ---
 
@@ -23,7 +23,7 @@ Last reviewed: 7 December 2026, against the second draft of the plan.
 | I2 | It is for coding projects of every kind, from those with no real structure to those with an excellent one. | kept | start |
 | I3 | Efficiency is a goal in its own right, not just staying inside the limits. Long run times and waits across limit resets are fine. Usage spent unwisely is the thing to cut. | kept | PLAN §2, §3 |
 | I4 | Quality must not drop to buy efficiency. Every check stays in place at the end of every component. | kept | PLAN §3, toolkit, helper |
-| I5 | The owner is not attached to any of these ideas. The aim is for projects to go smoothly and efficiently. | kept: it is why several ideas below are "changed" | — |
+| I5 | The owner is not attached to any of these ideas. The aim is for projects to go smoothly and efficiently. | kept: it is why several ideas below are "changed" | none |
 
 ## Roles and conversations
 
@@ -31,12 +31,12 @@ Last reviewed: 7 December 2026, against the second draft of the plan.
 |---|---|---|---|
 | I6 | A keeper holds the whole-project view and hands work to helpers. | changed: the keeper holds almost nothing. Scripts read the project's state from the repository and GitHub and tell the keeper what to do, so every wake is cheap and any conversation can take over | keeper, toolkit |
 | I7 | Helpers run one after another, each given only the context it needs. | kept: one helper per slice, started with a brief copied from the module doc | helper, toolkit |
-| I8 | The helper does its job and reports to the keeper. The keeper manages documents, GitHub waits, analysts and the next helpers. | changed: the helper writes its own module doc once, at the end (D1). The keeper manages GitHub, the analyst and the next helper, and trusts GitHub, not the helper's report | helper, keeper |
-| I9 | Different nisses for different tasks. | kept: start, keeper, helper, analyst | PLAN §5 |
+| I8 | The helper does its job and reports to the keeper. The keeper manages documents, GitHub waits, analysts and the next helpers. | changed: the helper writes its own module doc once, at the end (D1). The keeper manages GitHub and the next helper, and trusts GitHub, not the helper's report | helper, keeper |
+| I9 | Different nisses for different tasks. | kept: four kinds of conversation (start, adapt, keeper, helper), with a reviewer inside the helper. The analyst became a script | PLAN §5 |
 | I10 | A project-start nisse that makes sure every project has the right doc structure, optimised for building. | kept | start |
 | I11 | The start nisse runs with the owner, asking design questions as it goes. | kept (D4) | start |
 | I12 | It turns a rough plan into something as good as or better than the plan the owner's brother made for antikron. | kept: scored against a rubric | start, doc-model |
-| I13 | It converts existing projects to one owned doc per module, if they are not converted already. | kept (D5) | start |
+| I13 | It converts existing projects to one owned doc per module, if they are not converted already. | kept (D5): it is now adapt's job, at the level the owner picks | adapt |
 
 ## Documents
 
@@ -48,14 +48,14 @@ Last reviewed: 7 December 2026, against the second draft of the plan.
 | I17 | Stop the reading loops: two thirds of the usage went on re-reading one huge plan that kept changing. | kept: small owned docs, written once per slice, and a small must-read | doc-model, helper |
 | I18 | Module docs are updated for accuracy at the end of each session. | kept: at the end of each slice, by its helper | doc-model, helper |
 
-## The analyst
+## Measuring (once "the analyst")
 
 | # | Idea | Status | Where |
 |---|---|---|---|
-| I19 | A third conversation checking in hourly, reading the last helper's transcript and planning token savings. | changed: replaced by I20–I22. An hourly reader costs nearly what it saves | analyst |
-| I20 | The keeper estimates how long each piece should take, and an overrun triggers an analyst. | changed in one detail: the yardstick is the project's measured median for that size of slice, and the trigger is twice it. Models predict their own cost poorly, and measured history does not | analyst, keeper |
-| I21 | The analyst's fixes go into the next helper during the same run. | kept (D2), as notes in the run issue that the next brief carries. Changes to the process itself go to the owner | analyst |
-| I22 | A combined analyst: a daily report, plus a look whenever a problem is detected. | kept (D2). It is a subagent of the keeper, not a conversation of its own | analyst |
+| I19 | A third conversation checking in hourly, reading the last helper's transcript and planning token savings. | changed: a script measures every slice, at no cost, and posts a table on its pull request (D14). A reader of transcripts costs a fifth to a third of the slice it reads | toolkit |
+| I20 | The keeper estimates how long each piece should take, and an overrun triggers an analyst. | changed: the yardstick is measured, not estimated: fixed ceilings on a few counters, and twice the project's median once five slices exist. Passing one flags the slice, and the helper itself says why in five lines while its context is still warm (D14) | toolkit, helper |
+| I21 | The analyst's fixes go into the next helper during the same run. | changed: a fix reaches the next helper only through the repository: a corrected Map, a queue line, or a rule the owner approves. Notes passed on the side were live tuning by another name (D14) | helper, keeper |
+| I22 | A combined analyst: a daily report, plus a look whenever a problem is detected. | changed: figures on every pull request, in the return report and on demand from `nisse report`, with at most three proposals as tap questions. No daily report, since nobody acts on one mid-run (D14) | toolkit, keeper |
 
 ## Checks and GitHub
 
@@ -86,11 +86,19 @@ Last reviewed: 7 December 2026, against the second draft of the plan.
 | # | Idea | Status | Where |
 |---|---|---|---|
 | I32 | Plain skill names, plus folklore: conversations are `<folklore name>-<role>`. | kept (D10) | keeper |
-| I33 | Every design is written up front. A questionnaire at the start of a run can revisit designs. Existing up-front designs are analysed, then adjusted or converted. | kept (D8). Designs hold what and why, not build steps, which is what keeps them true | start, keeper |
-| I34 | Designing just in time is a mode, for stubs and for adjusting an existing design. | kept | start |
+| I33 | Every design is written up front. A questionnaire at the start of a run can revisit designs. Existing up-front designs are analysed, then adjusted or converted. | changed (D15): every module gets a stub up front; full designs are written one phase ahead, at the end of each run. Designing everything now stays on offer. Existing designs are left as they are and treated as the shelf | start, adapt, keeper |
+| I34 | Designing just in time is a mode, for stubs and for adjusting an existing design. | kept: one phase ahead is the default, and a module marked for review is redesigned just before it is built | doc-model, toolkit |
 | I35 | A fresh reviewer checks every piece before its pull request. | kept (D9): one review of the finished slice against the module's written criteria | helper |
 | I36 | A run's budget is a number of modules. | kept (D11) | keeper |
-| I37 | For antikron: identify the issues and ask the owner before changing anything, giving the reasons. | kept (D5) | start |
+| I37 | For antikron: identify the issues and ask the owner before changing anything, giving the reasons. | kept (D5) | adapt |
 | I38 | The run log is per project, in the project's own repository, as an issue. | kept (D7) | keeper, toolkit |
 | I39 | Helpers read a small must-read and use a map for the rest. | kept (D12) | doc-model, helper |
-| I40 | The nisse installs a small kit inside each project's repository. | kept (D13) | helper, toolkit, start |
+| I40 | The nisse installs a small kit inside each project's repository. | kept (D13) | helper, toolkit, start, adapt |
+
+## Decisions after the independent review, 7 December 2026
+
+| # | Idea | Status | Where |
+|---|---|---|---|
+| I41 | Adopt antikron early. | kept (D16): Phase 3, straight after the first end-to-end version works. The kit and a header on its docs; nothing else changes | PLAN §7, adapt |
+| I42 | An "adapt" nisse, like start, that brings an existing plan into line with this way of working. | kept (D17): the skill `nisse-adapt`, with levels the owner picks: adopt, shelve, align, convert, re-plan, upgrade | adapt |
+| I43 | Ideas more fleshed out than a stub, and plans too extensive for the format, are kept somewhere for reference. | kept (D18): the shelf, `docs/sources/`. Kept whole, pointed to from module docs, read when a module is designed, never squeezed to fit | doc-model, adapt, start |

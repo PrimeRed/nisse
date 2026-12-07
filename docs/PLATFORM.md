@@ -15,18 +15,21 @@ When a spike is run, its yes or no is recorded here with the date.
 
 | # | Fact | Known by | Spike |
 |---|---|---|---|
-| F1 | A cloud session loads from its clone: `CLAUDE.md`, `.claude/skills/`, `.claude/agents/`, `.claude/commands/`, and (in a session with one repository) the hooks and permissions in `.claude/settings.json`. Skills enabled on the owner's claude.ai account also load. A repository cannot make a session install a plugin | documented; the account skills also observed | S1 |
-| F2 | Hooks run in cloud sessions. A Stop hook can block the end of a turn, up to eight times in a row. A SessionStart hook's output is added to the conversation, up to 10,000 characters, and runs again on resume | documented | S5 |
+| F1 | A cloud session loads from its clone: `CLAUDE.md`, `.claude/skills/`, `.claude/agents/`, `.claude/commands/`, and (in a session with one repository) the hooks and permissions in `.claude/settings.json`. Skills enabled on the owner's claude.ai account also load. A repository cannot make a session install a plugin. Because account skills load in helpers too, the keeper's skill must say it is not for them | documented; the account skills also observed | S1 |
+| F2 | Hooks run in cloud sessions. A Stop hook can block the end of a turn, up to eight times in a row. A SessionStart hook's output is added to the conversation, up to 10,000 characters, and runs again on resume | documented | S5, S10 |
 | F3 | A subagent starts with a fresh context, can be given a model, tools and skills in its definition, and returns only its summary. Its usage counts against the same limits | documented | S6 |
-| F4 | A session's figures can be read from outside it: cost, tokens by kind (fresh input, cache read, cache write, output), context in use, and the account's usage state with its reset time | observed | S6 |
-| F5 | A scheduled task starts a whole new cloud session each time it fires, with the repository cloned. The shortest interval is one hour. A message can also be scheduled into an existing session, and that survives a restart | documented | — |
-| F6 | Current models have a 1M-token window at the same price per token throughout. Claude Code compacts a conversation at about 367k tokens by default | documented; observed | — |
+| F4 | A session's figures can be read from outside it: cost, tokens by kind (fresh input, cache read, cache write, output), context in use, and the account's usage state with its reset time | observed | S6, S11 |
+| F5 | A scheduled task starts a whole new cloud session each time it fires, with the repository cloned. The shortest interval is one hour. A message can also be scheduled into an existing session, and that survives a restart | documented | none |
+| F6 | Current models have a 1M-token window at the same price per token throughout. Claude Code compacts a conversation at about 367k tokens by default | documented; observed | none |
 | F7 | On a subscription, a main conversation's context is cached for one hour; a subagent's for five minutes. A request after the cache has lapsed pays to store the whole context again | documented | S4 |
-| F8 | A session's container can be paused and reclaimed when idle. Background commands and subagents are not restored; the conversation is. Pull-request events (CI results, review comments) can be delivered into a session. A worker restart happened twice in the session that wrote this plan | documented; observed | S3 |
+| F8 | A session's container can be paused and reclaimed when idle. Background commands and subagents are not restored; the conversation is. Pull-request events (CI results, review comments) can be delivered into a session. A worker restart happened several times in the session that wrote this plan | documented; observed | S3, S12 |
 | F9 | The GitHub proxy refuses GraphQL, so `gh pr …` and `gh issue …` fail; REST calls through `gh api` work. It also refuses changes to a repository's settings, whoever approves them. So a session cannot turn on auto-merge, protect a branch or change the default branch | documented; the settings refusal observed | S2 |
-| F10 | A subscription has a five-hour limit and a weekly limit, plus a separate weekly limit for some models. How cached reads count toward them is not documented | documented | S8 |
-| F11 | Workflows (scripts that run subagents in a fixed order) work in cloud sessions and pause at a usage limit. Their agents are subagents, with the five-minute cache | documented | — |
-| F12 | A message sent to a working session reaches it only when its turn ends | observed by the old nisse, 5 Dec 2026 | — |
+| F10 | A subscription has a five-hour limit and a weekly limit, plus a separate weekly limit for some models. How cached reads count toward them is not documented and cannot be measured from inside a session, so the design does not depend on it | documented | S8 |
+| F11 | Workflows (scripts that run subagents in a fixed order) work in cloud sessions and pause at a usage limit. Their agents are subagents, with the five-minute cache | documented | none |
+| F12 | A message sent to a working session reaches it only when its turn ends | observed by the old nisse, 5 Dec 2026 | S11 |
+| F13 | One session can create another (with a repository, model, effort and title), message it, interrupt it, rename it, read its state and its events, and schedule a message to itself. It cannot see inside another session's container | observed (the tools exist in this session); behaviour to try | S11 |
+| F14 | A hook receives the path of its conversation's record on the local disk. Whether that holds in a cloud session, and whether a subagent's stop names the subagent, is not confirmed | documented for local sessions | S9, S10 |
+| F15 | A session probably cannot create a repository: creating one is an account-level write of the kind F9's proxy refuses. Not tried, so the owner creates repositories | expected, not tried | none |
 
 ## What these facts decided
 
@@ -35,10 +38,17 @@ When a spike is run, its yes or no is recorded here with the date.
 - **F7** is why a helper may end its turn after opening its pull
   request: waking it inside the hour is cheap. It is also why the
   helper is a conversation of its own and not a subagent: a build
-  with a long test run would outlive a five-minute cache.
-- **F8** is why nothing important waits in a background command.
+  with a long test run would outlive a five-minute cache. And it
+  sets the keeper's check-in at 50 minutes.
+- **F8** is why nothing important waits in a background command,
+  and why a check-in sits under every event.
 - **F9** removed auto-merge and every `gh pr` command from the
   design.
 - **F11** was considered for the keeper and set aside: a session per
   helper survives a restart of the keeper, and gets the one-hour
   cache.
+- **F13** is why the keeper, and not a script, starts and wakes
+  helpers, and why it passes what it sees into `nisse next`.
+- **F14** decides how much `nisse measure` can count. If a helper
+  cannot read its own record, the figures fall back to what is
+  visible from outside.

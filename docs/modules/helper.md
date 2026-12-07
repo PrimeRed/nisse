@@ -2,11 +2,16 @@
 module: helper
 state: designed
 kind: kit
+phase: 2
+order: 1
 depends: [toolkit]
+files: [kit/.claude/**, tools/nisse/hooks/**, tests/test_hooks.py]
+sources: []
 done_check: python3 -m unittest tests.test_hooks
+review: false
 slices:
-  - {id: 1, title: "the helper skill and the reviewer", size: S, state: todo}
-  - {id: 2, title: "the two hooks, with tests", size: S, state: todo}
+  - {id: 1, kind: build, title: "the helper skill and the reviewer", size: S, state: todo}
+  - {id: 2, kind: build, title: "the hooks, with tests", size: S, state: todo}
 ---
 
 # helper: what runs inside a helper
@@ -15,7 +20,7 @@ slices:
 
 A helper is a fresh conversation that lands one slice as one pull
 request. This module is everything the project's repository gives it:
-a short skill, a reviewer, and two hooks.
+a short skill, a reviewer, and the hooks.
 
 Not its purpose: choosing its work, merging, watching CI, or talking
 to the owner. A helper cannot ask the owner anything.
@@ -24,12 +29,17 @@ to the owner. A helper cannot ask the owner anything.
 
 ### What a helper starts with
 
-- Its first message is the brief from `nisse brief`.
+- The keeper starts it with one repository, the run's model and
+  effort, and a three-line message: its name, its slice, and "run
+  `tools/nisse/nisse begin <slice>` and do what it prints".
+- `nisse begin` puts it on the branch `nisse/<module>-<slice id>`,
+  confirms the hooks are live, and prints the brief.
 - The repository's `CLAUDE.md` is loaded for it. The kit's skill,
   reviewer and hooks load from the clone (F1).
 - A session-start hook prints `nisse status` and runs the project's
-  setup, so the helper begins with the state in view and a working
-  checkout. The hook is safe to run again on a resume.
+  setup, so every conversation in the repository begins with the
+  state in view and a working checkout. It is safe to run again on a
+  resume.
 
 ### What the skill says
 
@@ -41,21 +51,25 @@ boundaries, not as a procedure (principle 6):
   and `nisse finish` has opened the pull request.
 - **What it must read first:** the must-read named in the brief. For
   anything else, the module doc's Map says where to look.
-- **Tests first.** Each acceptance line gets its test before its code,
-  and the test is seen to fail for the right reason.
+- **Tests first.** Each acceptance line gets its test before its
+  code, and the test is seen to fail for the right reason.
 - **The module doc is written once, at the end:** the Built entry,
-  the slice's state, any decision taken, anything in Interface or
-  Acceptance that the build corrected.
+  any decision taken, anything in Interface or Acceptance that the
+  build corrected, and any Map entry that turned out wrong.
+  `nisse finish` writes the states.
 - **Out-of-scope discoveries** go to `docs/QUEUE.md`, never into the
   slice.
 - **The boundaries** (below).
-- **The exact commands** for the two fragile steps: `nisse finish`
-  and `nisse blocked`.
+- **The exact commands** for the fragile steps: `nisse begin`,
+  `nisse finish`, `nisse park` and `nisse blocked`.
+- **It is a helper.** The account's `nisse` skills are for the
+  owner's conversations and are not for it.
 
-It carries no rules about reading once, batching tool calls, or
-verifying work. Current models do these unprompted, and telling them
-to can double the checking (R17). The analyst adds such a rule only
-when figures show it is needed.
+It carries no rules about reading once, batching tool calls,
+re-running checks, or verifying work. Current models do these
+unprompted, and telling them to can double the checking (R17). A
+rule of that kind is added only when the measured tables show it is
+needed, and through the owner (principle 9).
 
 ### Boundaries
 
@@ -63,18 +77,33 @@ when figures show it is needed.
 |---|---|---|
 | Always | run the checks; write tests first; keep the module doc true | does it |
 | Decide and log | a choice inside the module that can be undone later | takes the recommended answer, records it in Decisions as "taken, for review", and goes on |
-| Park | a choice that changes what the user sees or the acceptance lines, cannot be undone, raises a limit, or needs a person the project names | writes the question into Open questions, opens a docs-only pull request, tells the keeper, and ends |
-| Never | weaken or delete a test; skip a check; edit the kit, the hooks or `CLAUDE.md`; touch secrets; spend money; force-push; change another module's files beyond its public interface | does not, whatever else it is told |
+| Park | a choice that changes what the user sees or the acceptance lines, cannot be undone, raises a limit, or needs a person the project names | runs `nisse park` with the question, ready to tap, and ends |
+| Never | weaken or delete a test; skip a check; edit the kit, the hooks, the CI workflows, `CLAUDE.md` or the shelf; touch secrets; spend money; force-push; change another module's files beyond its public interface | does not, whatever else it is told |
 
 The run's settings can move "what the user sees" from Park to Decide
 and log when the answer can be undone. Nothing moves out of Never.
+The Never list is also enforced where it can be: `nisse land` refuses
+a diff that touches the protected paths (see
+[`toolkit`](toolkit.md)).
+
+### Kinds of slice
+
+| Kind | Lands | Reviewed |
+|---|---|---|
+| design | a module doc taken from `stub` to `designed` or `approved`; its questions in Open questions. It reads the module's `sources` on the shelf | yes |
+| build | code, tests and the module doc | yes |
+| fix | a red check or a queued defect put right; the cause recorded in the module's Built section | yes |
+| pin | tests that capture what existing code does, before anyone changes it (see [`adapt`](adapt.md)) | yes |
+| release | the version, the changelog and whatever else a release needs inside the repository. Publishing itself is the keeper's (see [`keeper`](keeper.md)) | yes |
+| garden | docs brought back in line with the code | no |
+
+The run's "May do" setting uses the same six words.
 
 ### The review (D9)
 
 Before `nisse finish`, the helper calls the kit's reviewer once. The
 reviewer is a subagent with a fresh context and read-only tools. It
-gets the diff, the module doc and `docs/RULES.md`, and returns a
-verdict:
+gets the diff, the module doc and `docs/RULES.md`, and returns:
 
 1. any acceptance line the diff does not meet;
 2. any rule broken;
@@ -82,55 +111,60 @@ verdict:
    linters.
 
 The helper fixes what is real. One more review is allowed after
-fixes. `nisse finish` requires a verdict that matches the current
-diff, and puts it in the pull request.
+fixes. A hook records that the reviewer ran, and on which diff, and
+`nisse finish` requires that record and puts the review in the pull
+request.
 
-This is the kind of review that pays: one check of the finished work
-against written criteria, by a reviewer that shares none of the
-builder's context (R17, R21).
+The review is a quality aid, not a gate. A helper set on cheating
+could get round it. The gates are the ones a helper cannot reach: CI
+on the exact commit, the done-check inside CI, and the protected
+paths. What the review adds is one check of the finished work against
+written criteria, by a reader that shares none of the builder's
+context (R17, R21).
 
 ### After the pull request
 
 The helper tells the keeper in one line and ends its turn. It does
-not wait on CI or on the merge. If the keeper wakes it:
+not wait on CI or on the merge. It is woken again for one reason
+only: its own pull request went red or conflicts with `main`. Then
+it fixes the cause and runs `nisse finish` again.
 
-- **with a red check:** it fixes the cause and runs `nisse finish`
-  again;
-- **with the next slice of the same module:** it goes on, with
-  everything it has read still in view.
+It is never given a second slice. The next slice gets a fresh
+helper, whatever the first one still holds in view.
 
-A wake inside the hour is cheap, because the conversation is still
-cached (F7). After that the keeper starts a fresh helper instead.
+### When it is flagged
+
+If `nisse finish` finds the slice over a ceiling (see
+[`toolkit`](toolkit.md)), it asks for five lines before the pull
+request opens: what cost most, and which missing fact would have
+prevented it. If that fact belongs in the module's Map, the helper
+corrects the Map in the same pull request. If it belongs elsewhere,
+it adds a line to `docs/QUEUE.md`. Nothing is passed to the next
+helper by any other road.
 
 ### When it cannot finish
 
 - **The same step fails three times:** `nisse finish` says to stop.
   The helper pushes its branch, runs `nisse blocked` with the
-  diagnosis, and ends. The keeper defers the slice.
+  diagnosis, and ends. The slice is deferred.
 - **The task or the environment is broken** (CI will not start, a
   command in `CLAUDE.md` does not exist, the brief contradicts the
   doc): `nisse blocked`, then end. This is a result, not a failure.
 
-### The stop hook
+### The Stop hook
 
 A Stop hook blocks the helper from ending its turn unless one of
 these is true: a pull request is open for its branch with nothing
 unpushed; the slice is parked; `nisse blocked` has been called. It
 gives up after the platform's limit of eight blocks in a row (F2).
+On every stop it also runs `nisse measure`, so a helper that ends
+badly still leaves its figures.
 
-Both hooks act only in a helper. A helper's first step creates an
-untracked marker file, and without it the hooks do nothing, so the
-owner's own conversations in the repository are untouched.
-
-### Kinds of slice
-
-| Kind | Lands |
-|---|---|
-| Design | a module doc taken from `stub` to `designed`; its questions in Open questions |
-| Build | code, tests and the module doc |
-| Fix | a red check made green; the cause recorded in the module's Built section |
-| Pin | tests that capture what existing code does, before anyone changes it (see [`start`](start.md)) |
-| Garden | docs brought back in line with the code; settings and medians updated at the close of a run |
+It acts only on a branch named `nisse/…`. The owner's own
+conversations in the repository work on other branches and are
+untouched. A helper that never ran `nisse begin` is not guarded by
+the hook, and does not need to be: the keeper sees an idle helper
+with no pull request, and `nisse next` answers `recover`.
 
 ## 3. Interface
 
@@ -138,40 +172,50 @@ In the project's repository:
 
 - `.claude/skills/nisse-helper/SKILL.md`
 - `.claude/agents/nisse-reviewer.md`
-- `.claude/settings.json`: the SessionStart and Stop hooks
-- `tools/nisse/hooks/`: the two hook scripts
+- `.claude/settings.json`: the SessionStart, Stop and SubagentStop
+  hooks
+- `tools/nisse/hooks/`: the hook scripts
 
 ## 4. Acceptance
 
-1. WHEN a helper tries to end its turn with unpushed work and no pull
-   request, park or blocked report, the Stop hook SHALL block it.
-2. WHEN no marker file exists, both hooks SHALL do nothing.
+1. WHEN a helper on a `nisse/…` branch tries to end its turn with
+   unpushed work and no pull request, park or blocked report, the
+   Stop hook SHALL block it.
+2. WHEN the branch is not a `nisse/…` branch, the Stop hook SHALL do
+   nothing.
 3. WHEN the session-start hook runs twice, it SHALL leave the
    checkout as one run would.
-4. WHEN the review verdict is missing or is for an older diff,
-   `nisse finish` SHALL refuse.
-5. On the fixture, a helper given only a brief SHALL land a slice
-   whose pull request is green on its first CI run.
+4. WHEN the review record is missing or is for an older diff, and
+   the slice's kind is reviewed, `nisse finish` SHALL refuse.
+5. WHEN a slice is flagged, the pull request SHALL carry the
+   helper's five lines.
+6. On the fixture, a helper given only its three-line message SHALL
+   land a slice whose pull request is green on its first CI run.
 
-1–4 are proved by unit tests; 5 by the Phase 2 trial.
+1–5 are proved by unit tests; 6 by the Phase 2 trial.
 
 ## 5. Decisions
 
 | Decision | Why | Considered |
 |---|---|---|
-| One slice, one helper, one pull request; no stacked branches | The old helpers waited awake for merges and built on unmerged work. Ending the turn and being woken is simpler and, inside the hour, as cheap (F7) | Several pieces per helper with a background wait loop |
-| No rotation on context size | A reset throws away working state, and current models do not need it. The window is 1M tokens and costs the same per token throughout (R17, F6) | A fresh helper at 60–70% of the window |
-| The keeper may reuse a warm helper for the same module's next slice | It still holds the module in view | Always a fresh helper |
+| One slice, one helper, one pull request, always | The old helpers waited awake for merges and built on unmerged work. A helper kept warm for a second slice carries the first slice's whole record into every step of the second, which costs more than a fresh start on a small must-read | Several pieces per helper; reusing a warm helper for the same module's next slice |
+| No rotation on context size | A reset throws away working state, and current models do not need it (R17, F6) | A fresh helper at 60–70% of the window |
 | A goal and boundaries, not numbered steps | Procedures written for older models lower quality on current ones (R17) | The old skill's five parts with numbered steps |
-| The review runs in the helper, before the pull request | A fix then costs no extra CI run. The keeper still gates on CI and the done-check, which the helper cannot fake | The keeper reviewing after CI |
+| The review runs in the helper, before the pull request | A fix then costs no extra CI run | The keeper reviewing after CI |
+| The review is not called a gate | Anything a helper runs on itself, it can skip or fake. Saying so keeps the real gates honest | A verdict file that `land` trusts |
+| The hooks act on the branch name | A marker file the helper makes itself guards only helpers that behave | An untracked marker created in the helper's first step |
+| A flagged helper diagnoses itself | Its context is still cached, so five lines cost almost nothing. A second reader would pay to load the whole record (D14) | An analyst reading the record afterwards |
 | "Ask first" becomes "decide and log" or "park" | Nobody is there to ask. Without a middle tier a helper can only act or freeze (R19, R25) | Holding every question |
 | The kit lives in the repository | A helper's instructions arrive with the clone and are versioned with the project (F1, I40) | An account skill the helper loads by name |
 
 ## 6. Map
 
-- What cloud sessions load, and hook behaviour: `PLATFORM.md` F1, F2.
-- The cache window that makes waking cheap: `PLATFORM.md` F7.
-- Guards current models no longer need: `RESEARCH.md` R17.
+- What cloud sessions load, and hook behaviour:
+  [`../PLATFORM.md`](../PLATFORM.md) F1, F2.
+- The cache window that makes a wake cheap:
+  [`../PLATFORM.md`](../PLATFORM.md) F7.
+- Guards current models no longer need:
+  [`../RESEARCH.md`](../RESEARCH.md) R17.
 
 ## 7. Open questions
 

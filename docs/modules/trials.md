@@ -2,13 +2,19 @@
 module: trials
 state: designed
 kind: test
-depends: [doc-model, toolkit, helper, keeper, analyst, start]
-done_check: python3 -m unittest discover tests
+phase: 0
+order: 1
+depends: []
+files: [fixtures/**, trials/**]
+sources: []
+done_check: trial:spikes
+review: false
 slices:
-  - {id: 1, title: "the eight spikes", size: S, state: todo}
-  - {id: 2, title: "fixtures and the Phase 2 trial", size: M, state: todo}
-  - {id: 3, title: "the start trials and the real trial", size: M, state: todo}
-  - {id: 4, title: "removal tests", size: S, state: todo}
+  - {id: 1, kind: build, title: "the twelve spikes", size: M, state: todo}
+  - {id: 2, kind: build, title: "the structured fixture and the Phase 2 trial", size: M, state: todo, phase: 2}
+  - {id: 3, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
+  - {id: 4, kind: build, title: "the idea, rough-plan and messy fixtures; the Phase 4 and 5 trials", size: M, state: todo, phase: 4}
+  - {id: 5, kind: build, title: "removal tests", size: S, state: todo, phase: 6}
 ---
 
 # trials: how the nisse is proved
@@ -26,28 +32,41 @@ their own checks.
 
 ### The spikes (Phase 0)
 
-Each is a small, real try on a throwaway repository. Each ends in a
-yes or a no. A no changes the design before anything is built on it.
+Each is a small, real try on a throwaway repository with CI, which
+the owner creates (F15). Each ends in a yes or a no,
+recorded in [`../PLATFORM.md`](../PLATFORM.md). A no changes the
+design before anything is built on it, in the way its last column
+says.
 
-| # | Question | The design leans on it for |
-|---|---|---|
-| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? | the kit |
-| S2 | Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create and comment on an issue? | `nisse finish`, `land`, `log` |
-| S3 | Does a CI result reach an idle keeper as an event, and how fast? | the wake |
-| S4 | What does waking an idle helper cost inside the hour, and after it? | sending a red check back |
-| S5 | Does a Stop hook block a helper in a cloud session, and does the session-start hook's output reach it? | the hooks |
-| S6 | Do a helper's session figures include its reviewer subagent, and how many steps it took? | the measures |
-| S7 | Can a helper push and call the API with no permission prompt? | unattended running |
-| S8 | What does a helper cut off by a usage limit look like, and does "continue" resume it? | waiting out a limit |
+| # | Question | The design leans on it for | If no |
+|---|---|---|---|
+| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? | the kit | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
+| S2 | Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create, label and comment on an issue? | `finish`, `land`, the run issue | the failing call is replaced or its feature dropped, call by call |
+| S3 | Does a CI result reach an idle keeper as an event, and how fast? | the wake | the 50-minute check-in is the only wake; shorten it while CI is running |
+| S4 | What does waking an idle helper cost inside the hour, and after it? | sending a red check back | past the hour, a fresh helper takes the fix |
+| S5 | Does a Stop hook block a helper in a cloud session, and does the session-start hook's output reach it? | the hooks | the keeper's `recover` is the only guard; `begin` prints the status |
+| S6 | Do a helper's session figures include its reviewer subagent? | cost per module | the table from `nisse measure` supplies the reviewer's share |
+| S7 | Can a helper push and call the API with no permission prompt? | unattended running | none. Unattended running is not possible; stop and tell the owner |
+| S8 | What does a helper cut off by a usage limit look like from outside, and does "continue" resume it? | waiting out a limit | `recover` on the pushed branch at the reset |
+| S9 | Can a script or hook inside a helper read that helper's own conversation record? | `nisse measure` | measure only what is visible from outside: cost, tokens, minutes, CI attempts |
+| S10 | Does a SubagentStop hook fire for the reviewer, and say which subagent it was? | the review record | the helper writes the record itself; the review stays an aid, not a gate, as designed |
+| S11 | Can a keeper read a helper's state (working, idle, failed), message it when idle, and end it? | `next --helper`, `recover` | liveness is judged by the last push and the 50-minute check-in |
+| S12 | Is a pull-request event delivered to a keeper that did not open the pull request? | the wake | as S3 |
+
+One thing cannot be spiked: how cached reads count toward the
+subscription's limits is not documented and cannot be read from
+inside (F10). The design does not depend on the answer. The first
+real runs will show how many slices fit in a limit window.
 
 ### The fixtures
 
-Small sample projects in the nisse repository:
-
-- **idea:** three sentences describing a small tool.
-- **rough plan:** one long document mixing goals, design and to-dos.
 - **structured:** a tiny project already in the nisse's format, with
-  five modules, used for the keeper and helper trials.
+  five modules. It lives in the throwaway repository, because the
+  keeper and helper trials need real pull requests and real CI. A
+  copy sits in `fixtures/` for the unit tests.
+- **idea:** three sentences describing a small tool.
+- **rough plan:** one long document mixing goals, design and to-dos,
+  longer than the format can hold.
 - **messy:** working code with no tests, stale docs and unclear
   commands.
 
@@ -56,39 +75,51 @@ Small sample projects in the nisse repository:
 | Phase | Trial | Passes when |
 |---|---|---|
 | 1 | unit tests of the toolkit, on the structured fixture and recorded API responses | all green in CI, with no model involved |
-| 2 | a run on the structured fixture | three slices land unattended; one forced red is sent back and fixed; a second conversation takes over as keeper; figures are in the run issue |
-| 3 | start, on the idea and rough-plan fixtures; then a first real small project | the rubric passes; the fresh-conversation test passes |
-| 4 | a slice forced to overrun | the analyst is called and names the cause with figures; its note reaches the next helper |
-| 5 | convert on the messy fixture; check-up on a copy of antikron | a verified map and pin tests exist before any change; antikron's issues are listed and nothing is changed |
-| 6 | a real trial against the old nisse's figures | lower usage per landed slice, with first-pass green at least as high |
+| 2 | a run on the structured fixture | three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; a second conversation takes over as keeper; every slice has its figures table |
+| 3 | antikron adopted, then one module built by a run | adopt changes only what it says; the module lands; its cost per module is set beside the old nisse's rounds for a module of like size |
+| 4 | start, on the idea and rough-plan fixtures; then a first real small project | the rubric passes; the rough plan is on the shelf whole; the fresh-conversation test passes |
+| 5 | shelve and align on a copy of antikron; convert on the messy fixture | antikron's issues are listed and nothing is changed; a verified map and pin tests exist before any change |
+| 6 | three real runs on two projects | cost per built module is below the baseline, and first-attempt passes of the full check are no lower |
 
 ### How a change is judged
 
-Every change to the nisse is a guess until measured (R17):
+Every change to the nisse is a guess until measured (R17). Cost
+varies widely between identical runs, so a single before-and-after
+proves nothing.
 
-- one change at a time;
-- the same fixture, model and effort on both sides;
-- scored on more than success: cost per landed slice counting every
-  conversation and subagent, first-pass green, review findings, and
-  whether the acceptance lines were met;
-- when a change does worse, the record is read before it is reverted.
+- **A change names the one counter it targets:** must-read tokens,
+  full-check runs per slice, files read more than once, cold
+  rebuilds. Those barely vary, and one or two slices show whether
+  they moved.
+- **Cost is compared only on the fixture:** the same slice, model
+  and effort, five runs a side, counting every conversation and
+  subagent.
+- **Production figures are for watching, not judging.** They are
+  given as a median with its range and count, and no verdict is
+  drawn from fewer than twenty slices a side.
+- When a change does worse, the record is read before it is
+  reverted.
 
 ### Removal tests
 
-After roll-out, and after each new model, one part is switched off on
-the structured fixture: the Stop hook, the reviewer, a rule in the
-helper's skill, the watchdog. If the figures hold without it, the
-owner is asked whether to remove it. Every part encodes a guess about
-what the model cannot do, and those guesses age (B15).
+After roll-out, and after each new model, one part is switched off
+on the structured fixture: the Stop hook, the reviewer, a rule in
+the helper's skill, the flag-and-explain step. Five runs a side. If
+the figures hold without it, the owner is asked whether to remove
+it. Every part encodes a guess about what the model cannot do, and
+those guesses age (B15).
 
 ## 3. Interface
 
-`fixtures/`, `tests/` and `trials/` in the nisse repository, and a
-short write-up per trial in this doc's Built section.
+`fixtures/` and `trials/` in the nisse repository, the throwaway
+repository on the owner's account, and a short write-up per trial in
+this doc's Built section. A part whose `done_check` is
+`trial:<name>` is proved by the write-up of that name.
 
 ## 4. Acceptance
 
-1. Each spike SHALL have a recorded yes or no in `PLATFORM.md`.
+1. Each spike SHALL have a recorded yes or no in `PLATFORM.md`, with
+   its date.
 2. Each trial in the table SHALL have its figures recorded here.
 3. No phase SHALL begin before the trial of the phase before it has
    passed.
@@ -97,15 +128,19 @@ short write-up per trial in this doc's Built section.
 
 | Decision | Why | Considered |
 |---|---|---|
-| Spikes before anything else | Several facts the design rests on were read from documentation, not tried. Two things the first draft assumed turned out to be blocked | Finding out during Phase 2 |
+| Spikes before anything else, each with its fallback written first | Several facts the design rests on were read from documentation, not tried. Two things the first draft assumed turned out to be blocked | Finding out during Phase 2 |
 | A thin slice end to end in Phase 2 | The first draft would have built every part before its first real use | Building in layers |
-| Fixtures in the repository | Trials can be repeated after every change and every new model | Trying only on real projects |
+| A real project in Phase 3 | Fixtures cannot show what a 75-module project does to a helper. Antikron is where the old figures come from, so it is where the comparison means something (D16) | Antikron at roll-out |
+| Cost compared on repeated fixture runs only | Between identical runs cost can differ by a third or more, so one change measured on "the next few slices" would be noise (R22) | One change at a time, measured on production slices |
 | Removal tests on a schedule | Without them a harness only grows (principle 9) | Removing parts when someone notices |
 
 ## 6. Map
 
-- The facts under test: `PLATFORM.md`.
-- Anthropic's method for testing a harness change: `RESEARCH.md` R17.
+- The facts under test: [`../PLATFORM.md`](../PLATFORM.md).
+- Anthropic's method for testing a harness change:
+  [`../RESEARCH.md`](../RESEARCH.md) R17.
+- The baseline figures from the old nisse: [`../PLAN.md`](../PLAN.md)
+  §2.
 
 ## 7. Open questions
 
