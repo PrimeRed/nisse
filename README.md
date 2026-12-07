@@ -3,7 +3,8 @@
 Unattended AI coding for projects of any kind. Like the elves who
 finish the shoes by morning, except that it runs at any time.
 
-The parts:
+The parts (whether the first three are installed as one skill or
+three is decided by a test at packaging):
 
 - **`nisse-start`** (a skill on the owner's account) sets a new
   project up, with the owner present. It turns an idea or a rough

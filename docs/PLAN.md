@@ -15,7 +15,7 @@ so the plan is also the first test of that format.
 
 Companions:
 
-- `IDEAS.md`: the owner's ideas, I1–I53, and where each landed.
+- `IDEAS.md`: the owner's ideas, I1–I54, and where each landed.
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
@@ -160,8 +160,12 @@ Until Phase 1 builds `nisse index`, this table is the index.
 
 Where each part lives:
 
-- **On the owner's account:** three skills, `nisse` (the keeper,
-  with the analyst's brief), `nisse-start` and `nisse-adapt`.
+- **On the owner's account:** the keeper (with the analyst's
+  brief), start and adapt. They are built as three separate
+  folders. Whether they are installed as three skills (`nisse`,
+  `nisse-start`, `nisse-adapt`) or as one `nisse` skill with a
+  front page pointing to three parts is settled by a test at
+  packaging (D27). The module docs use the three names until then.
 - **In each project's repository** (the kit, I40): the helper skill,
   the reviewer and the hooks under `.claude/`, and the scripts under
   `tools/nisse/`. Cloud sessions load these from the clone (F1).
@@ -194,7 +198,7 @@ module's doc.
 | 3. Antikron, adopted | `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
 | 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
-| 6. Roll-out | packaging, retiring the old skill | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
+| 6. Roll-out | the one-skill and three-skill packagings tested against each other; packaging; retiring the old skill | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
 
 After roll-out, one part is switched off on a fixture every few
 months and after each new model, to see whether it still pays
@@ -232,6 +236,7 @@ All dated 7 December 2026.
 | D24 | Risky changes are marked "worth showing a coder" in the return report, with a summary to forward. The mark never blocks |
 | D25 | The keeper and tidy-up slices run on a lighter model. Design, build, fix, review and the analyst's thinking stay on the model the owner chooses, fixed for the run |
 | D26 | The extras (D20–D24) are built after the antikron trial, not with the core |
+| D27 | One skill or three is decided by testing both against each other at packaging: the same phrases and the same helper conversations, scored on the right part answering, silence inside helpers, and what each loads |
 
 ## 9. Risks
 

@@ -117,6 +117,7 @@ Last reviewed: 7 December 2026, against the third draft of the plan.
 | I51 | A coder's-eyes flag on risky changes, with a summary to forward. | kept (D24): advice, never a block | toolkit, keeper |
 | I52 | A lighter model for the roles that only follow a script. | kept (D25): the keeper and tidy-up slices | keeper, toolkit |
 | I53 | Checks that are quiet when they pass; screenshots taken by one command, not improvised. | kept | toolkit, start, helper |
+| I54 | Test one skill against three before choosing how to package. | kept (D27): the owner's call, made on the test's figures at packaging | PLAN §5, trials |
 
 A usage brake per slice was also suggested and not taken up. The
 analyst's pass on two flagged slices in a row is the nearest thing

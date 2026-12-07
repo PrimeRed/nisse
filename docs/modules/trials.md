@@ -81,6 +81,7 @@ real runs will show how many slices fit in a limit window.
 | 3 | antikron adopted, then one module built by a run | adopt changes only what it says; the module lands; its cost per module is set beside the old nisse's rounds for a module of like size |
 | 4 | start, on the idea and rough-plan fixtures; then a first real small project | the rubric passes; the rough plan is on the shelf whole; the fresh-conversation test passes |
 | 5 | shelve and align on a copy of antikron; convert on the messy fixture | antikron's issues are listed and nothing is changed; a verified map and pin tests exist before any change |
+| 6 | packaging: the parts installed as one skill, then as three, each given the same twenty owner phrases and the same five helper conversations | the owner is shown, for each: how often the right part answered, whether anything triggered inside a helper, and the tokens loaded; the owner picks (D27) |
 | 6 | three real runs on two projects | cost per built module is below the baseline, and first-attempt passes of the full check are no lower |
 
 ### How a change is judged
