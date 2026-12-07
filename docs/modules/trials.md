@@ -1,6 +1,7 @@
 ---
 module: trials
-state: designed
+state: approved
+approved: 2026-12-07
 kind: test
 phase: 0
 order: 1
@@ -32,8 +33,8 @@ their own checks.
 
 ### The spikes (Phase 0)
 
-Each is a small, real try on a throwaway repository with CI, which
-the owner creates (F15). Each ends in a yes or a no,
+Each is a small, real try on a throwaway repository with CI. The
+owner created it: `PrimeRed/nisse-test`, empty to begin with (F15). Each ends in a yes or a no,
 recorded in [`../PLATFORM.md`](../PLATFORM.md). A no changes the
 design before anything is built on it, in the way its last column
 says.

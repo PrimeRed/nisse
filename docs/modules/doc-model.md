@@ -1,6 +1,7 @@
 ---
 module: doc-model
-state: designed
+state: approved
+approved: 2026-12-07
 kind: format
 phase: 1
 order: 1

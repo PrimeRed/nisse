@@ -1,6 +1,7 @@
 ---
 module: helper
-state: designed
+state: approved
+approved: 2026-12-07
 kind: kit
 phase: 2
 order: 1

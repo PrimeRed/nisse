@@ -1,8 +1,9 @@
 # The nisse: instructions for any conversation here
 
 This repository holds the design of the nisse, a system for
-unattended AI coding in Claude Code cloud sessions. Nothing is built
-yet.
+unattended AI coding in Claude Code cloud sessions, and will hold
+its code. The owner approved the plan on 7 December 2026. Building
+follows the phases in `docs/PLAN.md`, in order.
 
 ## Who decides
 
@@ -11,7 +12,9 @@ and works from a phone, so:
 
 - every question to the owner is a tap question (never "1a, 2c");
 - plain words, short answers, no jargon without a gloss;
-- nothing is built before the owner approves the plan.
+- a change to what the plan says is asked of the owner first;
+- the throwaway repository for tests is `PrimeRed/nisse-test`.
+  Nothing there needs to be kept.
 
 ## The one next step
 

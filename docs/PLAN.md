@@ -1,10 +1,13 @@
 # The plan to build the nisse
 
-Status: third draft, 7 December 2026, after an independent review of
-the second. Not yet approved by the owner. Nothing is built.
+Status: approved by the owner on 7 December 2026. Nothing is built
+yet.
 
-**The one next step:** the owner reads this draft and approves it or
-changes it. Then Phase 0 begins (§7).
+**The one next step:** Phase 0, the thirteen spikes in
+[`trials`](modules/trials.md), on the throwaway repository
+`PrimeRed/nisse-test`. Record each yes or no in `PLATFORM.md`, change
+the design where a no requires it, then replace this line with the
+first slice of Phase 1.
 
 This file is the map. The design of each part lives in its own doc
 under `docs/modules/`, written in the nisse's own module-doc format,
@@ -145,13 +148,13 @@ calls. A script can be a nisse too.
 
 | Module | What it is | State | Phase | Depends on |
 |---|---|---|---|---|
-| [`trials`](modules/trials.md) | spikes, fixtures, trials and removal tests | designed | 0 on | nothing |
-| [`doc-model`](modules/doc-model.md) | the documents a project gets, the module-doc format, the shelf, and what the docs check enforces | designed | 1 | nothing |
-| [`toolkit`](modules/toolkit.md) | the `nisse` command: the scripts that decide, gate and measure | designed | 1 | doc-model |
-| [`helper`](modules/helper.md) | what runs inside a helper: its skill, reviewer and hooks | designed | 2 | toolkit |
-| [`keeper`](modules/keeper.md) | the skill that runs a run | designed | 2 | toolkit, helper |
-| [`adapt`](modules/adapt.md) | the skill that brings an existing project, plan or idea into line | designed | 3, 5 | doc-model, toolkit, helper, keeper |
-| [`start`](modules/start.md) | the skill that sets a new project up | designed | 4 | doc-model, toolkit, helper, keeper |
+| [`trials`](modules/trials.md) | spikes, fixtures, trials and removal tests | approved | 0 on | nothing |
+| [`doc-model`](modules/doc-model.md) | the documents a project gets, the module-doc format, the shelf, and what the docs check enforces | approved | 1 | nothing |
+| [`toolkit`](modules/toolkit.md) | the `nisse` command: the scripts that decide, gate and measure | approved | 1 | doc-model |
+| [`helper`](modules/helper.md) | what runs inside a helper: its skill, reviewer and hooks | approved | 2 | toolkit |
+| [`keeper`](modules/keeper.md) | the skill that runs a run | approved | 2 | toolkit, helper |
+| [`adapt`](modules/adapt.md) | the skill that brings an existing project, plan or idea into line | approved | 3, 5 | doc-model, toolkit, helper, keeper |
+| [`start`](modules/start.md) | the skill that sets a new project up | approved | 4 | doc-model, toolkit, helper, keeper |
 
 Until Phase 1 builds `nisse index`, this table is the index.
 

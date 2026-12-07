@@ -1,6 +1,7 @@
 ---
 module: start
-state: designed
+state: approved
+approved: 2026-12-07
 kind: skill
 phase: 4
 order: 1

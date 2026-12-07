@@ -1,6 +1,7 @@
 ---
 module: keeper
-state: designed
+state: approved
+approved: 2026-12-07
 kind: skill
 phase: 2
 order: 2

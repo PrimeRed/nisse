@@ -1,6 +1,7 @@
 ---
 module: adapt
-state: designed
+state: approved
+approved: 2026-12-07
 kind: skill
 phase: 3
 order: 1

@@ -1,6 +1,7 @@
 ---
 module: toolkit
-state: designed
+state: approved
+approved: 2026-12-07
 kind: tool
 phase: 1
 order: 2
