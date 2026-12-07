@@ -5,93 +5,92 @@ idea has a status:
 
 - **kept**: in the plan as stated
 - **changed**: in the plan, in a changed form (the change is given)
-- **open**: not decided yet
 - **dropped**: not in the plan (the reason is given)
 
 This is a list, not a log. When an idea changes, its line is edited in
-place. New ideas go at the end of their group. `PLAN.md` names each
-idea by its number (I1, I2 …) where it uses it.
+place. New ideas go at the end. The last column names the doc that
+carries the idea: `PLAN.md`, or a module doc under `docs/modules/`.
 
-Last reviewed: 7 December 2026.
+Last reviewed: 7 December 2026, against the second draft of the plan.
 
 ---
 
 ## Purpose
 
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I1 | The nisse is unattended coding that can run at any time. The "night" framing is dropped: it is not tied to the owner sleeping. | kept | Whole plan. "A run" replaces "a night". |
-| I2 | It is for coding projects of every kind, from those with no real structure to those with an excellent one. | kept | PLAN §3 (project kinds), §6 (start nisse) |
-| I3 | Efficiency is a goal in its own right, not just staying inside the limits. Long run times are fine. Waiting across limit resets is fine. Time and usage spent unwisely is the thing to cut. | kept | PLAN §2 (goals), §10 (efficiency) |
-| I4 | Quality must not drop to buy efficiency. Every check stays in place at the end of every component. | kept | PLAN §2, §11 (quality gates) |
-| I5 | The owner is not attached to any of these ideas. The aim is for projects to go smoothly and efficiently. | kept | Guides every "changed" and "dropped" status here |
+| I1 | The nisse is unattended coding that can run at any time. The "night" framing is dropped. | kept: "a run" replaces "a night" | PLAN |
+| I2 | It is for coding projects of every kind, from those with no real structure to those with an excellent one. | kept | start |
+| I3 | Efficiency is a goal in its own right, not just staying inside the limits. Long run times and waits across limit resets are fine. Usage spent unwisely is the thing to cut. | kept | PLAN §2, §3 |
+| I4 | Quality must not drop to buy efficiency. Every check stays in place at the end of every component. | kept | PLAN §3, toolkit, helper |
+| I5 | The owner is not attached to any of these ideas. The aim is for projects to go smoothly and efficiently. | kept: it is why several ideas below are "changed" | — |
 
 ## Roles and conversations
 
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I6 | A keeper holds the whole-project view and hands work to helpers. | changed: the keeper holds the project's *map* (the index and its own control file), not the whole project in its conversation. It rebuilds what it needs from files and GitHub each time it wakes, so its wakes stay cheap. | PLAN §7 |
-| I7 | Helpers run one after another, each given only the context it needs for its piece. | kept | PLAN §8 |
-| I8 | The helper does its job and reports to the keeper. The keeper manages documents, GitHub waits, analysts and the next helpers. | changed: the helper writes its own module doc once, at the end of its piece, in the same pull request (owner, 7 Dec 2026). The keeper still owns the control file, GitHub, the analyst and the next helper. | PLAN §5, §7, §8 |
-| I9 | Different nisses for different tasks. | kept: a family of skills (start, keeper, helper, analyst, return report) | PLAN §4 |
-| I10 | A project-start nisse that makes sure every project has the right doc structure, and that the design plan and structure are optimised for building. | kept | PLAN §6 |
-| I11 | The start nisse runs with the owner, asking design questions as it goes. | kept (owner, 7 Dec 2026) | PLAN §6 |
-| I12 | The start nisse turns a rough plan into something as good as or better than the plan the owner's brother made for antikron. | kept | PLAN §6, §5 |
-| I13 | The start nisse converts existing projects to one owned doc per module, if they are not converted already. | kept (owner, 7 Dec 2026) | PLAN §6.4 |
+| I6 | A keeper holds the whole-project view and hands work to helpers. | changed: the keeper holds almost nothing. Scripts read the project's state from the repository and GitHub and tell the keeper what to do, so every wake is cheap and any conversation can take over | keeper, toolkit |
+| I7 | Helpers run one after another, each given only the context it needs. | kept: one helper per slice, started with a brief copied from the module doc | helper, toolkit |
+| I8 | The helper does its job and reports to the keeper. The keeper manages documents, GitHub waits, analysts and the next helpers. | changed: the helper writes its own module doc once, at the end (D1). The keeper manages GitHub, the analyst and the next helper, and trusts GitHub, not the helper's report | helper, keeper |
+| I9 | Different nisses for different tasks. | kept: start, keeper, helper, analyst | PLAN §5 |
+| I10 | A project-start nisse that makes sure every project has the right doc structure, optimised for building. | kept | start |
+| I11 | The start nisse runs with the owner, asking design questions as it goes. | kept (D4) | start |
+| I12 | It turns a rough plan into something as good as or better than the plan the owner's brother made for antikron. | kept: scored against a rubric | start, doc-model |
+| I13 | It converts existing projects to one owned doc per module, if they are not converted already. | kept (D5) | start |
 
 ## Documents
 
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I14 | One owned doc per module that grows from design plan into the module's readme. It covers what was done and what is left, with no excess. (From the owner's brother.) | kept | PLAN §5 |
-| I15 | Stateless: any AI, at any time, with no other context, can pick up a module from its doc. | kept | PLAN §5, §8 |
-| I16 | No running logs or throwaway docs. | kept: a round's history goes into its module's own doc, not a shared log. | PLAN §5.4 |
-| I17 | Stop the reading loops. About two-thirds of the usage was spent re-reading one huge plan that changed every time a note was added. | kept: fixed at the root by small owned docs written once per piece, and the read-once rule | PLAN §5, §10 |
-| I18 | Module docs are updated for accuracy at the end of each session. | kept: at the end of each piece, by the helper that built it | PLAN §5.3 |
+| I14 | One owned doc per module that grows from design plan into the module's readme. (From the owner's brother.) | kept | doc-model |
+| I15 | Stateless: any AI, at any time, with no other context, can pick up a module from its doc. | kept, and extended to the keeper | doc-model, keeper |
+| I16 | No running logs or throwaway docs. | kept: a module's history lives in its own doc | doc-model |
+| I17 | Stop the reading loops: two thirds of the usage went on re-reading one huge plan that kept changing. | kept: small owned docs, written once per slice, and a small must-read | doc-model, helper |
+| I18 | Module docs are updated for accuracy at the end of each session. | kept: at the end of each slice, by its helper | doc-model, helper |
 
 ## The analyst
 
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I19 | A third conversation running alongside, checking in hourly, reading the last helper's transcript and planning token savings for the keeper to apply in the next helper. | changed: replaced by I20 and I21. An hourly reader costs nearly as much as it saves, and changing helpers every hour makes results hard to compare. | PLAN §9 |
-| I20 | The keeper estimates how long each piece should take. A helper that goes well over its estimate triggers an analyst to see what can be tuned. | kept | PLAN §9.2 |
-| I21 | The analyst's fixes go into the next helper's brief, during the same run. | kept, with limits: it may change the brief, how the work is split, or unstick a helper. It never changes what is read, what is checked, or the model. Every change is logged with figures. | PLAN §9.3 |
-| I22 | A combined analyst: a daily report, plus a look whenever a problem is detected. | kept | PLAN §9.1, §9.2 |
+| I19 | A third conversation checking in hourly, reading the last helper's transcript and planning token savings. | changed: replaced by I20–I22. An hourly reader costs nearly what it saves | analyst |
+| I20 | The keeper estimates how long each piece should take, and an overrun triggers an analyst. | changed in one detail: the yardstick is the project's measured median for that size of slice, and the trigger is twice it. Models predict their own cost poorly, and measured history does not | analyst, keeper |
+| I21 | The analyst's fixes go into the next helper during the same run. | kept (D2), as notes in the run issue that the next brief carries. Changes to the process itself go to the owner | analyst |
+| I22 | A combined analyst: a daily report, plus a look whenever a problem is detected. | kept (D2). It is a subagent of the keeper, not a conversation of its own | analyst |
 
 ## Checks and GitHub
 
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I23 | All checks run and pass at the end of each component. | kept | PLAN §11 |
-| I24 | Check loops get fixed as they are found. The four kinds seen: re-running tests, waiting on CI, red checks it could not fix, flaky CI. | kept: each has a built-in rule | PLAN §11.3 |
-| I25 | Would it be more efficient for the keeper to wait on GitHub's checks? | kept: the keeper waits, never the helper, in a background command that costs nothing while it runs. Where GitHub allows auto-merge, GitHub does the waiting. The plan is not known, so the start nisse tries to turn auto-merge on (§17). | PLAN §12 |
+| I23 | All checks run and pass at the end of each component. | kept: `nisse finish` and `nisse land` enforce it | toolkit |
+| I24 | Check loops get fixed as they are found: re-running tests, waiting on CI, red checks it could not fix, flaky CI. | kept: each has a rule built into the scripts | toolkit, keeper |
+| I25 | Would it be more efficient for the keeper to wait on GitHub's checks? | kept: the keeper waits, never the helper, and CI results come to it as events, so the wait costs nothing. Auto-merge turned out not to be available to cloud sessions | keeper, PLATFORM F8, F9 |
 
 ## Usage and limits
 
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I26 | When the model hits a usage limit, wait for the reset and go on with the same model. | kept (owner, 7 Dec 2026) | PLAN §13 |
-| I27 | Never change the helpers' model from the one the owner chose. | kept (from the earlier skill) | PLAN §13, §14 |
+| I26 | When the model hits a usage limit, wait for the reset and go on with the same model. | kept (D3) | keeper |
+| I27 | Never change the helpers' model from the one the owner chose. | kept. A switch would also break the cache | keeper |
 
 ## Talking to the owner
 
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I28 | Every question to the owner is tap-to-answer. No "answer like 1a 2c". | kept (owner, 7 Dec 2026) | PLAN §15 |
-| I29 | Starting a run: show the last run's settings, one tap to go, or tap to change them. | kept (owner, 7 Dec 2026) | PLAN §7.1 |
-| I30 | A report the owner reads when they come back: what landed, what it cost, what is waiting on them. | kept, renamed "the return report" | PLAN §7.7 |
-| I31 | Each project's keeper has a name from Scandinavian folklore that fits its work. | changed by I32: the name belongs to the project, and every conversation of that project carries it | PLAN §4, §7.1 |
+| I28 | Every question to the owner is tap-to-answer. | kept | start, keeper |
+| I29 | Starting a run: show the last run's settings, one tap to go. | kept (D6) | keeper |
+| I30 | A report the owner reads when they come back. | kept: the return report | keeper |
+| I31 | Each project has a name from Scandinavian folklore that fits its work. | kept, see I32 | keeper |
 
 ## Decisions of 7 December 2026
 
-The owner's answers to the plan's questions (PLAN §17).
-
-| # | Idea | Status | Where in the plan |
+| # | Idea | Status | Where |
 |---|---|---|---|
-| I32 | Plain skill names, plus folklore: each project's conversations are named `<folklore name>-<role>` (`Urvord-keeper`, `Urvord-helper 3`) instead of "nisse-keeper". | kept | PLAN §4 |
-| I33 | Every design is written up front. A questionnaire at the start of a run can revisit designs. A project that already has up-front designs gets them analysed, then adjusted, or converted completely where they fall short. | kept | PLAN §6.1, §6.2 step 7, §7.2 |
-| I34 | Designing just in time is a mode: for projects that have only stubs, and for adjusting a design that already exists. | kept | PLAN §6.1 |
-| I35 | A fresh reviewer checks every piece before its pull request. | kept | PLAN §8.3, §11.4 |
-| I36 | A run's budget is a number of modules. | kept | PLAN §7.2 |
-| I37 | For antikron: identify the issues and ask the owner before changing anything, giving the reasons. The owner decides, not their brother. | kept | PLAN §6.4 |
-| I38 | The run log is per project, in the project's own repository: an issue, so it stays out of the project's files. | kept | PLAN §7.6 |
+| I32 | Plain skill names, plus folklore: conversations are `<folklore name>-<role>`. | kept (D10) | keeper |
+| I33 | Every design is written up front. A questionnaire at the start of a run can revisit designs. Existing up-front designs are analysed, then adjusted or converted. | kept (D8). Designs hold what and why, not build steps, which is what keeps them true | start, keeper |
+| I34 | Designing just in time is a mode, for stubs and for adjusting an existing design. | kept | start |
+| I35 | A fresh reviewer checks every piece before its pull request. | kept (D9): one review of the finished slice against the module's written criteria | helper |
+| I36 | A run's budget is a number of modules. | kept (D11) | keeper |
+| I37 | For antikron: identify the issues and ask the owner before changing anything, giving the reasons. | kept (D5) | start |
+| I38 | The run log is per project, in the project's own repository, as an issue. | kept (D7) | keeper, toolkit |
+| I39 | Helpers read a small must-read and use a map for the rest. | kept (D12) | doc-model, helper |
+| I40 | The nisse installs a small kit inside each project's repository. | kept (D13) | helper, toolkit, start |

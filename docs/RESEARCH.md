@@ -1,8 +1,13 @@
 # Research: what others do, and what the nisse borrows
 
 What other people building unattended AI coding systems do, checked
-against their own pages on 7 December 2026, and what the nisse takes
-from each. `PLAN.md` cites these by their tag (R1, R2 …).
+on 7 December 2026, and what the nisse takes from each. The plan and
+the module docs cite these by tag (R1, R2 …, B1, B2 …).
+
+There were two rounds. Round one (R1–R15) surveyed the methods. Round
+two (R16–R26) filled its gaps and changed several of its conclusions;
+those changes are marked in the table below and listed in "What round
+two changed".
 
 A note on sources: some sites were blocked from the research session
 (ghuntley.com, kiro.dev, every.to, docs.github.com, cursor.com,
@@ -18,21 +23,21 @@ Ranked by how much each saves without costing quality.
 
 | # | Idea | From | In the plan |
 |---|---|---|---|
-| B1 | The coordinator is driven by state, not opinions. What comes next, budgets, gates and "done" are decided by scripts and by state on disk or on GitHub, never by a worker's own claim that it finished. | R5 (BMad Loop), R7 (12-factor #8) | §7 keeper |
-| B2 | One module per fresh helper, sized to finish at 40–60% of its context. A module that cannot be described in one sentence without "and" is split. | R1, R7 | §5.5, §6.5 |
-| B3 | The module doc is self-contained: the work can restart from that one file. It ends with an outcome that becomes the readme. | R11 (ExecPlans), R5 (story files) | §5 |
-| B4 | A short, operational agent file: the exact build and test commands, and a smoke test run before new work starts. | R1, R2a | §5.1, §8.1 |
-| B5 | Check output is short and easy to search. A fast sample check exists. Helpers run exactly what CI runs. | R2e (C compiler) | §11 |
-| B6 | Hard retry budgets: about three consecutive failures, then the piece is deferred with a diagnosis and the run moves on. Faults in the environment (CI not starting, usage limits) do not count against the piece. | R7 (#9), R5 | §11.3 |
-| B7 | Waiting for CI blocks in a background command rather than being polled from the conversation. Auto-merge is used where the GitHub plan allows it. | R12 | §12 |
-| B8 | Flaky tests: rerun the failed jobs once. If they pass, log the test as flaky and give it a fix-by date. Tests are never edited or deleted to get green. | R12, R2a | §11.3 |
-| B9 | Human attention goes on plans and briefs, not on diffs. An error in a plan compounds; an error in one line does not. | R7 (ACE) | §6, §15 |
-| B10 | A "contract" for each piece, agreed before the code: observable acceptance criteria, written in EARS style ("WHEN … THE SYSTEM SHALL …"). | R2b, R4 | §5.2 |
-| B11 | A fresh, skeptical reviewer, limited to a set number of cycles and used where the risk is worth the cost. It checks the work against the spec first, then for quality. | R9, R2b | §11.4 |
-| B12 | Discoveries outside the piece go to a deferred-work list, with a link to where they were found. They never widen the piece. | R5, R6, R1 | §5.1 |
-| B13 | An append-only run log kept outside every conversation, so the keeper can resume after any break without re-reading everything. | R2f, R6 | §7.6 |
-| B14 | The learning loop: after the work, a few curated lines go into the project's rules, pruned often. An oversized rules file costs every session that reads it. | R8, R1 | §9.4 |
-| B15 | Each part of the system rests on an assumption about what the model cannot do. Re-test the parts as models improve and remove them one at a time. | R2b | §16 |
+| B1 | The coordinator is driven by state, not opinions. What comes next, budgets, gates and "done" are decided by scripts and by state on disk or on GitHub, never by a worker's own claim that it finished. | R5 (BMad Loop), R7 (12-factor #8) | `toolkit`, `keeper` |
+| B2 | One unit of work per fresh helper. A module that cannot be described in one sentence without "and" is split. *Changed by round two: the 40–60% context target is dropped (R17).* | R1, R7 | `start`, `helper` |
+| B3 | The module doc is self-contained: the work can restart from that one file. It ends with an outcome that becomes the readme. | R11 (ExecPlans), R5 (story files) | `doc-model` |
+| B4 | A short, operational agent file: the exact build and test commands, and a smoke test run before new work starts. | R1, R2a | `doc-model`, `helper` |
+| B5 | Check output is short and easy to search. A fast sample check exists. Helpers run exactly what CI runs. | R2e (C compiler) | `toolkit` |
+| B6 | Hard retry budgets: about three consecutive failures, then the piece is deferred with a diagnosis and the run moves on. Faults in the environment (CI not starting, usage limits) do not count against the piece. | R7 (#9), R5 | `toolkit`, `keeper` |
+| B7 | Nobody polls CI from a conversation. *Changed by round two: CI results arrive as events, and auto-merge is not available to cloud sessions (`PLATFORM.md` F8, F9).* | R12 | `keeper`, `toolkit` |
+| B8 | Flaky tests: rerun the failed jobs once. If they pass, log the test as flaky and give it a fix-by date. Tests are never edited or deleted to get green. | R12, R2a | `toolkit`, `keeper` |
+| B9 | Human attention goes on plans and briefs, not on diffs. An error in a plan compounds; an error in one line does not. | R7 (ACE) | `start` |
+| B10 | A "contract" for each piece, agreed before the code: observable acceptance criteria, written in EARS style ("WHEN … THE SYSTEM SHALL …"). | R2b, R4 | `doc-model` |
+| B11 | A fresh, skeptical reviewer, limited to a set number of cycles and used where the risk is worth the cost. It checks the work against the spec first, then for quality. | R9, R2b | `helper` |
+| B12 | Discoveries outside the piece go to a deferred-work list, with a link to where they were found. They never widen the piece. | R5, R6, R1 | `doc-model` |
+| B13 | An append-only run log kept outside every conversation, so the keeper can resume after any break without re-reading everything. | R2f, R6 | `keeper` |
+| B14 | The learning loop: after the work, a few curated lines go into the project's rules, pruned often. An oversized rules file costs every session that reads it. | R8, R1 | `analyst` |
+| B15 | Each part of the system rests on an assumption about what the model cannot do. Re-test the parts as models improve and remove them one at a time. | R2b | `trials` |
 
 ## What the nisse does not take
 
@@ -369,4 +374,219 @@ Studied directly from the repository on 7 December 2026.
 - An answer the nisse takes for the owner is written in six places.
 - Instructions went stale after `ROUNDS.md` was split out.
 
-`PLAN.md` §5 keeps the strengths and fixes the costs.
+`modules/doc-model.md` keeps the strengths and fixes the costs.
+
+---
+
+## Round two
+
+A note on sources for this round: the research session could reach
+only GitHub. Three kinds of source are marked:
+
+- *(read)*: read in full, either on GitHub or in the guidance files
+  Anthropic ships inside Claude Code.
+- *(second-hand)*: a full write-up by someone else was read, not the
+  original.
+- *(unverified)*: only search excerpts were seen. Figures marked this
+  way shaped defaults that the first runs will measure. None is relied
+  on as fact.
+
+### What round two changed
+
+| # | Change | From |
+|---|---|---|
+| B16 | Scripts make the control decisions: the next slice, the brief, the merge gate. The keeper runs them. | R17, and B1 taken to its end |
+| B17 | No rotation of conversations on context size. A helper ends at its task boundary. | R17, R26 |
+| B18 | Instructions give the goal, what done looks like and the boundaries. Step-by-step procedures and "verify your work" lines are left out. | R17 |
+| B19 | A small must-read and a map, not "read everything first". Rules are enforced by checks whose messages say how to fix. | R17, R16 |
+| B20 | Module docs hold behaviour, interface, acceptance and decisions. No build steps, no copied code. | R18, R19 |
+| B21 | Every module has one done-check command, and its output is the evidence. The keeper never relies on a helper's own account. | R20, R21 |
+| B22 | One review per pull request, of the finished diff, against the module's written criteria, by a reviewer with a fresh context. | R17, R21 |
+| B23 | Limits are enforced outside the helper and not shown to it. Sizes come from measured medians, not predictions. | R22 |
+| B24 | Boundaries have a middle tier. With nobody to ask, it means "decide and log" for what can be undone and "park" for what cannot. | R19, R25 |
+| B25 | For existing code: a verified map, zones, and tests that pin today's behaviour before any change. | R24 |
+| B26 | Notes carried from run to run are reviewed and pruned. Rules are retired by test. | R23, R17 |
+| B27 | A path for a helper to report that its task or environment is broken, to a place the owner already reads. | R17 |
+
+### R16. OpenAI, "Harness engineering" (Feb 2026) *(second-hand)*
+
+A team shipped about a million lines with no hand-written code.
+
+- The root instruction file is a map of about 100 lines that points
+  into `docs/`. One large file failed: it could not be checked for
+  coverage or freshness.
+- The repository is the system of record: design docs, plans that are
+  checked in with their progress and decisions, a quality score.
+- Linters and structural tests enforce the architecture, and their
+  error messages tell the agent how to fix the problem.
+- A recurring doc-gardening agent opens pull requests for stale docs.
+
+It is a self-report, with no figures for rework or defects.
+
+https://openai.com/index/harness-engineering/ ·
+https://github.com/lopopolo/harness-engineering
+
+### R17. Anthropic's harness audit and model migration guides *(read)*
+
+Shipped inside Claude Code 2.1.337. The strongest source in either
+round, because it describes the current models directly.
+
+**Guards current models no longer need:**
+
+- Context resets, session rotation, and fixed sprint loops. "Each
+  reset throws away working state." Keep the plan step; remove the
+  choreography.
+- A required plan or to-do tool, and checklists for open-ended work.
+  "State the goal and what done looks like, not a checklist."
+- A reviewer on every step, for work that fits one context.
+- Large context loaded before work starts. It is re-sent on every
+  request. Retrieve just in time.
+- "Verify your work" instructions. Current models verify unprompted,
+  and the instruction doubles the checking.
+
+**What stays:**
+
+- Deterministic checks: tests, validators, permission gates.
+- A check of whether the finished task meets its written criteria.
+- Exact scripts for fragile operations.
+- Any part with a current measured win.
+
+**Problems on any model:**
+
+- Switching the model mid-conversation breaks the cache.
+- Tool output that is cut with no marker, or an error that says
+  neither what failed nor what to do.
+- Start-up code that is not safe to run twice.
+
+**Worth adding for unattended runs:** a way for the agent to report a
+broken task or environment.
+
+**How to test a change:** one finding at a time, on real tasks at
+full length, same model and settings on both sides, scoring cost per
+completed task as well as success.
+
+### R18. Critiques of spec-driven development *(unverified, second-hand)*
+
+- Birgitta Böckeler (martinfowler.com) names three levels: spec-first
+  (thrown away after shipping), spec-anchored (kept as the living
+  doc), spec-as-source. Most tools reach only the first. The nisse's
+  design-to-readme doc is spec-anchored.
+- Her findings: one tool turned a small bug into 4 user stories and
+  16 acceptance criteria; another produced so much repetitive
+  markdown that reviewing code was easier. Agents ignore parts of a
+  spec anyway.
+- Others report 1,300 lines of markdown for a date-display feature,
+  and "10x slower, same bugs".
+- Some spec does pay: cutting a full spec to a bare user story raised
+  token use by about 30% in one study.
+- Implementation detail helps agents but decays fastest.
+
+https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html
+
+### R19. What makes a spec or instruction file work *(unverified, read)*
+
+- Addy Osmani: the best agent files cover commands, testing, project
+  structure, code style, git workflow and boundaries. Boundaries have
+  three tiers: always, ask first, never. Several short specs beat one
+  long one.
+- Claude Code's docs *(read)*: the root file holds the exact
+  commands, the places where the code misleads, and decisions
+  recorded nowhere else. It leaves out what can be learned from the
+  code, and stays under about 200 lines.
+- One study found instruction files written by a model lowered
+  success and raised cost, while hand-written ones helped.
+- Anthropic *(read)*: approval rules are applied literally. Name the
+  exact actions.
+
+https://addyosmani.com/blog/good-spec/
+
+### R20. Verification and backpressure *(second-hand, unverified)*
+
+- Boris Cherny, who leads Claude Code: giving the model a way to
+  verify its work is the top tip, by his estimate a 2–3x gain in
+  quality.
+- Armin Ronacher: tools must be fast and fail clearly. All commands
+  in one place. One log file.
+- A vendor study of 27,000 runs: about 64% of spend went to runs that
+  failed, and step count was the only real driver of cost.
+- Claude Code's docs *(read)*: ask for a pass/fail check and its
+  printed output as evidence. A hook can trim test output to its last
+  lines.
+
+### R21. Many agents, review, and trusting reports *(unverified, read)*
+
+- Multi-agent systems use 3–15 times the tokens of one agent.
+  Claude Code's agent teams use about 7 times *(read)*.
+- Cognition: many agents may read; one thread writes. Review works
+  best when the reviewer shares no context with the author.
+- Cursor: locking cut 20 agents to the output of 2–3.
+- One study found 37% of sampled agent work reports held an
+  unfaithful claim, most often overstated success.
+- A post-mortem of an unattended setup: agents wrote approval files
+  that later agents took for real sign-off.
+
+### R22. Estimating size and cost *(unverified)*
+
+- Agents predict their own cost poorly (correlation 0.05–0.39) and
+  always low. The same task varied widely between runs; identical
+  specs varied by about a third.
+- A cheap probe run predicts far better than a guess.
+- A budget shown to the model moved nothing: it was never mentioned
+  in 14,000 messages. Removing a displayed budget lowered cost at
+  equal performance (Anthropic).
+- METR's late-2026 measure puts current models at many hours of
+  expert work at 50% reliability, with very wide error bars. Half a
+  day per slice is a cautious starting size.
+
+### R23. Since mid-2026 *(read, unverified)*
+
+- Current models have 1M-token context. Opus 5.5 is about half the
+  price per token of Fable 5.2 *(read)*.
+- Effort: on the newest models most of the gain arrives by `high`;
+  the level above costs many more tokens for a small gain *(reported
+  from Anthropic's guide; not checked line by line)*.
+- Over 80% of Claude Code's own system prompt was deleted for a newer
+  model, with the advice to test by deletion.
+- Stale rules pile up: carried-over notes changed behaviour long
+  after their reason was gone. Retire rules.
+- Newer Claude Code features to watch, some in beta and some only for
+  team plans: scheduled tasks triggered by GitHub events, `/goal` (a
+  condition checked before a turn may end), automatic fixing of
+  failed CI on a pull request.
+
+### R24. Existing codebases *(unverified)*
+
+- Map the code into zones. Agents change mixed-quality areas only
+  after tests exist that pin current behaviour.
+- Pin tests capture what the code does, bugs included. Make the
+  capture repeatable first. Commit them apart from any refactor.
+- An unchecked architecture summary is worse than none. Tie each
+  claim to a file and line. Make the first pass read-only.
+
+https://addyosmani.com/blog/brownfield-agentic-engineering/
+
+### R25. Decisions with an owner who does not code *(unverified)*
+
+- Assume, log and proceed for what can be undone. Ask only for what
+  cannot, for missing access, and for costly product calls with no
+  precedent.
+- Send questions as one batch. Park only the unit affected.
+- Write log entries in the owner's words, with context and
+  consequence.
+- Asking only when unsure solved more tasks than never asking, with
+  fewer questions than always asking.
+
+### R26. Context length and compaction *(unverified)*
+
+- Reliability falls as input grows, even on easy tasks (Chroma, 2025
+  models).
+- The "40% of the window" rule is a practitioner's heuristic with no
+  controlled measurement behind it.
+- Compaction is rare but expensive when it happens, and corrections
+  follow it more often.
+- With 1M-token models and progress kept on disk, compaction settings
+  made no measurable difference to results.
+
+A fresh conversation per unit of work stays sound: it is a task
+boundary. Splitting one unit across conversations to manage context
+is what the evidence no longer supports.
