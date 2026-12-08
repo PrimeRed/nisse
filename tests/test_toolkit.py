@@ -221,6 +221,16 @@ class Check(Installed):
         self.assertIn("  " + "0" * 160, lines)
         self.assertRegex(lines[-4], r"failed \(exit 3\)\. Its last lines:$")
 
+    def test_a_quick_check_is_given_nothing_to_read(self):
+        self.edit("docs/NISSE.md",
+                  "quick_check: python3 -m unittest discover -s tests -t .",
+                  "quick_check: \"read answer; echo got:$answer; exit 1\"")
+        run = subprocess.run(
+            [sys.executable, str(self.root / "tools/nisse/nisse"), "check"],
+            cwd=self.root, capture_output=True, text=True, input="typed\n",
+            env=dict(os.environ, TMPDIR=str(self.scratch)))
+        self.assertIn("\n  got:\n", run.stdout)
+
     def test_a_quick_check_that_is_not_one_command_fails(self):
         self.edit("docs/NISSE.md",
                   "quick_check: python3 -m unittest discover -s tests -t .",
@@ -409,7 +419,7 @@ class Kit(Installed):
     def test_a_project_whose_own_path_looks_like_bytecode_is_checked(self):
         home = self.root.parent / "__pycache__" / "tally"
         shutil.copytree(self.root, home)
-        (home / "tools" / "nisse" / "extra.py").write_text("")
+        (home / "tools" / "nisse" / "extra.pyc").write_text("")
         self.assertIn("kit: 1 to fix", self.nisse(
             "check", code=1, at=home,
             command=home / "tools" / "nisse" / "nisse"))
@@ -915,6 +925,13 @@ class Ready(unittest.TestCase):
             module("a", "building", phase=1, slices=("build+", "build@3")),
             module("b", "approved", phase=2)), ["b 1"])
         self.assertEqual(self.plan.phase, 2)
+
+    def test_among_ready_slices_the_slices_phase_comes_first(self):
+        self.assertEqual(self.ready(
+            module("a", "building", order=1, review=True,
+                   slices=("build+", "design@2")),
+            module("b", "stub", order=2, slices=("design", "build"))),
+            ["b 1", "a 2"])
 
     def test_a_module_offers_its_slices_by_phase_then_by_id(self):
         late = plan.Module("a", "docs/modules/a.md", {

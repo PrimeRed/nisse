@@ -12,7 +12,8 @@ HERE = Path(__file__).resolve().parent
 
 class Source(SourceFileLoader):
     """A kit file is run from its source, which the checksums cover.
-    Bytecode beside it is neither read nor trusted."""
+    Bytecode is neither read nor written, so nothing is left in the
+    checkout (F19)."""
 
     def get_code(self, fullname):
         path = self.get_filename(fullname)
@@ -29,7 +30,6 @@ class Kit(MetaPathFinder):
         return None
 
 
-sys.dont_write_bytecode = True      # Nothing is left in the checkout (F19).
 # Nothing else in the kit's folder is importable: only what Kit finds.
 sys.path[:] = [folder for folder in sys.path
                if Path(folder or ".").resolve() != HERE]
