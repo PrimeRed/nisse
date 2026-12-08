@@ -215,7 +215,7 @@ None.
 - **Slice 2, 8 December 2026.** The structured fixture, Tally, in
   `fixtures/structured/`. Its docs are the templates filled in. Its
   `store` module is built, with six tests, and its queue holds one
-  idea and one real defect, for a fix slice to take. Seven more
+  idea and one real defect, for a fix slice to take. Nine more
   answers were recorded from GitHub, read-only, and
   [`fixtures/api/README.md`](../../fixtures/api/README.md) now names
   the call behind every recording. One Phase 0 recording did not

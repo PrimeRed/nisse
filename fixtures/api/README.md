@@ -13,6 +13,8 @@ seen while recording is in
 | `check-runs-green.json` | `GET /commits/{sha}/check-runs` | one check run, completed, `success` |
 | `check-runs-red.json` | `GET /commits/{sha}/check-runs` | the same commit earlier: completed, `failure` |
 | `check-runs-after-update.json` | `GET /commits/{sha}/check-runs` | the new head commit after `update-branch`, with a run of its own |
+| `check-runs-queued.json` | `GET /commits/{sha}/check-runs` | seconds after a push: `queued`, with no `conclusion` yet (this repository) |
+| `check-runs-in-progress.json` | `GET /commits/{sha}/check-runs` | a little later: `in_progress`, still with no `conclusion` (this repository) |
 | `check-runs-none.json` | `GET /commits/{sha}/check-runs` | a commit CI never ran on: an empty list (this repository) |
 | `issue-create.json` | `POST /issues` | the run issue, opened with the `nisse-run` label |
 | `issue-get.json` | `GET /issues/{n}` | the run issue read by its number, closed |
