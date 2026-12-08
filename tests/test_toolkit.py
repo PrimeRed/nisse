@@ -30,6 +30,9 @@ import kit  # noqa: E402
 import plan  # noqa: E402
 
 BYTECODE = shutil.ignore_patterns("__pycache__", "*.pyc")
+# The command is run as CI runs it, whatever this machine has set.
+ENV = {name: value for name, value in os.environ.items()
+       if not name.startswith(("PYTHON", "CLAUDE_CODE_"))}
 
 INDEX = """# Index
 
@@ -96,7 +99,7 @@ class Installed(unittest.TestCase):
             [sys.executable, str(command or self.root / "tools" / "nisse"
                                  / "nisse"), *args],
             cwd=at or self.root, capture_output=True, text=True,
-            env=dict(os.environ, TMPDIR=str(self.scratch),
+            env=dict(ENV, TMPDIR=str(self.scratch),
                      CLAUDE_CODE_REMOTE_SESSION_ID="session_test"))
         self.assertEqual((run.returncode, run.stderr), (code, ""),
                          run.stdout)
@@ -228,7 +231,7 @@ class Check(Installed):
         run = subprocess.run(
             [sys.executable, str(self.root / "tools/nisse/nisse"), "check"],
             cwd=self.root, capture_output=True, text=True, input="typed\n",
-            env=dict(os.environ, TMPDIR=str(self.scratch)))
+            env=dict(ENV, TMPDIR=str(self.scratch)))
         self.assertIn("\n  got:\n", run.stdout)
 
     def test_a_quick_check_that_is_not_one_command_fails(self):
@@ -258,7 +261,7 @@ class Check(Installed):
         run = subprocess.run(
             [sys.executable, str(self.root / "tools/nisse/nisse"), "check"],
             cwd=self.root, capture_output=True, text=True,
-            env=dict(os.environ, TMPDIR=str(self.scratch),
+            env=dict(ENV, TMPDIR=str(self.scratch),
                      CLAUDE_CODE_REMOTE_SESSION_ID="../../up and/away"))
         kept = Path(re.search(r"All it printed: (.+)\.$", run.stdout)[1])
         self.assertEqual(kept.parent, self.scratch / "nisse-upandaway")
@@ -857,7 +860,7 @@ class Command(Installed):
                     [sys.executable, str(self.root / "tools" / "nisse"
                                          / "nisse"), name, "--json"],
                     cwd=self.root, capture_output=True, text=True,
-                    env=dict(os.environ, TMPDIR=str(self.scratch)))
+                    env=dict(ENV, TMPDIR=str(self.scratch)))
                 self.assertEqual(shape(json.loads(run.stdout)),
                                  shape(json.loads(example)))
 

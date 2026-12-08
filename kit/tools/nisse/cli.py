@@ -93,7 +93,9 @@ def check_quick(root):
     """The project's quick check. Only a failure's lines are passed on.
 
     What it prints goes to a file outside the checkout, never through a
-    pipe: a pipe would wait on anything the check left running.
+    pipe: a pipe would wait on anything the check left running. Python
+    is told to write at once, so that the last lines are the verdict,
+    and to leave no bytecode behind.
     """
     setting = plan.front(root / "docs" / "NISSE.md")[0].get("quick_check")
     command = plan.word(setting)
@@ -115,7 +117,8 @@ def check_quick(root):
         run = subprocess.run(
             command, shell=True, cwd=root, stdin=subprocess.DEVNULL,
             stdout=kept, stderr=subprocess.STDOUT,
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
+                     PYTHONUNBUFFERED="1"))
         kept.seek(max(0, kept.seek(0, os.SEEK_END) - 8000))
         output = kept.read().decode("utf-8", "replace")
     result.update(exit=run.returncode,
