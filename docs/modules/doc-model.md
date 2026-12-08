@@ -126,9 +126,9 @@ Sections, in this order:
 | 1 | Purpose | what it is for, in the owner's words where they gave them, and what it deliberately does not do |
 | 2 | Behaviour | what it does, as someone outside would see it: a state table for anything interactive, operations as input and output for a service or library |
 | 3 | Interface | its public surface in prose and signatures. It links to the source and does not copy it |
-| 4 | Acceptance | numbered criteria, each observable, each saying how it is proved: a test, a trial, or by hand. By `built`, each ends with `Proved by` and a check that exists, in backticks: a file, or a test inside one. Things only a person or a device can prove end with "By hand." and reach the owner in the return report |
+| 4 | Acceptance | numbered criteria, each observable, each saying how it is proved: a test, a trial, or by hand. By `built`, each says `Proved by` and then names a check that exists, in backticks: a file, or a test inside one. A line only a person or a device can prove ends with the sentence "By hand." and reaches the owner in the return report |
 | 5 | Decisions | a table: the decision, why, what else was considered. A decision that is replaced is marked superseded, never rewritten (R14) |
-| 6 | Map | where to look when the need arises: the document and section, the shelf file, or the source file, and what it is good for. Also the built module to take the pattern from. Paths are relative to the doc |
+| 6 | Map | where to look when the need arises: the document and section, the shelf file, or the source file, and what it is good for. Also the built module to take the pattern from. Paths are relative to the doc, or start with `/` at the project's folder |
 | 7 | Open questions | each ready to tap, in the shape below. With nothing open: "None." |
 | 8 | Built | one short entry per slice: what landed, what the build settled that the design had not, measured figures, and `affects:` any other module whose ground it changed. At `built` the entries are condensed into an Outcome and the doc reads as the module's readme |
 
@@ -227,7 +227,8 @@ report says what is held and by what.
   writes for an adopted project: `sections` (its section names, in
   order, in place of the eight), `limits` (a cap by path, or for
   `module` and `must-read`, as `{module: 40 KB, CLAUDE.md: 300
-  lines}`) and `module_docs` (the folder its module docs live in).
+  lines}`) and `module_docs` (the folder its module docs live in.
+  A `README.md` there is not a module doc).
 - `nisse check` and `nisse index` (see [`toolkit`](toolkit.md)).
 
 ## 4. Acceptance
@@ -278,9 +279,9 @@ Each is proved by unit tests on a copy of the structured fixture.
 | In-flight state is not written anywhere | A file that says "in progress" is wrong the moment a helper dies | A `doing` slice state |
 | Caps on size, enforced | Size is what every step pays for | Guidance only |
 | The docs check is given the index writer, and holds none | The index says what is now and next, which is the toolkit's to decide. This module depends on nothing | An index writer inside the docs check |
-| With no `origin/main` to compare with, every file counts as changed | A check that cannot see the diff must not pass in silence. A first setup has no `main` yet, and there every file is new | Failing outright; skipping the rules that need a diff |
+| When the diff against `origin/main` cannot be read, every file counts as changed | A check that cannot see the diff must not pass in silence. A first setup has no `main` yet, and there every file is new | Failing outright; skipping the rules that need a diff |
 | A state must fit the slices, and the sections | `built` with a slice not landed, or `designed` with a section unwritten, would send `nisse next` the wrong way | Trusting whoever wrote the state |
-| A field or a setting the scripts do not know fails | A mistyped name would otherwise be read as a field left out, in silence | Ignoring unknown names |
+| A field or a setting the scripts do not know fails, and so does a limit for a doc that is not there | A mistyped name would otherwise be read as a field left out, in silence | Ignoring unknown names |
 | `CLAUDE.md` is written with the owner and changed only through them | Instruction files written by a model alone have lowered success in one study, and hand-curated ones raised it (R19, unverified) | The helper appending lessons to it |
 
 ## 6. Map
@@ -307,37 +308,39 @@ templates with this repository's CI, then the docs check with its
 tests. Each rule of the check says in its message how to put things
 right. The build settled what the design had left open:
 
-- A slot in a template reads `TODO:` and what goes there. A stub's
-  unwritten sections open "Not designed yet.", its Acceptance
-  "Draft." and its Built "Nothing yet.". A module that is `designed`
-  or later may not still open a section that way.
+- A slot and a stub's openings are as Interface says. A module that
+  is `designed` or later may not open a section "Not designed yet."
+  or "Draft.", and once it is `building` its Built section may not
+  open "Nothing yet.".
 - The sizes in the documents table are caps, and a project names its
-  own under `limits`.
+  own under `limits`. A must-read over its cap is said once, on the
+  largest of its three parts.
 - An open question has the shape shown under the sections table.
 - A state fits the slices: `built` when all have landed, `building`
-  once a build slice has, and before that `stub` until a design
-  slice lands. A `parked` module may hold any.
+  once a build slice has, and no longer `stub` once a design slice
+  has. A `parked` module may hold any.
 - `parked` does not count as approved, so a branch that parks a
   module carries no change to its files.
+- The diff is read through a copy of git's index, so that git too
+  leaves the project as it was.
 - `templates/RULES.md` arrives with the three doc rules that no
   check can enforce, and a defect line in the queue reads
   `- <module>: <what is wrong>`.
 
 Left for others:
 
-- `toolkit` 1 gives the check its index writer. Its command must
-  run Python so that no bytecode file is written, since the check
-  itself writes nothing ([`../PLATFORM.md`](../PLATFORM.md) F19).
+- The index writer is the toolkit's. So is keeping Python from
+  writing bytecode beside the kit when the check is imported: the
+  check cannot do that for its caller
+  ([`../PLATFORM.md`](../PLATFORM.md) F19).
 - How an acceptance line proved by a trial names its check. Until
   that is settled such a line can only end "By hand.".
 - The optional documents (budgets, overview, glossary, legacy,
   patterns) have no template.
-- Run on this repository's own docs, the check passes every module
-  doc, warns that `toolkit.md` is at 23 KB of its 24, and fails
-  `docs/PLAN.md`, which is kept larger than a project's would be.
-  This repository needs a `limits` setting of its own before its CI
-  runs the check.
+- This repository's `docs/PLAN.md` is kept larger than a project's
+  would be, so this repository needs a `limits` setting of its own
+  before its CI runs the check.
 
-The second slice was sized M and came to about 1,400 lines, half of
+The second slice was sized M and came to about 1,650 lines, half of
 them tests. No other figures: this repository is built by hand,
 outside a run.

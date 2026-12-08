@@ -6,6 +6,7 @@ Each class is one acceptance line of docs/modules/doc-model.md.
 """
 
 import importlib.util
+import os
 import re
 import shutil
 import subprocess
@@ -173,19 +174,19 @@ class OnTheFixture(unittest.TestCase):
         self.assertIn(rule, found[0].rule)
         self.assertIn(fix, found[0].fix)
 
-    def git(self, *args):
+    def git(self, *args, at=None):
         done = subprocess.run(
-            ["git", "-C", str(self.root), "-c", "user.name=t",
+            ["git", "-C", str(at or self.root), "-c", "user.name=t",
              "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
              *args], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
 
-    def on_a_branch(self):
+    def on_a_branch(self, at=None):
         """Make the copy a clone whose origin/main is its first commit."""
-        self.git("init", "-q")
-        self.git("add", ".")
-        self.git("commit", "-q", "-m", "start")
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("init", "-q", at=at)
+        self.git("add", ".", at=at)
+        self.git("commit", "-q", "-m", "start", at=at)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD", at=at)
 
     def snapshot(self):
         return {path.relative_to(self.root).as_posix():
@@ -229,6 +230,23 @@ class ModuleDocs(OnTheFixture):
          "slice 1 is wrong in `size` and `state`", "todo, landed or deferred"),
         ("commands", "{id: 2,", "{id: 1,",
          "two of its slices have the id 1", "a number of its own"),
+        ("commands", "phase: 1", "phase: 1\nphase: 2",
+         "line 7 gives `phase` a second time", "`name: value`"),
+        ("commands", "order: 2", "order: second",
+         "its `order` is `second`", "a number"),
+        ("commands", "review: false", "review: no",
+         "its `review` is `no`", "`true` or `false`"),
+        ("commands", "connectors: []", "connectors: none",
+         "its `connectors` is `none`", "as `[name]` or `[]`"),
+        ("commands", "depends: [store]", "depends: [commands]",
+         "depends on `commands`, which is not another module", "its stub"),
+        ("commands", "kind: build, title: \"add", "kind: make, title: \"add",
+         "slice 1 is wrong in `kind`", "one of design, build"),
+        ("commands", "size: S, state: todo}", "size: S, state: todo, by: x}",
+         "slice 1 is wrong in `by`", "A slice is"),
+        ("commands", "size: S, state: todo}",
+         "size: S, state: todo, phase: two}",
+         "slice 1 is wrong in `phase`", "`phase: <n>`"),
         # Slice states that disagree with the module's state.
         ("store", "state: landed}", "state: todo}",
          "its state is `built`, and its slices make it `stub`, `designed` "
@@ -238,15 +256,74 @@ class ModuleDocs(OnTheFixture):
          "once a build slice has"),
         ("history", "state: todo}", "state: landed}",
          "its state is `stub`, and its slices make it `designed` or "
-         "`approved`", "until its design slice lands"),
+         "`approved`", "no longer `stub` once a design slice has landed"),
         # A state that says more than the doc holds.
         ("history", "state: stub", "state: designed",
          "its state is `designed` and its Behaviour section still opens "
          "\"Not designed yet\"", "Write the section"),
+        ("history", "state: stub", "state: designed",
+         "its Acceptance section still opens \"Draft\"", "Write the section"),
+        ("store", "**Outcome.**", "Nothing yet. **Outcome.**",
+         "its state is `built` and its Built section still opens "
+         "\"Nothing yet\"", "each slice that lands leaves its entry"),
     ]
 
     def test_the_fixture_is_in_format(self):
-        self.assertEqual(self.check(changed=None), [])
+        self.assertEqual(self.check(changed=None, base="origin/none"), [])
+
+    def test_a_doc_with_empty_front_matter_lacks_everything(self):
+        for text in ("---\n---\n\n# ghost\n", "---\n\n# a comment\n---\n"):
+            self.write("docs/modules/ghost.md", text)
+            rules = [one.rule for one in self.failures()]
+            self.assertEqual(len(rules), 9, rules)
+            self.assertIn("its front matter lacks `module`, `state`",
+                          rules[0])
+            self.assertEqual(rules[1], "it has no Purpose section")
+
+    def test_a_readme_among_the_module_docs_is_not_a_module(self):
+        self.write("docs/modules/README.md", "# The modules\n")
+        self.assertEqual(self.failures(["docs/modules/README.md"]), [])
+
+    def test_a_byte_order_mark_does_not_hide_the_front_matter(self):
+        self.edit("docs/modules/commands.md", "---\nmodule",
+                  "\ufeff---\nmodule")
+        self.assertEqual(self.failures(), [])
+
+    def test_no_shape_of_doc_stops_the_check(self):
+        long = "a" * 300
+        files = "files: [tally/commands.py, tally/__main__.py, " \
+                "tests/test_commands.py]"
+        for file, old, new in [
+                ("docs/modules/commands.md", "depends: [store]",
+                 "depends:\n  - {a: b}\n  - [store]"),
+                ("docs/modules/commands.md", files, "files:\n  - {a: b}"),
+                ("docs/modules/commands.md",
+                 "sources: [docs/sources/first-plan.md#counting]",
+                 "sources:\n  - {a: b}"),
+                ("docs/modules/commands.md", "state: approved",
+                 "state: [approved]"),
+                ("docs/modules/commands.md", "{id: 1,", "{"),
+                ("docs/modules/commands.md", "[`store`](store.md)",
+                 f"[`store`]({long}.md) and [x](../sources#a)"),
+                ("docs/modules/store.md", "`tests.test_store.Load."
+                 "test_a_missing_file_is_an_empty_tally`", f"`{long}.x`"),
+                ("docs/NISSE.md", "extra_sections: []",
+                 "sections:\n  - {a: b}"),
+                ("docs/NISSE.md", "extra_sections: []",
+                 f"module_docs: {long}/{long}")]:
+            with self.subTest(new[:30]):
+                self.setUp()
+                self.edit(file, old, new)
+                (self.root / "docs" / "modules" / "folder.md").mkdir()
+                (self.root / "docs" / "modules" / "loose.md").symlink_to(
+                    self.root / "nowhere.md")
+                self.assertTrue(self.failures([file, "tally/commands.py"]))
+
+    def test_slices_with_no_id_are_told_so(self):
+        for old in ("{id: 1,", "{id: 2,"):
+            self.edit("docs/modules/commands.md", old, "{")
+        self.assertEqual([one.rule for one in self.failures()],
+                         ["slice ? is wrong in `id`"] * 2)
 
     def test_each_break_fails_with_its_file_its_rule_and_its_fix(self):
         for name, old, new, rule, fix in self.CASES:
@@ -302,15 +379,24 @@ class Ownership(OnTheFixture):
         self.assert_teaches(self.failures(["tally/__main__.py"]),
                             "docs/modules/commands.md", "is `parked`", "")
 
+    def test_a_designed_modules_file_may_not_change(self):
+        self.edit("docs/modules/commands.md", "state: approved",
+                  "state: designed")
+        self.assert_teaches(self.failures(["tally/__main__.py"]),
+                            "docs/modules/commands.md", "is `designed`", "")
+
     def test_the_glob_with_the_longer_fixed_part_owns_a_file(self):
         self.edit("docs/modules/history.md", "files: [tally/history.py,",
-                  "files: [tally/**, tests/*.py,")
+                  "files: [tally/**, tests/*.py, walk?.py,")
+        self.edit("docs/modules/look-back.md", "files: [",
+                  "files: [tally/**, ")
         modules = docs_check.Check(self.root, changed=[]).modules
         for path, name in [("tally/store.py", "store"),
                            ("tally/deep/er.py", "history"),
                            ("tests/test_commands.py", "commands"),
                            ("tests/test_new.py", "history"),
                            ("tests/deep/test_new.py", None),
+                           ("walks.py", "history"), ("walk/.py", None),
                            ("walkthroughs/__init__.py", "first-count")]:
             self.assertEqual(docs_check.owner(modules, path), name, path)
         self.assertEqual(self.failures(["tally/store.py"]), [])
@@ -331,12 +417,30 @@ class Ownership(OnTheFixture):
         self.assert_teaches(found, "docs/modules/history.md",
                             "tally/history.py changed", "origin/main")
 
+    def test_a_project_in_a_subfolder_sees_its_own_files_only(self):
+        self.on_a_branch(at=self.root.parent)
+        self.write("tally/history.py", "")
+        self.write("../beside.txt", "")
+        self.edit("docs/PLAN.md", "# The plan", "# The  plan")
+        self.assertEqual(docs_check.changed_files(self.root),
+                         ["docs/PLAN.md", "tally/history.py"])
+
     def test_with_no_origin_main_every_file_counts_as_changed(self):
         self.write("tally/history.py", "")
+        self.assertIsNone(docs_check.changed_files(self.root, "origin/none"))
+        self.assert_teaches(docs_check.check(self.root, base="origin/none"),
+                            "docs/modules/history.md",
+                            "tally/history.py changed", "fetch-depth: 0")
+
+    def test_a_diff_git_cannot_give_counts_every_file_as_changed(self):
+        self.on_a_branch()
+        self.write("tally/history.py", "")
+        self.write(".git/index", "not an index")
         self.assertIsNone(docs_check.changed_files(self.root))
         self.assert_teaches(docs_check.check(self.root),
                             "docs/modules/history.md",
-                            "tally/history.py changed", "fetch-depth: 0")
+                            "tally/history.py changed",
+                            "The diff against origin/main could not be read")
 
 
 class Built(OnTheFixture):
@@ -356,6 +460,31 @@ class Built(OnTheFixture):
                     self.failures(), self.FILE,
                     "acceptance line 1 names no check that exists",
                     "`Proved by` and its test in backticks")
+
+    def test_every_line_is_held_to_it_not_only_the_first(self):
+        self.edit(self.FILE, "test_what_is_not_a_tally_is_not_saved`",
+                  "test_gone`")
+        self.assert_teaches(self.failures(), self.FILE,
+                            "acceptance line 6 names no check", "")
+
+    def test_only_a_check_named_after_proved_by_counts(self):
+        self.edit(self.FILE, "`load` SHALL give", "`tests.test_store` SHALL "
+                  "give")
+        self.edit(self.FILE, self.PROOF, "a test")
+        self.assertEqual(len(self.failures()), 1)
+
+    def test_by_hand_in_passing_is_not_a_proof(self):
+        self.edit(self.FILE, "Proved\n   by " + self.PROOF,
+                  "It is never edited by hand")
+        self.assertEqual(len(self.failures()), 1)
+
+    def test_criteria_that_are_not_numbered_fail(self):
+        text = (self.root / self.FILE).read_text(encoding="utf-8")
+        self.write(self.FILE, re.sub(r"^\d\. (?=WHEN|The|A )", "- ", text,
+                                     flags=re.M))
+        self.assert_teaches(self.failures(), self.FILE,
+                            "its Acceptance section has no numbered line",
+                            "`1. WHEN ... SHALL ...`")
 
     def test_a_test_may_be_named_by_its_class_its_file_or_its_command(self):
         for proof in ("`tests.test_store.Load`", "`tests/test_store.py`",
@@ -393,12 +522,14 @@ class Caps(OnTheFixture):
                 found = self.check()
                 self.assertEqual([one.warning for one in found], [True])
                 self.assertIn(f" of a cap of {cap} KB", found[0].rule)
+                self.assertEqual(docs_check.report(found)[1], 0)
                 self.grow(file, cap * 1000)
                 self.assertEqual(self.failures(), [])
                 self.grow(file, cap * 1000 + 1)
                 self.assert_teaches(self.failures(), file,
                                     f"over the cap of {cap} KB",
                                     "Only the owner raises a cap")
+                self.assertEqual(docs_check.report(self.check())[1], 1)
 
     def test_claude_md_is_capped_in_lines(self):
         text = (self.root / "CLAUDE.md").read_text(encoding="utf-8")
@@ -418,8 +549,14 @@ class Caps(OnTheFixture):
         self.grow("docs/modules/commands.md", 19001)
         self.assert_teaches(
             self.failures(), "docs/modules/commands.md",
-            "its must-read (CLAUDE.md, docs/RULES.md and this doc) is "
-            "40.1 KB, over the cap of 40 KB", "Condense its Built entries")
+            "the must-read (CLAUDE.md 14.0 KB, docs/RULES.md 7.0 KB, "
+            "docs/modules/commands.md 19.1 KB) is 40.1 KB, over the cap of "
+            "40 KB", "Cut the largest of them")
+
+    def test_the_must_read_is_said_once_on_its_largest_part(self):
+        self.grow("CLAUDE.md", 36000)
+        self.assert_teaches(self.failures(), "CLAUDE.md",
+                            "the must-read (CLAUDE.md 36.0 KB", "")
 
     def test_the_shelf_and_the_index_have_no_cap(self):
         self.grow("docs/sources/first-plan.md", 100000)
@@ -446,9 +583,15 @@ class Index(OnTheFixture):
             self.failures(index=self.index), "docs/INDEX.md",
             "it is not what `nisse index` would write", "never edit it")
 
-    def test_the_index_as_written_passes(self):
+    def test_the_index_as_written_passes_and_nothing_near_it_does(self):
         self.write("docs/INDEX.md", "# Index\n\n5\n")
         self.assertEqual(self.check(["docs/INDEX.md"], index=self.index), [])
+        self.write("docs/INDEX.md", "# Index\n\n5\n\n")
+        self.assertEqual(len(self.failures(index=self.index)), 1)
+
+    def test_what_the_index_holds_is_the_index_writers_business(self):
+        self.write("docs/INDEX.md", "TODO: [a module](gone.md)\n")
+        self.assertEqual(self.check(["docs/INDEX.md"]), [])
 
 
 class Questions(OnTheFixture):
@@ -470,6 +613,11 @@ class Questions(OnTheFixture):
                  "two to four answers"),
                 ("- Yes:", "- A\n- B\n- C\n- Yes:", "two to four answers"),
                 (" (recommended)", "", "the recommended answer first"),
+                (" (recommended): a list of minus numbers is\n  noise.\n"
+                 "- Yes:", ": a list of minus numbers is\n  noise.\n"
+                 "- Yes (recommended):", "the recommended answer first"),
+                ("- Decides: the owner", "- Decides:\n- As Decided: before",
+                 "`Decides:` and who answers"),
                 ("- Blocks the build: no\n", "", "`Blocks the build: yes`"),
                 ("- Can be undone: yes", "- Can be undone: perhaps",
                  "`Can be undone: yes` or `no`"),
@@ -482,6 +630,10 @@ class Questions(OnTheFixture):
                     self.failures(), self.FILE,
                     "\"Should a count below zero be shown?\" lacks " + lacks,
                     "- <the recommended answer> (recommended): <why>")
+
+    def test_yes_and_no_may_be_written_large(self):
+        self.ask(QUESTION.replace("build: no", "build: No"))
+        self.assertEqual(self.failures(), [])
 
     def test_an_answered_question_is_closed(self):
         self.ask("### Should a count below zero be shown?\n\n"
@@ -503,6 +655,13 @@ class Questions(OnTheFixture):
         self.edit(self.FILE, "state: approved", "state: designed")
         self.assertEqual(self.failures(), [])
 
+    def test_nor_has_a_module_that_is_built(self):
+        self.edit("docs/modules/store.md", "## 7. Open questions\n\nNone.",
+                  "## 7. Open questions\n\n"
+                  + QUESTION.replace("build: no", "build: yes"))
+        self.assert_teaches(self.failures(), "docs/modules/store.md",
+                            "its state is `built` and the open question", "")
+
 
 class ChangedDocs(OnTheFixture):
     """7. A changed doc holds no placeholder and no dead link."""
@@ -522,8 +681,13 @@ class ChangedDocs(OnTheFixture):
     def test_a_placeholder_in_code_and_the_state_word_are_left_alone(self):
         self.edit(self.FILE, "Run as", "The state `TODO` or\n`TBD "
                   "FIXME`, a todo, a to-do, and:\n\n```\nTODO: XXX\n```\n\n"
+                  "~~~\nTODO\n~~~\n\n````md\n```\nTODO\n```\n````\n\n"
                   "Run as")
         self.assertEqual(self.failures([self.FILE]), [])
+
+    def test_a_changed_doc_that_is_gone_is_passed_over(self):
+        (self.root / "docs" / "ARCHITECTURE.md").unlink()
+        self.assertEqual(self.failures(["docs/ARCHITECTURE.md"]), [])
 
     def test_a_template_copied_in_and_left_unfilled_fails(self):
         for name in THE_SET:
@@ -547,21 +711,45 @@ class ChangedDocs(OnTheFixture):
                  "it links to store.md#behavior, and store.md has no "
                  "section #behavior",
                  "It has: store-the-tally-file, 1-purpose, 2-behaviour"),
-                ("#map", "commands.md has no section #map", "6-map")]:
+                ("#map", "commands.md has no section #map", "6-map"),
+                ("/PLAN.md", "there is no such file", "or with `/`"),
+                ("../RULES.md?plain=1#rule", "has no section #rule",
+                 "It has: rules"),
+                ("../../tally/__init__.py#L1", None, None),
+                ("../sources/#counting", None, None)]:
             with self.subTest(target):
                 self.setUp()
                 self.edit(self.FILE, "[`store`](store.md)",
                           f"[`store`]({target})")
                 self.assertEqual(self.failures(["docs/PLAN.md"]), [])
+                if rule is None:
+                    self.assertEqual(self.failures([self.FILE]), [])
+                    continue
                 self.assert_teaches(self.failures([self.FILE]), self.FILE,
                                     rule, fix)
+
+    def test_a_link_into_a_doc_with_no_heading_says_so(self):
+        self.write("docs/bare.md", "No heading here.\n")
+        self.edit(self.FILE, "[`store`](store.md)", "[x](../bare.md#top)")
+        self.assert_teaches(self.failures([self.FILE]), self.FILE,
+                            "bare.md has no section #top",
+                            "That file has no heading to point at")
+
+    def test_anchors_are_made_as_github_makes_them(self):
+        self.assertEqual(docs_check.anchors(
+            "# A `b`, c!\n## Notes\n## Notes\n## Notes\n"
+            "```\n## In code\n```\n### See [x_y](z.md) #\n"),
+            ["a-b-c", "notes", "notes-1", "notes-2", "see-x_y"])
 
     def test_links_that_hold_pass(self):
         self.edit(self.FILE, "[`store`](store.md)",
                   "[`store`](store.md#2-behaviour), [here](#6-map), "
                   "[the folder](../sources/), [the web](https://example.com/"
-                  "x.md#y), [mail](mailto:a@example.com), `[code](gone.md)` "
-                  "and [a title](<../PLAN.md> \"the plan\")")
+                  "x.md#y), [mail](mailto:a@example.com), `[code](gone.md)`, "
+                  "[shouted](HTTPS://EXAMPLE.COM), [bare](//example.com/a), "
+                  "[from the top](/docs/PLAN.md#phases), [as text]"
+                  "(../PLAN.md?plain=1) and [a title](<../PLAN.md> "
+                  "\"the plan\")")
         self.assertEqual(self.failures([self.FILE]), [])
 
     def test_a_source_that_is_not_on_the_shelf_fails(self):
@@ -586,10 +774,22 @@ class WritesNothing(OnTheFixture):
         self.write("tally/history.py", "")
         self.edit("docs/modules/commands.md", "state: approved",
                   "state: done")
+        # Touched and not changed: git would like to note that down.
+        os.utime(self.root / "tally" / "store.py", (0, 0))
         before = self.snapshot()
         found = docs_check.check(self.root, index=lambda root: "")
         self.assertEqual(len(found), 3, found)
         self.assertEqual(self.snapshot(), before)
+        self.assertNotIn("tally/store.py",
+                         docs_check.changed_files(self.root))
+
+    def test_a_file_name_that_is_not_text_is_no_trouble(self):
+        self.on_a_branch()
+        with open(os.fsencode(self.root) + b"/caf\xe9.txt", "w"):
+            pass
+        run = subprocess.run([sys.executable, str(KIT), str(self.root)],
+                             capture_output=True)
+        self.assertEqual((run.returncode, run.stderr), (0, b""))
 
     def test_run_as_a_command_it_prints_and_leaves_the_folder_as_it_was(self):
         self.on_a_branch()
@@ -617,11 +817,23 @@ class WritesNothing(OnTheFixture):
     def test_a_long_list_is_cut_short(self):
         for doc in (self.root / "docs" / "modules").glob("*.md"):
             self.edit(f"docs/modules/{doc.name}", "kind:", "sort:")
-        lines, code = docs_check.report(self.check(), most=3)
+        lines, code = docs_check.report(self.check(), most=6)
         self.assertEqual(code, 1)
-        self.assertEqual(lines[3:], [
+        self.assertEqual(lines[4:], [
+            "docs/modules/first-count.md: its front matter lacks `kind`.",
+            "  Fix: as for docs/modules/commands.md, above.",
             "... and 7 more. Fix these and run it again.",
             "docs check: 10 to fix"])
+
+    def test_many_long_fixes_still_fit_a_screen(self):
+        self.edit("docs/modules/commands.md", "## 7. Open questions\n\nNone.",
+                  "## 7. Open questions\n\n"
+                  + "".join(f"### Question {n}?\n\n- One answer\n\n"
+                            for n in range(30)))
+        lines, code = docs_check.report(self.check())
+        self.assertEqual(lines[-2:], ["... and 17 more. Fix these and run "
+                                      "it again.", "docs check: 30 to fix"])
+        self.assertEqual(len(lines), 37)
 
 
 class OwnFormat(OnTheFixture):
@@ -655,7 +867,7 @@ class OwnFormat(OnTheFixture):
         self.grow("docs/modules/store.md", 30001)
         self.grow("docs/PLAN.md", 12001)
         self.grow("CLAUDE.md", 12000)
-        self.assertEqual(len(self.failures()), 5)
+        self.assertEqual(len(self.failures()), 4)
         self.setting("limits: {module: 30 KB, docs/PLAN.md: 12.5 KB, "
                      "docs/modules/store.md: 31 KB, CLAUDE.md: 15 KB, "
                      "must-read: 50 KB, docs/QUEUE.md: 2 KB}")
@@ -668,6 +880,13 @@ class OwnFormat(OnTheFixture):
         self.grow("docs/QUEUE.md", 3000)
         self.assert_teaches(self.failures(), "docs/QUEUE.md",
                             "it is 3.0 KB, over the cap of 2 KB", "")
+
+    def test_nine_tenths_is_exact_whatever_the_cap(self):
+        self.setting("limits: {module: 13 KB}")
+        self.grow("docs/modules/commands.md", 11699)
+        self.assertEqual(self.check(), [])
+        self.grow("docs/modules/commands.md", 11700)
+        self.assertEqual(len(self.check()), 1)
 
     def test_its_own_folder_of_module_docs_is_the_one_read(self):
         (self.root / "docs" / "modules").rename(self.root / "modules")
@@ -693,6 +912,10 @@ class OwnFormat(OnTheFixture):
                  "`{module: 40 KB}`"),
                 ("limits: {module: big}", "the limit for `module` is `big`",
                  "a number and `KB` or `lines`"),
+                ("limits: {modules: 30 KB}", "the limit for `modules` is "
+                 "for no doc that is there", "or for `module`"),
+                ("extra_sections:\n  - [Budget]",
+                 "`extra_sections` is not a list", "`[Budget]`"),
                 ("limits: {module 40 KB}", "line 8 cannot be read",
                  "`name: value`")]:
             with self.subTest(line):
