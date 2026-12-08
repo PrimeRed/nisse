@@ -1,6 +1,6 @@
 ---
 module: doc-model
-state: approved
+state: building
 approved: 2026-12-07
 kind: format
 phase: 1
@@ -11,7 +11,7 @@ sources: []
 done_check: python3 -m unittest tests.test_docs_check
 review: false
 slices:
-  - {id: 1, kind: build, title: "templates for the project documents and the module doc; this repository's CI", size: S, state: todo}
+  - {id: 1, kind: build, title: "templates for the project documents and the module doc; this repository's CI", size: S, state: landed}
   - {id: 2, kind: build, title: "the docs check, with tests, teaching messages and a project's own format", size: M, state: todo}
 ---
 
@@ -176,10 +176,20 @@ report says what is held and by what.
 
 ## 3. Interface
 
-- The templates: `templates/CLAUDE.md`, `templates/module.md`,
-  `templates/NISSE.md` and the rest of the set, in the nisse
-  repository. Start and adapt copy them into a project as its
+- The templates, in [`templates/`](../../templates/): `CLAUDE.md`,
+  `module.md`, `NISSE.md`, `PLAN.md`, `ARCHITECTURE.md`, `RULES.md`
+  and `QUEUE.md`. Start and adapt copy them into a project as its
   first docs. They are not part of the kit.
+- A slot to fill reads `TODO:` and then what goes there, and never
+  sits inside code. A doc with a slot left over therefore fails the
+  docs check (acceptance 7).
+- `module.md` is the shape of a stub. A section the design has yet
+  to write opens with "Not designed yet." and says what it will
+  hold, so a stub explains its own format to whoever designs it.
+- The settings a script reads are the front matter of
+  [`templates/NISSE.md`](../../templates/NISSE.md). The publish
+  steps and who sees a risky change are prose below it: a
+  conversation reads those, and no script does.
 - `nisse check` and `nisse index` (see [`toolkit`](toolkit.md)).
 
 ## 4. Acceptance
@@ -242,4 +252,18 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Slice 1, 8 December 2026.** The seven templates, this
+  repository's CI, and tests that hold the templates to this doc's
+  format. CI runs `python3 -m unittest discover tests` on each push
+  to `main` and on each pull request. The build settled:
+  - how a slot is written, and what a stub's unwritten sections
+    say (see Interface). Acceptance opens with "Draft." and Built
+    with "Nothing yet.";
+  - the names of the settings in `docs/NISSE.md`;
+  - `templates/RULES.md` arrives with the three doc rules that no
+    check can enforce, and a defect line in the queue reads
+    `- <module>: <what is wrong>`;
+  - the optional documents (budgets, overview, glossary, legacy,
+    patterns) have no template yet.
+
+  No figures: this repository is built by hand, outside a run.

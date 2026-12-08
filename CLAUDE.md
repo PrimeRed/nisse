@@ -74,7 +74,6 @@ Each module doc's `files:` field is the exact list.
 
 ## Checks
 
-None exist yet. Phase 1's first slice adds this repository's CI,
-which runs `python3 -m unittest discover tests`, and later
-`kit/tools/nisse/nisse check` on these docs. This section will then
-name the exact commands.
+`python3 -m unittest discover tests` runs every unit test. CI runs
+it on each push to `main` and on each pull request. From the end of
+Phase 1, CI also runs `kit/tools/nisse/nisse check` on these docs.

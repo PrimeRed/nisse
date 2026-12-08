@@ -23,7 +23,8 @@ three is decided by a test at packaging):
   slices in a row run over. It says what went wrong and proposes
   fixes.
 
-Status: plan approved on 7 December 2026, not built yet. Start with:
+Status: plan approved on 7 December 2026, and being built one slice
+at a time. Start with:
 
 - [`docs/PLAN.md`](docs/PLAN.md): the map of the plan.
 - [`docs/modules/`](docs/modules/): the design of each part.
