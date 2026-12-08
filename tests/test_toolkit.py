@@ -1727,20 +1727,39 @@ class Writers(OnGitHub):
             return {"id": len(text), "at": "2026-12-09T09:00:00Z",
                     "body": f"landed: commands-1\n```json\n{text}\n```"}
 
+        def nested(deep):
+            return "[" * deep + "]" * deep
+
+        # How deep Python follows a nesting differs by version, from
+        # under a thousand to tens of thousands. None of it is the kit's.
         self.a_run(entries=[held(text) for text in (
             '{"event": "landed", "slice": "commands-1", "cost": NaN}',
             '{"event": "landed", "slice": "commands-1", "cost": -Infinity}',
             '{"event": "landed", "slice": "commands-1", "cost": 1e999}',
-            '{"event": "landed", "slice": ' + "[" * 60000 + "]" * 60000 + "}",
+            '{"event": "landed", "slice": ' + nested(9) + "}",
+            '{"event": "landed", "slice": ' + nested(500) + "}",
+            '{"event": "landed", "slice": ' + nested(30000) + "}",
             "[" * 60000)])
-        said = json.loads(self.nisse("status", "--json")[0])
-        self.assertEqual((said["run"]["issue"], said["run"]["landed"]),
-                         (7, None))
+        said = json.loads(self.nisse("status", "--json")[0])["run"]
+        self.assertEqual(said["issue"], 7)
+        self.assertIsNone(said["landed"] and "a landing was read")
+        for deep in (9, 500, 30000):
+            self.github(issues=[dict(self.held("issues")[0], body=(
+                '```json\n{"keeper": "session_keeper", "settings": '
+                f'{{"queue": {nested(deep)}}}}}\n```'))])
+            said = json.loads(self.nisse("status", "--json")[0])["run"]
+            self.assertEqual(said["issue"], 7)
+            self.assertIsNone(said["settings"] and "settings were read")
         self.github(issues=[dict(self.held("issues")[0], body=(
-            "```json\n" + '{"keeper": ' * 60000 + "\n```"))])
-        said = json.loads(self.nisse("status", "--json")[0])
-        self.assertEqual((said["run"]["issue"], said["run"]["settings"]),
-                         (7, None))
+            "```json\n" + '{"keeper": ' * 6000 + "\n```"))])
+        self.assertIsNone(json.loads(self.nisse(
+            "status", "--json")[0])["run"]["settings"])
+        # As deep as the kit itself writes, and a little more, is read.
+        self.github(comments={"7": [held(
+            '{"event": "landed", "slice": "commands-1", "more": '
+            + nested(6) + "}")]})
+        self.assertEqual(json.loads(self.nisse("status", "--json")[0])[
+            "run"]["landed"]["slice"], "commands-1")
 
     def test_a_strangers_word_that_a_run_closed_does_not_close_it(self):
         self.a_run(entries=[entry("closed: all done", {
