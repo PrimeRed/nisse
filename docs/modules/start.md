@@ -8,6 +8,7 @@ order: 1
 depends: [doc-model, toolkit, helper, keeper]
 files: [skills/nisse-start/**]
 sources: []
+connectors: []
 done_check: trial:phase-4
 review: false
 slices:

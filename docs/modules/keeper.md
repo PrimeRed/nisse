@@ -8,6 +8,7 @@ order: 2
 depends: [toolkit, helper]
 files: [skills/nisse/**]
 sources: []
+connectors: []
 done_check: trial:phase-2
 review: false
 slices:

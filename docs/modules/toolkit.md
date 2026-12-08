@@ -8,6 +8,7 @@ order: 2
 depends: [doc-model]
 files: [kit/tools/nisse/**, tests/**]
 sources: []
+connectors: []
 done_check: python3 -m unittest discover tests
 review: false
 slices:

@@ -8,6 +8,7 @@ order: 1
 depends: [toolkit]
 files: [kit/.claude/**, kit/tools/nisse/hooks/**, tests/test_hooks.py]
 sources: []
+connectors: []
 done_check: python3 -m unittest tests.test_hooks
 review: false
 slices:

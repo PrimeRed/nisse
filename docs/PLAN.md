@@ -1,13 +1,12 @@
 # The plan to build the nisse
 
 Status: approved by the owner on 7 December 2026. Phase 0 was run
-on 8 December 2026. Phase 1 is being built: its first two slices
+on 8 December 2026. Phase 1 is being built: its first three slices
 landed on 8 December 2026.
 
-**The one next step:** Phase 1, its third slice: `doc-model` 2, the
-docs check, with tests, teaching messages and a project's own
-format. When it has landed, replace this line with the next slice in
-the order given in §7.
+**The one next step:** Phase 1, its fourth slice: `toolkit` 1: check,
+index, status, and the kit's own checksums. When it has landed,
+replace this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
@@ -155,7 +154,7 @@ calls. A script can be a nisse too.
 | Module | What it is | State | Phase | Depends on |
 |---|---|---|---|---|
 | [`trials`](modules/trials.md) | spikes, fixtures, trials and removal tests | building | 0 on | nothing |
-| [`doc-model`](modules/doc-model.md) | the documents a project gets, the module-doc format, the shelf, and what the docs check enforces | building | 1 | nothing |
+| [`doc-model`](modules/doc-model.md) | the documents a project gets, the module-doc format, the shelf, and what the docs check enforces | built | 1 | nothing |
 | [`toolkit`](modules/toolkit.md) | the `nisse` command: the scripts that decide, gate and measure | approved | 1 | doc-model |
 | [`helper`](modules/helper.md) | what runs inside a helper: its skill, reviewer and hooks | approved | 2 | toolkit |
 | [`keeper`](modules/keeper.md) | the skill that runs a run | approved | 2 | toolkit, helper |

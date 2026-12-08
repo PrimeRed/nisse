@@ -8,6 +8,7 @@ order: 1
 depends: []
 files: [fixtures/**, trials/**, tests/test_fixture.py]
 sources: []
+connectors: []
 done_check: trial:spikes
 review: false
 slices:
