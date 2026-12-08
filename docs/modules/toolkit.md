@@ -406,3 +406,6 @@ None.
   (6).
 
   Sized S: about 810 lines of code, 1,280 of tests.
+
+This doc's cap is 36 KB, raised by the owner: see "Left for others"
+in [`doc-model`](doc-model.md).
