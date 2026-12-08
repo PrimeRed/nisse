@@ -114,7 +114,8 @@ real runs will show how many slices fit in a limit window.
   copy in [`fixtures/structured/`](../../fixtures/structured/) is
   for the unit tests. It holds the project's own files only: a test
   installs the kit over a copy of it, and `nisse index` writes its
-  `docs/INDEX.md`.
+  `docs/INDEX.md`. It has no security scans: those come with the
+  extras (D26).
 - **idea:** three sentences describing a small tool.
 - **rough plan:** one long document mixing goals, design and to-dos,
   longer than the format can hold.
@@ -222,4 +223,6 @@ None.
   parse and was repaired. `tests/test_fixture.py` holds the fixture
   to its starting state, which the toolkit's tests build on. The
   fixture's CI file names the steps `land` looks for; the kit it
-  calls arrives with the toolkit.
+  calls arrives with the toolkit. Filling the templates in showed
+  that a project may need no setup, so `templates/NISSE.md`, which
+  is doc-model's, now lets `setup` be left empty.

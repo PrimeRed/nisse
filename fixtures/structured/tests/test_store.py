@@ -59,8 +59,11 @@ class Save(InAFolder):
 
     def test_what_is_not_a_tally_is_not_saved(self):
         store.save(self.path, {"coffee": 2})
-        with self.assertRaises(store.StoreError):
-            store.save(self.path, {"coffee": 2, "boxes": 0})
+        for counts in ({"coffee": 2, "boxes": 0}, {"coffee": 2, 7: 1},
+                       ["coffee"]):
+            with self.subTest(counts):
+                with self.assertRaises(store.StoreError):
+                    store.save(self.path, counts)
         self.assertEqual(store.load(self.path), {"coffee": 2})
         self.assertEqual(os.listdir(self.folder), ["tally.json"])
 

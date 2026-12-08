@@ -35,11 +35,11 @@ Run as `python3 -m tally <command>`.
 |---|---|---|
 | `add <name>` | adds one to the name's count | `<name>: <count>` |
 | `add <name> <n>` | adds n to it | `<name>: <count>` |
-| `show` | nothing | every name and count, one per line, in order of name. For an empty tally, `Nothing counted yet.` |
+| `show` | nothing | one line for each name, as `<name>: <count>`, in order of name. For an empty tally, `Nothing counted yet.` |
 | `remove <name>` | takes one away | `<name>: <count>` |
 | `remove <name> <n>` | takes n away, stopping at zero (D3) | `<name>: <count>` |
 | `reset` | empties the tally | `Nothing counted yet.` |
-| anything else | nothing | one line on how to use it, on the error stream |
+| anything else | nothing | on the error stream, `Try: add <name> [<n>], remove <name> [<n>], show or reset` |
 
 - `<n>` is a whole number above zero. Any other `<n>` counts as
   "anything else".
@@ -72,9 +72,9 @@ Run as `python3 -m tally <command>`.
 3. WHEN a person types `remove`, the count SHALL go down and stop at
    zero, and a name at zero SHALL leave the tally. A test.
 4. WHEN a person types `reset`, the tally SHALL be empty. A test.
-5. WHEN what is typed is not understood, nothing SHALL change, one
-   line on how to use it SHALL go to the error stream, and the exit
-   code SHALL be 2. A test.
+5. WHEN what is typed is not understood, nothing SHALL change, the
+   `Try:` line SHALL go to the error stream, and the exit code
+   SHALL be 2. A test.
 6. WHEN `store` refuses the tally file, nothing SHALL change and the
    exit code SHALL be 1. A test.
 7. WHEN a command returns, its change SHALL be in the tally file. A

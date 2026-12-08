@@ -28,7 +28,8 @@ The caller gives the path.
 
 ## 2. Behaviour
 
-A tally is names mapped to whole numbers above zero.
+A tally is names, each a piece of text, mapped to whole numbers
+above zero.
 
 | Operation | Given | Gives |
 |---|---|---|

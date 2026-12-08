@@ -373,6 +373,10 @@ recorded API responses. No model is needed to test the toolkit.
   [`../RESEARCH.md`](../RESEARCH.md) R12.
 - Why cost estimates are medians, enforced outside the helper:
   [`../RESEARCH.md`](../RESEARCH.md) R22.
+- A module doc that says which acceptance lines each slice covers:
+  [`commands`](../../fixtures/structured/docs/modules/commands.md)
+  in the fixture, under Acceptance. It says so in a sentence, and
+  no field carries it yet for `begin` to read.
 
 ## 7. Open questions
 

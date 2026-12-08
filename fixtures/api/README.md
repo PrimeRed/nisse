@@ -12,7 +12,7 @@ seen while recording is in
 | `actions-runs-list.json` | `GET /actions/runs` | one workflow run, green, on `main` |
 | `check-runs-green.json` | `GET /commits/{sha}/check-runs` | one check run, completed, `success` |
 | `check-runs-red.json` | `GET /commits/{sha}/check-runs` | the same commit earlier: completed, `failure` |
-| `check-runs-after-update.json` | `GET /commits/{sha}/check-runs` | the new head commit after `update-branch`, with a run of its own |
+| `check-runs-after-update.json` | `GET /commits/{sha}/check-runs` | the new head commit after `update-branch`, with a run of its own: completed, `failure` |
 | `check-runs-queued.json` | `GET /commits/{sha}/check-runs` | seconds after a push: `queued`, with no `conclusion` yet (this repository) |
 | `check-runs-in-progress.json` | `GET /commits/{sha}/check-runs` | a little later: `in_progress`, still with no `conclusion` (this repository) |
 | `check-runs-none.json` | `GET /commits/{sha}/check-runs` | a commit CI never ran on: an empty list (this repository) |

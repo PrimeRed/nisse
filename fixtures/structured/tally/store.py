@@ -2,7 +2,6 @@
 
 import json
 import os
-import tempfile
 
 
 class StoreError(ValueError):
@@ -32,10 +31,9 @@ def save(path, counts):
     so a write that fails halfway leaves the old counts.
     """
     _refuse_unless_tally(counts, path)
-    folder = os.path.dirname(os.path.abspath(path))
-    handle, beside = tempfile.mkstemp(dir=folder, suffix=".tmp")
+    beside = f"{path}.new"
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as file:
+        with open(beside, "w", encoding="utf-8") as file:
             json.dump(counts, file, indent=2, sort_keys=True,
                       ensure_ascii=False)
             file.write("\n")
@@ -50,6 +48,8 @@ def _refuse_unless_tally(counts, path):
     if not isinstance(counts, dict):
         raise StoreError(f"{path} is not a tally: no names and counts")
     for name, count in counts.items():
+        if not isinstance(name, str):
+            raise StoreError(f"{path} is not a tally: {name!r} is not a name")
         if type(count) is not int or count < 1:
             raise StoreError(
                 f"{path} is not a tally: the count of {name!r} is "

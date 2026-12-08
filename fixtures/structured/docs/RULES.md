@@ -12,4 +12,4 @@ how to put things right.
 | No logs. A fact that changes is edited where it lives, and a module's history is its own Built section | prose only |
 | Every test passes, a module's own and all of them together | the module's done-check; the full check |
 | Python's standard library only (D1) | prose only |
-| Only `tally/commands.py` prints or reads the environment | prose only |
+| Only `commands` prints or reads the environment, and only through what `tally/__main__.py` hands it | prose only |
