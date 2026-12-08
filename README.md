@@ -1,7 +1,6 @@
 # The nisse
 
-Unattended AI coding for projects of any kind. Like the elves who
-finish the shoes by morning, except that it runs at any time.
+Unattended AI coding elves for projects of any kind.
 
 The parts (whether the first three are installed as one skill or
 three is decided by a test at packaging):
