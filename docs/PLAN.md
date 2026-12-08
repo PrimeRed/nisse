@@ -1,12 +1,12 @@
 # The plan to build the nisse
 
 Status: approved by the owner on 7 December 2026. Phase 0 was run
-on 8 December 2026. Phase 1 is being built: its first three slices
+on 8 December 2026. Phase 1 is being built: its first four slices
 landed on 8 December 2026.
 
-**The one next step:** Phase 1, its fourth slice: `toolkit` 1: check,
-index, status, and the kit's own checksums. When it has landed,
-replace this line with the next slice in the order given in §7.
+**The one next step:** Phase 1, its fifth slice: `toolkit` 2: the run
+issue: run open and close, log. When it has landed, replace this
+line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
@@ -155,13 +155,14 @@ calls. A script can be a nisse too.
 |---|---|---|---|---|
 | [`trials`](modules/trials.md) | spikes, fixtures, trials and removal tests | building | 0 on | nothing |
 | [`doc-model`](modules/doc-model.md) | the documents a project gets, the module-doc format, the shelf, and what the docs check enforces | built | 1 | nothing |
-| [`toolkit`](modules/toolkit.md) | the `nisse` command: the scripts that decide, gate and measure | approved | 1 | doc-model |
+| [`toolkit`](modules/toolkit.md) | the `nisse` command: the scripts that decide, gate and measure | building | 1 | doc-model |
 | [`helper`](modules/helper.md) | what runs inside a helper: its skill, reviewer and hooks | approved | 2 | toolkit |
 | [`keeper`](modules/keeper.md) | the skill that runs a run | approved | 2 | toolkit, helper |
 | [`adapt`](modules/adapt.md) | the skill that brings an existing project, plan or idea into line | approved | 3, 5 | doc-model, toolkit, helper, keeper |
 | [`start`](modules/start.md) | the skill that sets a new project up | approved | 4 | doc-model, toolkit, helper, keeper |
 
-Until Phase 1 builds `nisse index`, this table is the index.
+Until this repository has a `docs/INDEX.md` of its own, at the end
+of Phase 1, this table is the index.
 
 Where each part lives:
 

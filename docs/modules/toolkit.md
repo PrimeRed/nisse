@@ -1,6 +1,6 @@
 ---
 module: toolkit
-state: approved
+state: building
 approved: 2026-12-07
 kind: tool
 phase: 1
@@ -12,7 +12,7 @@ connectors: []
 done_check: python3 -m unittest discover tests
 review: false
 slices:
-  - {id: 1, kind: build, title: "check, index, status, and the kit's own checksums", size: M, state: todo}
+  - {id: 1, kind: build, title: "check, index, status, and the kit's own checksums", size: M, state: landed}
   - {id: 2, kind: build, title: "the run issue: run open and close, log", size: S, state: todo}
   - {id: 3, kind: build, title: "next and begin, for the plain path: start, land, wait, close", size: M, state: todo}
   - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: todo}
@@ -320,7 +320,7 @@ when the last slice lands.
 9. WHEN run twice with nothing changed, `nisse finish` and
    `nisse land` SHALL do nothing more the second time.
 10. WHEN a kit file differs from its checksum, `nisse check` SHALL
-    fail and name the file.
+    fail and name the file. Proved by `tests.test_toolkit.Kit`.
 11. WHEN `nisse revert` is run for a closed run, `main` SHALL end
     with the same files it had before that run, apart from the run's
     own log, and the revert SHALL pass the same gate as any landing.
@@ -385,4 +385,20 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Slice 1, 8 December 2026.** `check`, `index`, `status` and
+  `manifest`, with `SCHEMA.md` begun. The build settled:
+  - The project is the nearest folder upward that git keeps. The
+    kit held to its checksums is the one running.
+  - The phase being built is the lowest with a slice not landed. A
+    module offers its first such slice, and a build slice waits for
+    its own phase. "Now" is the first slice ready, and "next" the
+    first once that has landed.
+  - `check` tries all three steps and reports each. The list is in
+    `sha256sum`'s form. In a project only `tools/nisse/` must hold
+    nothing unlisted.
+  - Left for slice 2, with the run issue: the run, the last landing
+    and the reminder in `status`. For slice 3: the look over a
+    `review: true` module with no design slice, and fix and garden
+    slices.
+
+  Sized M: about 650 lines of code and 750 of tests.
