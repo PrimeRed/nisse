@@ -1,18 +1,18 @@
 ---
 module: trials
-state: approved
+state: building
 approved: 2026-12-07
 kind: test
 phase: 0
 order: 1
 depends: []
-files: [fixtures/**, trials/**]
+files: [fixtures/**, trials/**, tests/test_fixture.py]
 sources: []
 done_check: trial:spikes
 review: false
 slices:
   - {id: 1, kind: build, title: "the sixteen spikes", size: M, state: todo}
-  - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: todo, phase: 1}
+  - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: landed, phase: 1}
   - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the first unattended landing", size: S, state: todo, phase: 2}
   - {id: 4, kind: build, title: "the Phase 2 trial, and the first install on the owner's account", size: M, state: todo, phase: 2}
   - {id: 5, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
@@ -106,10 +106,15 @@ real runs will show how many slices fit in a limit window.
 
 ### The fixtures
 
-- **structured:** a tiny project already in the nisse's format, with
-  five modules. It lives in the throwaway repository, because the
-  keeper and helper trials need real pull requests and real CI. A
-  copy sits in `fixtures/` for the unit tests.
+- **structured:** Tally, a tiny command-line counter already in the
+  nisse's format. It has five modules over two phases: one built,
+  two approved and two stubs, and each phase closes with its
+  walkthrough. It will live in the throwaway repository, because the
+  keeper and helper trials need real pull requests and real CI. The
+  copy in [`fixtures/structured/`](../../fixtures/structured/) is
+  for the unit tests. It holds the project's own files only: a test
+  installs the kit over a copy of it, and `nisse index` writes its
+  `docs/INDEX.md`.
 - **idea:** three sentences describing a small tool.
 - **rough plan:** one long document mixing goals, design and to-dos,
   longer than the format can hold.
@@ -207,3 +212,14 @@ None.
   shapes for Phase 1's tests. Still open: S4 past the hour, S8, the
   full S13 only if the owner asks, S15's upload from a phone, S16.
   Slice 1 stays `todo` until those are in.
+- **Slice 2, 8 December 2026.** The structured fixture, Tally, in
+  `fixtures/structured/`. Its docs are the templates filled in. Its
+  `store` module is built, with six tests, and its queue holds one
+  idea and one real defect, for a fix slice to take. Seven more
+  answers were recorded from GitHub, read-only, and
+  [`fixtures/api/README.md`](../../fixtures/api/README.md) now names
+  the call behind every recording. One Phase 0 recording did not
+  parse and was repaired. `tests/test_fixture.py` holds the fixture
+  to its starting state, which the toolkit's tests build on. The
+  fixture's CI file names the steps `land` looks for; the kit it
+  calls arrives with the toolkit.

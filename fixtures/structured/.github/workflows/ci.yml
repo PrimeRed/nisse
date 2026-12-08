@@ -1,0 +1,20 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: nisse check
+        run: tools/nisse/nisse check
+      - name: nisse done-checks
+        run: tools/nisse/nisse done-checks
+      - name: full check
+        run: python3 -m unittest discover
