@@ -1,0 +1,186 @@
+"""A stand-in for `gh`, for the toolkit's tests.
+
+It answers the REST calls the kit makes from a state kept in the file
+FAKE_GH names, and shapes each answer on GitHub's own, as recorded in
+fixtures/api/. It notes every call it is given, and what was sent.
+With no state it fails, so that no test reaches the real GitHub.
+"""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from urllib.parse import parse_qsl
+
+API = Path(__file__).resolve().parent.parent / "fixtures" / "api"
+
+# The state a test starts from, where it says nothing else.
+START = {
+    "repo": "tally/tally", "delete_branch_on_merge": True,
+    "has_issues": True, "push": True, "labels": [], "issues": [],
+    "comments": {}, "branches": [], "pulls": [], "lag": 0, "down": "",
+    "refuse": {}, "calls": [], "sent": [], "ticks": 0}
+
+
+def recorded(name):
+    return json.loads((API / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def stamp(state):
+    """A time of GitHub's, a second after the last one given."""
+    state["ticks"] += 1
+    return "2026-12-09T10:%02d:%02dZ" % divmod(state["ticks"], 60)
+
+
+def issue(state, one):
+    """An issue in the form GitHub gives."""
+    shaped = recorded("issue-create")
+    label = recorded("label-create")
+    shaped.update(
+        number=one["number"], title=one["title"], body=one["body"],
+        state=one["state"], closed_at=one.get("closed_at"),
+        created_at=one.get("created_at", ""),
+        author_association=one.get("author_association", "OWNER"),
+        labels=[dict(label, name=name) for name in one["labels"]],
+        html_url=f"https://github.com/{state['repo']}/issues/"
+                 f"{one['number']}")
+    if one.get("pull_request"):
+        shaped["pull_request"] = {"merged_at": None}
+    return shaped
+
+
+def comment(one):
+    """A comment in the form GitHub gives."""
+    shaped = recorded("issue-comment-create")
+    shaped.update(id=one["id"], body=one["body"], created_at=one["at"],
+                  author_association=one.get("author_association", "OWNER"))
+    shaped["user"] = dict(shaped["user"], login=one.get("login", "owner"))
+    return shaped
+
+
+def answer(state, method, path, query, sent):
+    """The status and the body of GitHub's answer to one call."""
+    numbered = re.fullmatch(r"/issues/(\d+)(/comments)?", path)
+    found = numbered and next((one for one in state["issues"] if one[
+        "number"] == int(numbered[1])), None)
+    if (method, path) == ("GET", ""):
+        about = recorded("repo-get")
+        about.update(
+            full_name=state["repo"], has_issues=state["has_issues"],
+            delete_branch_on_merge=state["delete_branch_on_merge"],
+            permissions=dict(about["permissions"], push=state["push"]))
+        if state["delete_branch_on_merge"] is None:     # Not ours to see.
+            del about["delete_branch_on_merge"]
+        return 200, about
+    if method == "GET" and path.startswith("/labels/"):
+        if path[8:] in state["labels"]:
+            return 200, dict(recorded("label-create"), name=path[8:])
+    elif (method, path) == ("POST", "/labels"):
+        state["labels"].append(sent["name"])
+        return 201, dict(recorded("label-create"), **sent)
+    elif (method, path) == ("GET", "/issues"):
+        # A listing lags: it is some calls behind what was opened or
+        # closed, and gives an issue as it was.
+        listed = [dict(one, state=one["was"]) if one.get("until", 0) > len(
+            state["calls"]) else one for one in state["issues"]]
+        listed = [one for one in listed
+                  if one["state"] == query.get("state", "open")
+                  and query.get("labels", "") in [""] + one["labels"]]
+        listed.sort(key=lambda one: one["number"],
+                    reverse=query.get("direction", "desc") == "desc")
+        return 200, [issue(state, one) for one in listed]
+    elif (method, path) == ("POST", "/issues"):
+        number = max([one["number"] for one in state["issues"]]
+                     + [one["number"] for one in state["pulls"]] + [0]) + 1
+        state["issues"].append({
+            "number": number, "title": sent["title"], "body": sent["body"],
+            "state": "open", "created_at": stamp(state),
+            "labels": sent.get("labels", []) if state["push"] else [],
+            "was": "not there", "until": len(state["calls"]) + state["lag"]})
+        state["labels"] += [name for name in sent.get("labels", [])
+                            if name not in state["labels"]]
+        return 201, issue(state, state["issues"][-1])
+    elif found and numbered[2] and method == "GET":
+        return 200, [comment(one) for one in state["comments"].get(
+            numbered[1], [])]
+    elif found and numbered[2] and method == "POST":
+        state["comments"].setdefault(numbered[1], []).append({
+            "id": 7000 + state["ticks"], "body": sent["body"],
+            "at": stamp(state)})
+        return 201, comment(state["comments"][numbered[1]][-1])
+    elif found and method == "GET":
+        return 200, issue(state, found)
+    elif found and method == "PATCH":
+        found.update(sent, was=found["state"],
+                     until=len(state["calls"]) + state["lag"])
+        if sent.get("state") == "closed":
+            found["closed_at"] = stamp(state)
+        return 200, issue(state, found)
+    elif (method, path) == ("GET", "/branches"):
+        shaped = recorded("branches-list")[0]
+        return 200, [dict(shaped, name=one["name"], commit=dict(
+            shaped["commit"], sha=one["sha"])) for one in state["branches"]]
+    elif (method, path) == ("GET", "/pulls"):
+        shaped = recorded("pulls-list-closed")[0]
+        return 200, [dict(
+            shaped, number=one["number"], head=dict(
+                shaped["head"], ref=one["ref"], sha=one["sha"]),
+            merged_at="2026-12-08T17:20:38Z" if one["merged"] else None)
+            for one in state["pulls"]
+            if query.get("state") == "closed"]
+    return 404, {"message": "Not Found", "status": "404"}
+
+
+def main(argv):
+    file = os.environ.get("FAKE_GH", "")
+    if not os.path.isfile(file):
+        sys.stderr.write("fake gh: no test set GitHub up for `gh "
+                         + " ".join(argv) + "`\n")
+        return 97
+    with open(file, encoding="utf-8") as kept:
+        state = dict(START, **json.load(kept))
+    method, url, sent, args = "GET", "", None, list(argv[1:])
+    while args:
+        arg = args.pop(0)
+        if arg == "--method":
+            method = args.pop(0)
+        elif arg == "--input":
+            sent = json.loads(sys.stdin.buffer.read().decode("ascii"))
+            args.pop(0)
+        else:
+            url = arg
+    path, _, query = url.partition("?")
+    query = dict(parse_qsl(query))
+    known = argv[:1] == ["api"] and path.startswith(f"repos/{state['repo']}")
+    path = path[len(f"repos/{state['repo']}"):] if known else path
+    state["calls"].append(f"{method} {path}" + (
+        "?" + url.partition("?")[2]) * bool(query) if known
+        else "gh " + " ".join(argv))
+    if sent is not None:
+        state["sent"].append([f"{method} {path}", sent])
+    status, body = 0, None
+    if state["down"]:
+        sys.stderr.write(state["down"] + "\n")
+    elif f"{method} {path}" in state["refuse"]:
+        status, said = state["refuse"][f"{method} {path}"]
+        body = {"message": said, "status": str(status)}
+    elif known:
+        status, body = answer(state, method, path, query, sent)
+        if isinstance(body, list):          # A page of a listing.
+            size, page = (int(query.get(name, default)) for name, default
+                          in (("per_page", 30), ("page", 1)))
+            body = body[(page - 1) * size:page * size]
+    else:
+        status, body = 404, {"message": "Not Found", "status": "404"}
+    with open(file, "w", encoding="utf-8") as kept:
+        json.dump(state, kept)
+    if body is not None:
+        sys.stdout.write(json.dumps(body))
+    if status >= 400:
+        sys.stderr.write(f"gh: {body['message']} (HTTP {status})\n")
+    return 0 if 200 <= status < 400 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

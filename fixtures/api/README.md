@@ -10,6 +10,7 @@ seen while recording is in
 | File | The call | What it shows |
 |---|---|---|
 | `actions-runs-list.json` | `GET /actions/runs` | one workflow run, green, on `main` |
+| `branches-list.json` | `GET /branches?per_page=100` | every branch with its head commit; one of them is the branch of a merged pull request, left behind |
 | `check-runs-green.json` | `GET /commits/{sha}/check-runs` | one check run, completed, `success` |
 | `check-runs-red.json` | `GET /commits/{sha}/check-runs` | the same commit earlier: completed, `failure` |
 | `check-runs-after-update.json` | `GET /commits/{sha}/check-runs` | the new head commit after `update-branch`, with a run of its own: completed, `failure` |

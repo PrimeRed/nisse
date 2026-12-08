@@ -13,7 +13,7 @@ done_check: python3 -m unittest discover tests
 review: false
 slices:
   - {id: 1, kind: build, title: "check, index, status, and the kit's own checksums", size: M, state: landed}
-  - {id: 2, kind: build, title: "the run issue: run open and close, log", size: S, state: todo}
+  - {id: 2, kind: build, title: "the run issue: run open and close, log", size: S, state: landed}
   - {id: 3, kind: build, title: "next and begin, for the plain path: start, land, wait, close", size: M, state: todo}
   - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: todo}
   - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: todo, phase: 2}
@@ -326,7 +326,8 @@ when the last slice lands.
     own log, and the revert SHALL pass the same gate as any landing.
 12. WHEN "Automatically delete head branches" is off,
     `nisse run open` SHALL print the reminder with its steps, and
-    SHALL NOT print it once the setting is on.
+    SHALL NOT print it once the setting is on. Proved by
+    `tests.test_toolkit.RunOpen`.
 13. Every failure message SHALL name the file or step, the rule, and
     the fix.
 14. No subcommand SHALL call GitHub's GraphQL API or change a
@@ -386,21 +387,22 @@ None.
 ## 8. Built
 
 - **Slice 1, 8 December 2026.** `check`, `index`, `status` and
-  `manifest`, with `SCHEMA.md` begun. The build settled:
+  `manifest`. The build settled:
   - The project is the nearest folder upward that git keeps. The
     kit checked is the one running, from its source alone.
   - The phase being built is the lowest with a slice not landed. A
     module offers its first such slice by phase, then id, and a
     build slice waits for its own phase. Ready slices come by their
-    own phase, then their modules' order. "Next" is the first ready
-    once "now" has landed.
-  - Nothing is planned from a doc that cannot be read in full.
-  - `check` tries all three steps. The list is in `sha256sum`'s
-    form, and in a project only `tools/nisse/` must hold nothing
-    unlisted.
-  - Left for slice 2, with the run issue: the run, the last landing
-    and the reminder in `status`. For slice 3: the look over a
-    `review: true` module with no design slice, and fix and garden
-    slices.
+    own phase, then their modules' order.
+  - In a project only `tools/nisse/` must hold nothing unlisted.
+  - Left for slice 3: the look over a `review: true` module with no
+    design slice; fix and garden slices.
 
-  Sized M: about 830 lines of code and 1,100 of tests.
+  Sized M: about 830 lines of code, 1,100 of tests.
+- **Slice 2, 8 December 2026.** `run open`, `run close`, `log`, and
+  the run in `status`. `SCHEMA.md` holds what the build settled.
+  The run is read by its number: a listing lags. Left: `queue` held
+  to the queue (slice 3), `run take`, deferred states (5), medians
+  (6).
+
+  Sized S: about 730 lines of code, 1,000 of tests.

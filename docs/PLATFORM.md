@@ -85,7 +85,7 @@ is run. A fact above whose spike says yes changes from "to try" to
 | Spike | Result | Date | What it changed |
 |---|---|---|---|
 | S1 | yes, and no | 8 Dec 2026 | The kit loads. A helper does not take its task from a printed brief, so its first message now states the goal (F18) |
-| S2 | yes | 8 Dec 2026 | Nothing. Every call the scripts need works; a listing by label lags by seconds, so the scripts read an issue by its number once they have it |
+| S2 | yes | 8 Dec 2026 | Nothing. Every call the scripts need works; a listing by label lags by seconds, after an issue is opened and after it is closed, so the scripts read an issue by its number before they trust it |
 | S3 | yes | 8 Dec 2026 | Nothing. The event was queued ten seconds after the subscription |
 | S4 | inside the hour: cheap. After the hour: not run (Phase 2) | 8 Dec 2026 | Nothing yet |
 | S5 | yes | 8 Dec 2026 | The hooks stay as designed. The kit leaves no file in the checkout (F19, F20) |

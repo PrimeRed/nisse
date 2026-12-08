@@ -1,12 +1,12 @@
 """The `nisse` command: what in a run needs no judgment.
 
-    nisse <subcommand> [--json]
+    nisse <subcommand> [arguments] [--json]
 
 Each subcommand can be run twice safely and prints at most about 40
 lines. A failure names the file or the step, the rule and the fix.
 It exits 0 when done, 1 when a check failed, 2 to stop and report, and
 3 when the environment is broken. tools/nisse/SCHEMA.md gives the
-`--json` forms.
+arguments and the `--json` forms.
 """
 
 import json
@@ -20,8 +20,10 @@ import traceback
 from pathlib import Path
 
 import docs_check
+import github
 import kit
 import plan
+import run as runs
 
 HOME = Path(__file__).resolve().parents[2]      # The folder the kit is in.
 INDEX = "docs/INDEX.md"
@@ -57,6 +59,33 @@ def keep(name, text):
 
 def told(file, rule, fix):
     return [f"{plan.clean(file)}: {rule}.", f"  Fix: {fix}."]
+
+
+def stop(step, problems, code=2):
+    """A subcommand that cannot go on. Each problem is its rule and its
+    fix; a fix that follows itself is said once."""
+    lines = []
+    for at, (rule, fix) in enumerate(problems):
+        lines.append(f"{step}: {rule}.")
+        if at + 1 == len(problems) or fix != problems[at + 1][1]:
+            lines.append(f"  Fix: {fix}.")
+    return code, lines, {
+        "stopped": "; ".join(rule for rule, _ in problems),
+        "fix": "; ".join(dict.fromkeys(fix for _, fix in problems))}
+
+
+def options(args, *names):
+    """The `--name value` options among the arguments, and the rest."""
+    found, rest, at = {}, [], 0
+    while at < len(args):
+        if args[at][:2] == "--" and args[at][2:] in names \
+                and at + 1 < len(args):
+            found[args[at][2:]] = plan.clean(args[at + 1]).strip()
+            at += 2
+        else:
+            rest.append(args[at])
+            at += 1
+    return found, rest
 
 
 def write(root, file, data, fix):
@@ -184,9 +213,79 @@ def index(root):
 
 # nisse status
 
+def known(repo):
+    """The number of the run issue this session opened, where it did."""
+    try:
+        kept = json.loads((scratch() / "run.json").read_text(
+            encoding="utf-8"))
+        return kept["issue"] if kept["repo"] == repo \
+            and type(kept["issue"]) is int else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def the_run(root):
+    """The run, for `nisse status`: what its line says, the lines that
+    end the screen, and both as data. GitHub is read, never written."""
+    data = {"run": None, "last_run": None, "reminder": None, "github": ""}
+    repo = github.repository(root)
+    if not repo:
+        return 0, ("none. No GitHub repository is this folder's origin, so "
+                   "no run can be open here."), [], data
+    try:
+        issue, others = runs.find(repo, known(repo))
+        if issue:
+            it, last = runs.Run(issue), None
+            entries = runs.entries(repo, it.number)
+        else:
+            last = runs.last(repo, known(repo))
+        remind = runs.reminder(repo)
+    except github.Failed as error:
+        data["github"] = str(error)
+        return 3, f"it cannot be read. {error}.", [], data
+    data["reminder"], end = remind, [remind["say"]] if remind else []
+    if not issue:
+        last = last and runs.Run(last)
+        data["last_run"] = last and {
+            "issue": last.number, "closed": last.closed,
+            "settings": last.settings}
+        return 0, "none is open. " + (
+            f"The last was issue {last.number}, closed on "
+            f"{last.closed[:10]}." if last else "None has been."), end, data
+    landed = next((
+        {name: value for name, value in one.items()
+         if name not in ("event", "by")}
+        for one in reversed(entries) if one["event"] == "landed"), None)
+    stopped = any(one["event"] == "stop" for one in entries)
+    data["run"] = {
+        "issue": it.number, "url": it.url, "keeper": it.keeper,
+        "settings": it.settings, "stop": stopped, "others": others,
+        "landed": landed}
+    if it.settings:
+        count = it.settings["modules"]
+        line = (f"issue {it.number}, kept by {it.keeper}, for {count} "
+                f"module{'s' * (count != 1)}.")
+    else:
+        line = (f"issue {it.number}, whose settings cannot be read: its "
+                "body is not what `nisse run open` wrote.")
+    line += " It has been told to stop." * stopped
+    end.insert(0, "Last landing: " + (plan.clean(
+        f"{landed.get('slice')}"
+        + (f", pull request {landed['pr']}" if "pr" in landed else "")
+        + f", on {landed['at'][:10]}.")
+        if landed else "none yet in this run."))
+    if others:
+        end.insert(0, "More than one run issue is open: "
+                   + ", ".join(map(str, others)) + " too. The oldest is the "
+                   "run. Close the others by hand.")
+    return 0, line, end, data
+
+
 def status(root):
-    """One screen: what is now and next, and what is parked."""
+    """One screen: the run, what is now and next, what is parked, and
+    the last landing."""
     now = plan.read(root)
+    code, run_line, end, seen = the_run(root)
 
     def said(one):
         return plan.line(one).replace("`", "") if one else "nothing"
@@ -208,6 +307,7 @@ def status(root):
         "every slice has landed" if now.phase is None and now.modules
         else f"phase {now.phase}" if now.modules else "no module doc yet")
         + f". {built} of {len(now.modules)} modules built.",
+        f"Run:  {run_line}",
         f"Now:  {said(now.now)}", f"Next: {said(now.next)}"]
     for name, what, holds in held[:8]:
         lines.append(plan.clean(f"Parked: {name}: {'; '.join(what)}")
@@ -227,8 +327,8 @@ def status(root):
         if len(waiting) > 8:
             lines.append(f"  ... and {len(waiting) - 8} more. "
                          "`nisse status --json` lists them all.")
-    return 0, lines, {
-        "project": now.name, "phase": now.phase,
+    return code, lines + end, {
+        **seen, "project": now.name, "phase": now.phase,
         "modules": len(now.modules), "built": built,
         "now": form(now.now), "next": form(now.next),
         "parked": [{"module": name, "why": what, "holds": holds}
@@ -257,35 +357,184 @@ def manifest(root):
         "files": count}
 
 
+# nisse run open, nisse run close, nisse log
+
+NO_ORIGIN = [("no GitHub repository is this folder's origin",
+              "Run it in the project's folder. The nisse works on a "
+              "project that GitHub holds, and on no other")]
+
+
+def run_open(root, args):
+    """Open the run issue, or find this keeper's run open already."""
+    step = "nisse run open"
+    given, pairs = options(args, "me")
+    me, repo = given.get("me"), github.repository(root)
+    if not me:
+        return stop(step, [(
+            "it was not told which session is the keeper",
+            "Run it as `tools/nisse/nisse run open --me <your session id> "
+            "[setting=value ...]`")])
+    if not repo:
+        return stop(step, NO_ORIGIN, 3)
+    now, about = plan.read(root), None
+    issue, _ = runs.find(repo, known(repo))
+    if issue and runs.Run(issue).keeper != me:
+        return stop(step, [(
+            f"a run is open already, in issue {issue['number']}, and its "
+            f"keeper is {runs.Run(issue).keeper or 'not named'}",
+            "One run at a time. Its own keeper closes it with `tools/nisse/"
+            "nisse run close`, or the owner closes the issue by hand")])
+    if not issue:
+        last = next((runs.Run(one).settings for one in runs.closed(repo)
+                     if runs.Run(one).settings), None)
+        settings, problems = runs.settle(pairs, last, list(now.named))
+        if problems:
+            return stop(step, problems)
+        about = github.call(repo)
+        cannot = ("its Issues are switched off" if about.get("has_issues")
+                  is False else "this session may not write to it" if (
+                      about.get("permissions") or {}).get("push") is False
+                  else "")
+        if cannot:
+            return stop(step, [(
+                f"the run issue cannot be opened in {repo}: {cannot}",
+                "Only the owner can change that, on github.com, in the "
+                "repository's Settings. A run's log is an issue there")], 3)
+        issue = runs.open_issue(repo, now.name, me, settings)
+        keep("run.json", json.dumps({"repo": repo,
+                                     "issue": issue.get("number")}))
+    it = runs.Run(issue)
+    if not any(one["event"] == "opened"
+               for one in runs.entries(repo, it.number)):
+        runs.write(repo, it.number, {"event": "opened", "keeper": me})
+    remind = runs.reminder(repo, about)
+    lines = [f"run: {'opened' if about else 'open already'}, as issue "
+             f"{it.number}, kept by {me}. {it.url}"]
+    if it.settings:
+        lines.append(f"  Its settings: {runs.describe(it.settings)}.")
+    if pairs and not about:
+        lines.append("  It keeps the settings it was opened with. A run's "
+                     "settings do not change.")
+    return 0, lines + ([remind["say"]] if remind else []), {
+        "issue": it.number, "url": it.url, "opened": bool(about),
+        "keeper": me, "settings": it.settings, "reminder": remind}
+
+
+def run_close(root, args):
+    """Write why the run closes into its log, and close its issue."""
+    step = "nisse run close"
+    given, words = options(args, "me")
+    me, repo = given.get("me"), github.repository(root)
+    reason = plan.clean(" ".join(words)).strip().rstrip(".")
+    if not me or not reason:
+        return stop(step, [(
+            "it was not told " + ("why the run closes" if me else
+                                  "which session is closing the run"),
+            "Run it as `tools/nisse/nisse run close --me <your session id> "
+            "\"<the reason `nisse next` gave>\"`")])
+    if not repo:
+        return stop(step, NO_ORIGIN, 3)
+    issue = runs.find(repo, known(repo))[0] or runs.last(repo, known(repo))
+    if not issue:
+        return stop(step, [("no run has been opened here, so there is none "
+                            "to close", "Nothing needs doing. `tools/nisse/"
+                            "nisse run open` opens a run")])
+    it = runs.Run(issue)
+    if it.keeper != me:
+        return stop(step, [(
+            f"the run in issue {it.number} is kept by "
+            f"{it.keeper or 'nobody its body names'}, not by {me}",
+            "Only a run's keeper closes it with this command. The owner "
+            "can close the issue by hand")])
+    done = [one for one in runs.entries(repo, it.number)
+            if one["event"] == "closed"]
+    if not done:
+        runs.write(repo, it.number, {"event": "closed", "reason": reason})
+    if it.open:
+        github.call(repo, "PATCH", f"/issues/{it.number}",
+                    {"state": "closed"})
+    said = plan.clean(done[0].get("reason", "")) if done else reason
+    changed = it.open or not done
+    return 0, [f"run: closed{'' if changed else ' already'}, issue "
+               f"{it.number}: {said}."], {
+        "issue": it.number, "url": it.url, "closed": changed,
+        "reason": said}
+
+
+def log(root, args):
+    """Append one entry to the open run's issue."""
+    entry, problems = runs.entry(args[0] if args else "", args[1:],
+                                 plan.read(root))
+    repo = github.repository(root)
+    if problems:
+        return stop("nisse log", problems)
+    if not repo:
+        return stop("nisse log", NO_ORIGIN, 3)
+    issue = runs.find(repo, known(repo))[0]
+    if not issue:
+        return stop("nisse log", [(
+            "no run is open, so there is no log to write to",
+            "An entry belongs to an open run. `tools/nisse/nisse status` "
+            "says whether one is open")])
+    before = [runs.bare(one) for one in runs.entries(repo, issue["number"])]
+    # Run twice, it writes once. A run is told to stop once.
+    written = entry not in before[-1:] and not (
+        entry["event"] == "stop"
+        and any(one["event"] == "stop" for one in before))
+    if written:
+        runs.write(repo, issue["number"], entry)
+    return 0, [f"log: {'written to' if written else 'already in'} issue "
+               f"{issue['number']}: {runs.say(entry)}"], {
+        "issue": issue["number"], "written": written, "entry": entry}
+
+
 COMMANDS = {
     "check": (check, "the docs check, the kit's checksums and the quick "
               "check. Writes nothing"),
     "index": (index, "writes docs/INDEX.md from the module docs and the "
               "shelf"),
-    "status": (status, "what is now and next, and what is parked"),
+    "status": (status, "the run, what is now and next, and what is parked"),
     "manifest": (manifest, "writes the kit's checksums. For the kit's own "
                  "build, never for a helper"),
+    "run open": (run_open, "opens the run issue, for the keeper. Takes "
+                 "`--me <session>` and the run's settings, each as "
+                 "`name=value`"),
+    "run close": (run_close, "closes the run, for its keeper. Takes `--me "
+                  "<session>` and the reason, in quotes"),
+    "log": (log, "appends one entry to the run issue. Takes the event and "
+            "its fields, each as `name=value`"),
 }
+TAKES = ("run open", "run close", "log")    # These take arguments.
 
 
 def run(args):
     """The exit code, the lines to print, and the same as data."""
-    usage = ["nisse <subcommand> [--json]"] + [
+    usage = ["nisse <subcommand> [arguments] [--json]"] + [
         f"  {name}: {what[1]}" for name, what in COMMANDS.items()]
     if not args or args[0] in ("help", "-h", "--help"):
         return 0 if args else 2, usage, {"subcommands": list(COMMANDS)}
-    name, rest = args[0], args[1:]
-    if name not in COMMANDS or rest:
+    name = " ".join(args[:2]) if args[0] == "run" else args[0]
+    rest = args[len(name.split()):]
+    if name not in COMMANDS or (rest and name not in TAKES):
         stopped = (f"`nisse {plan.clean(' '.join(args))}` is not in this "
                    f"kit, version {kit.version(HOME) or 'unknown'}")
-        fix = ("Run one of these. A subcommand takes no argument but "
-               "`--json`")
+        fix = ("Run one of these. Only a subcommand that says so takes "
+               "an argument besides `--json`")
         return 2, [f"nisse: {stopped}.", f"  Fix: {fix}.", *usage], {
             "stopped": stopped, "fix": fix}
     try:
+        if name in TAKES:
+            return COMMANDS[name][0](project(), rest)
         return COMMANDS[name][0](project())
+    except github.Failed as error:
+        return stop(f"nisse {name}", [(
+            str(error), "Run it again in a minute: what it did before it "
+            "stopped is not done twice. If GitHub still says the same, the "
+            "environment is broken. Do not work around it: report these "
+            "words")], 3)
     except Exception:       # A fault of the kit's own must still teach.
-        kept = keep(f"{name}-fault.txt", traceback.format_exc())
+        kept = keep(f"{name.replace(' ', '-')}-fault.txt",
+                    traceback.format_exc())
         stopped = ("stopped on a fault in the kit, not in your work: "
                    + plan.clean(traceback.format_exc(limit=0).strip()))
         fix = ("Do not work around it. Report it to the owner with the file "

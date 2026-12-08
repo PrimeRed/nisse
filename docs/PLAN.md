@@ -1,12 +1,13 @@
 # The plan to build the nisse
 
 Status: approved by the owner on 7 December 2026. Phase 0 was run
-on 8 December 2026. Phase 1 is being built: its first four slices
+on 8 December 2026. Phase 1 is being built: its first five slices
 landed on 8 December 2026.
 
-**The one next step:** Phase 1, its fifth slice: `toolkit` 2: the run
-issue: run open and close, log. When it has landed, replace this
-line with the next slice in the order given in §7.
+**The one next step:** Phase 1, its sixth slice: `toolkit` 3: next
+and begin, for the plain path: start, land, wait, close. When it has
+landed, replace this line with the next slice in the order given in
+§7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
