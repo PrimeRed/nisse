@@ -147,8 +147,9 @@ A structure passes when:
 
 ### What it cannot do
 
-A cloud session cannot change a repository's settings (F9), and
-probably cannot create one (F15). The owner creates the repository. Where a setting would help,
+A cloud session cannot change a repository's settings (F9).
+Whether it can create a repository has not been tried (F15), so
+the owner creates it. Where a setting would help,
 start gives the owner the steps for a browser and asks, as a tap
 question, whether it is done. One is always asked for: "Automatically
 delete head branches", since the nisse cannot delete a merged branch

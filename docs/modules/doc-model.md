@@ -39,12 +39,13 @@ telling a helper how to build. A module doc says what and why.
 | `docs/ARCHITECTURE.md` | the components, the contract every module meets, what the build refuses | start; a decision | about 16 KB |
 | `docs/RULES.md` | each rule with the check that enforces it, or "prose only" | start; the owner | about 8 KB |
 | `docs/QUEUE.md` | new ideas, discoveries outside a slice, open defects. A defect line names its module. A line leaves when it is routed | anyone | open lines only |
-| `docs/NISSE.md` | the stable settings: the project's name, its setup, quick and full commands, its publish steps, its screenshot command, the paths that count as sensitive, who to show risky changes to, extra doc sections, and the medians from past runs | start or adapt; `nisse run close` for the medians | about 4 KB |
+| `docs/NISSE.md` | the stable settings: the project's name, its setup, quick and full commands, its publish steps, its screenshot command, the paths that count as sensitive, who to show risky changes to, and extra doc sections. The settings the scripts read are front matter, in the same small subset as a module doc's; the prose below it is for people | start or adapt, with the owner. A helper cannot change it (D28) | about 4 KB |
 | `docs/shots/<module>/` | the newest screenshots of each module that has something to look at. Each slice replaces the last set | the helper | images only |
 | `docs/sources/` | the shelf (below) | the owner, through start or adapt | no cap |
 
 A run's own answers (how many modules, what it may do) are not in a
-file. They live in the run issue (see [`toolkit`](toolkit.md)).
+file. They live in the run issue, and so do the medians from past
+runs (see [`toolkit`](toolkit.md)).
 
 Optional, by kind of project: `docs/BUDGETS.md` (firmware, mobile,
 anything with hard limits), `docs/OVERVIEW.md` (an owner who does not
@@ -99,11 +100,13 @@ slices:
 
 - `done_check` is a command that runs in CI. For a part only a run
   can prove (a skill, for one), it is `trial:<name>`, and the trial's
-  recorded result stands in for the command.
+  recorded result stands in for the command. The design sets it, and
+  a build may not change it (D28).
 - A slice's `kind` is design, build, fix, pin, garden or release (see
   [`helper`](helper.md)). A slice may carry its own `phase`.
 - `files` are globs. Where two modules' globs match the same file,
-  the more specific one owns it.
+  the more specific one owns it: the glob with the longer fixed part
+  before its first wildcard.
 - Sizes: S is up to about 150 changed lines, M up to about 400, L
   more. Start tries to split an L.
 
@@ -181,8 +184,9 @@ report says what is held and by what.
    invalid state, or has slice states that disagree with its module
    state, `nisse check` SHALL fail and say which file, which rule and
    how to fix it.
-2. WHEN a pull request changes files a module owns and that module is
-   not `approved` or later, `nisse check` SHALL fail.
+2. WHEN a branch's diff against `origin/main` changes files a module
+   owns and that module is not `approved` or later, `nisse check`
+   SHALL fail.
 3. WHEN a module is `built`, every acceptance line SHALL name a check
    that exists or be marked "by hand".
 4. WHEN a doc is over its cap, `nisse check` SHALL fail; at 90% it

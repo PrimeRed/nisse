@@ -11,14 +11,15 @@ sources: []
 done_check: trial:spikes
 review: false
 slices:
-  - {id: 1, kind: build, title: "the thirteen spikes", size: M, state: todo}
+  - {id: 1, kind: build, title: "the sixteen spikes", size: M, state: todo}
   - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: todo, phase: 1}
-  - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the Phase 2 trial", size: M, state: todo, phase: 2}
-  - {id: 4, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
-  - {id: 5, kind: build, title: "the idea and rough-plan fixtures; the Phase 4 trial", size: M, state: todo, phase: 4}
-  - {id: 6, kind: build, title: "the messy fixture; the Phase 5 trial", size: S, state: todo, phase: 5}
-  - {id: 7, kind: build, title: "the packaging test and the three real runs", size: M, state: todo, phase: 6}
-  - {id: 8, kind: build, title: "removal tests, after roll-out", size: S, state: todo, phase: 6}
+  - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the first unattended landing", size: S, state: todo, phase: 2}
+  - {id: 4, kind: build, title: "the Phase 2 trial, and the first install on the owner's account", size: M, state: todo, phase: 2}
+  - {id: 5, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
+  - {id: 6, kind: build, title: "the idea and rough-plan fixtures; the Phase 4 trial", size: M, state: todo, phase: 4}
+  - {id: 7, kind: build, title: "the messy fixture; the Phase 5 trial", size: S, state: todo, phase: 5}
+  - {id: 8, kind: build, title: "the packaging test and the three real runs", size: M, state: todo, phase: 6}
+  - {id: 9, kind: build, title: "removal tests, after roll-out", size: S, state: todo, phase: 6}
 ---
 
 # trials: how the nisse is proved
@@ -41,7 +42,10 @@ Each is a small, real try on the throwaway repository
 in it needs keeping. The files pushed to it, and a short note per
 spike, are kept in `trials/spikes/` here.
 
-**Setting up.** The first step of S2 is to push a CI workflow to
+**Setting up.** The session attaches `nisse-test` to itself with
+push access (F17); the owner may be asked to approve. Sessions
+started for a spike run on the lighter model, unless the spike is
+about the model. The first step of S2 is to push a CI workflow to
 `nisse-test` that can be made to pass or fail on demand. Pushing a
 file under `.github/workflows/` may need a GitHub permission a
 session lacks. If it is refused, that is recorded as a no, and the
@@ -57,7 +61,9 @@ own `.claude/skills/`.
 
 **Recording.** Each result goes into the spike table at the end of
 [`../PLATFORM.md`](../PLATFORM.md): yes or no, the date, and what it
-changed.
+changed. Two spikes also leave what Phase 1 tests against, in
+`fixtures/`: S2 the API's real answers, and S9 one helper's record
+with nothing private in it.
 
 **When a spike says no.** The fallback in the last column is
 approved in advance: the session applies it to the design docs and
@@ -68,26 +74,30 @@ the owner as a tap question first.
 **What cannot be finished in an afternoon.** S4 needs a helper left
 idle for over an hour, S8 needs a real usage limit, and the full S13
 needs `nisse next`, which Phase 1 builds. So Phase 0 ends when the
-other ten have an answer and S13 has been tried in its small form.
+other thirteen have an answer and S13 has been tried in its small
+form.
 S4 is answered in Phase 2, S8 at the first real limit, and the full
 S13 in the Phase 2 comparison. Phase 1 can start meanwhile, because
 it involves no model.
 
 | # | Question | The design leans on it for | If no |
 |---|---|---|---|
-| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? | the kit | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
+| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? Does it act on a brief printed by a command it was told to run? | the kit; `nisse begin` | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
 | S2 | Can a session push a CI workflow file? Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create, label and comment on an issue? (Deleting a branch is already known to fail, F16.) | `finish`, `land`, the run issue | the failing call is replaced or its feature dropped, call by call |
 | S3 | Does a CI result reach an idle keeper as an event, and how fast? | the wake | the 50-minute check-in is the only wake; shorten it while CI is running |
 | S4 | What does waking an idle helper cost inside the hour, and after it? | sending a red check back | past the hour, a fresh helper takes the fix |
-| S5 | Does a Stop hook block a helper in a cloud session, and does the session-start hook's output reach it? | the hooks | the keeper's `recover` is the only guard; `begin` prints the status |
+| S5 | Does a Stop hook block a helper in a cloud session, and does the session-start hook's output reach it? Can that hook run a setup that takes minutes? | the hooks | the keeper's `recover` is the only guard; `begin` prints the status and runs the setup |
 | S6 | Do a helper's session figures include its reviewer subagent? | cost per module | the table from `nisse measure` supplies the reviewer's share |
-| S7 | Can a helper push and call the API with no permission prompt? | unattended running | none. Unattended running is not possible; stop and tell the owner |
-| S8 | What does a helper cut off by a usage limit look like from outside, and does "continue" resume it? | waiting out a limit | `recover` on the pushed branch at the reset |
+| S7 | Can a helper push and call the API with no permission prompt? Tried with the kit's list of allowed commands in `.claude/settings.json` and a session started in a mode that does not ask, before a no is recorded (F1, F13) | unattended running | none. Unattended running is not possible; stop and tell the owner |
+| S8 | What does a helper cut off by a usage limit look like from outside, and does "continue" resume it? Does a wake the keeper scheduled still arrive when it falls inside a limit? | waiting out a limit | `recover` on the pushed branch at the reset; the wake is set a few minutes after the reset |
 | S9 | Can a script or hook inside a helper read that helper's own conversation record? | `nisse measure` | measure only what is visible from outside: cost, tokens, minutes, CI attempts |
 | S10 | Does a SubagentStop hook fire for the reviewer, and say which subagent it was? | the review record | the helper writes the record itself; the review stays an aid, not a gate, as designed |
-| S11 | Can a keeper read a helper's state (working, idle, failed), message it when idle, and end it? | `next --helper`, `recover` | liveness is judged by the last push and the 50-minute check-in |
+| S11 | Can a keeper read a helper's state (working, idle, stuck on a prompt, failed), message it when idle, and end it? Can a helper message the keeper? | `next --helper`, `recover` | liveness is judged by the last push and the 50-minute check-in |
 | S12 | Is a pull-request event delivered to a keeper that did not open the pull request? | the wake | as S3 |
 | S13 | Can a scheduled task stand in for the keeper? In Phase 0, the small form: a one-time scheduled task starts a fresh session that pushes a commit and opens a pull request with no prompt, then switches its own task off. In Phase 2, the full form: each firing runs `nisse next`, lands the last green pull request, and builds one slice itself | whether a keeper conversation is needed at all | the keeper stays, as designed |
+| S14 | Can a keeper started by `create_session` on the lighter model do a keeper's whole job: start a helper, receive a pull request's events, schedule its own wake, ask the owner a tap question, and use the owner's connectors? | the lighter keeper (D25, D31) | the conversation the owner assigns the run in is the keeper, on the model it was opened with |
+| S15 | How does a skill reach the owner's account, can the owner do it from a phone, and can a session update it? | the first install at the end of Phase 2; every later phase (D31) | until the owner is at a computer, the owner's conversation is opened with the nisse repository beside the project and reads the skill from there |
+| S16 | Can a session send a notification to the owner's phone? | the one notification at a run's close (D29) | no notification; the return report waits for the owner, as first designed |
 
 One thing cannot be spiked: how cached reads count toward the
 subscription's limits is not documented and cannot be read from
@@ -111,7 +121,7 @@ real runs will show how many slices fit in a limit window.
 | Phase | Trial | Passes when |
 |---|---|---|
 | 1 | unit tests of the toolkit, on the structured fixture and recorded API responses; then a walkthrough: `next`, `begin`, `finish` and `land` run in sequence on the fixture, as a run would | all green in this repository's CI, with no model involved |
-| 2 | a run on the structured fixture, with the keeper on the lighter model | three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; two slices forced over a ceiling bring the analyst's pass, which names the cause; a second conversation takes over as keeper; every slice has its figures table. If S13 was a yes, the same three slices are run again with a scheduled task in place of the keeper, and the cost and the failures of the two are set side by side for the owner |
+| 2 | first, one slice on the structured fixture, as soon as the helper's skill and the keeper's wake exist (D30); then a run on it, with the keeper on the lighter model | first: the one slice lands with no owner input after "Go". Then: three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; two slices forced over a ceiling bring the analyst's pass, which names the cause; a second conversation takes over as keeper; every slice has its figures table. If S13 was a yes, the same three slices are run again with a scheduled task in place of the keeper, and the cost and the failures of the two are set side by side for the owner |
 | 3 | antikron adopted, then one module built by a run | adopt changes only what it says; the module lands; its cost per module is set beside the old nisse's rounds for a module of like size |
 | 4 | start, on the idea and rough-plan fixtures; then a first real small project | the rubric passes; the rough plan is on the shelf whole; the fresh-conversation test passes |
 | 5 | shelve and align on a copy of antikron; convert on the messy fixture | antikron's issues are listed and nothing is changed; a verified map and pin tests exist before any change |
@@ -141,9 +151,9 @@ proves nothing.
 
 After roll-out, and after each new model, one part is switched off
 on the structured fixture: the Stop hook, the reviewer, a rule in
-the helper's skill, the flag-and-explain step, the analyst's pass. Five runs a side. If
-the figures hold without it, the owner is asked whether to remove
-it. Every part encodes a guess about what the model cannot do, and
+the helper's skill, the flag-and-explain step, the analyst's pass.
+Five runs a side. If the figures hold without it, the owner is asked
+whether to remove it. Every part encodes a guess about what the model cannot do, and
 those guesses age (B15).
 
 ## 3. Interface
@@ -166,7 +176,7 @@ this doc's Built section. A part whose `done_check` is
 | Decision | Why | Considered |
 |---|---|---|
 | Spikes before anything else, each with its fallback written first | Several facts the design rests on were read from documentation, not tried. Two things the first draft assumed turned out to be blocked | Finding out during Phase 2 |
-| A thin slice end to end in Phase 2 | The first draft would have built every part before its first real use | Building in layers |
+| A thin slice end to end in Phase 2, and one landing before the rest of the toolkit | The first draft would have built every part before its first real use (D30) | Building in layers |
 | A real project in Phase 3 | Fixtures cannot show what a 75-module project does to a helper. Antikron is where the old figures come from, so it is where the comparison means something (D16) | Antikron at roll-out |
 | Cost compared on repeated fixture runs only | Between identical runs cost can differ by a third or more, so one change measured on "the next few slices" would be noise (R22) | One change at a time, measured on production slices |
 | Removal tests on a schedule | Without them a harness only grows (principle 9) | Removing parts when someone notices |

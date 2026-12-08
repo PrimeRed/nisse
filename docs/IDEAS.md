@@ -11,7 +11,8 @@ This is a list, not a log. When an idea changes, its line is edited in
 place. New ideas go at the end. The last column names the doc that
 carries the idea: `PLAN.md`, or a module doc under `docs/modules/`.
 
-Last reviewed: 7 December 2026, against the third draft of the plan.
+Last reviewed: 8 December 2026, after the fresh-eyes review of the
+approved plan.
 
 ---
 
@@ -118,6 +119,15 @@ Last reviewed: 7 December 2026, against the third draft of the plan.
 | I52 | A lighter model for the roles that only follow a script. | kept (D25): the keeper and tidy-up slices | keeper, toolkit |
 | I53 | Checks that are quiet when they pass; screenshots taken by one command, not improvised. | kept | toolkit, start, helper |
 | I54 | Test one skill against three before choosing how to package. | kept (D27): the owner's call, made on the test's figures at packaging | PLAN §5, trials |
+
+## From the fresh-eyes review, accepted by the owner, 8 December 2026
+
+| # | Idea | Status | Where |
+|---|---|---|---|
+| I55 | Close three holes in the merge gate: a build changing its own done-check, a helper changing the settings file, a stranger writing into the run's log. | kept (D28) | toolkit, helper, doc-model |
+| I56 | A notification to the owner's phone when a run closes. | kept (D29): one, at the close; checked first by S16 | keeper, trials |
+| I57 | Prove one unattended landing before building the measuring and the rarer commands. | kept (D30) | PLAN §7, toolkit, trials |
+| I58 | Check in Phase 0 that a lighter keeper started as its own session can do the job, and how a skill reaches the account; install once before antikron. | kept (D31): S14, S15, and a first install at the end of Phase 2 | trials, PLAN §7 |
 
 A usage brake per slice was also suggested and not taken up. The
 analyst's pass on two flagged slices in a row is the nearest thing

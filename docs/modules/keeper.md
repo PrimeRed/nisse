@@ -53,7 +53,8 @@ When the owner says "assign a nisse":
    as a session of its own on that model, named `<Name>-keeper`,
    write its id into the run issue, and tell the owner the return
    report will be there. Otherwise this conversation is the keeper
-   and takes that name.
+   and takes that name. Whether a session started this way can do a
+   keeper's whole job is spike S14.
 6. **Tell the owner in three lines** what it will do, what it will
    not, and that the return report will be here. Then take the first
    wake.
@@ -105,7 +106,8 @@ A wake is a helper's message, a GitHub event, or a check-in. Each
 one is the same:
 
 1. `git fetch`; read the helper's session state and the account's
-   usage state; run `nisse next` with both.
+   usage state; run `nisse next` with both. A helper waiting on a
+   prompt that nobody will answer is passed in as `stuck`.
 2. Do what it prints:
 
 | It prints | The keeper |
@@ -115,7 +117,7 @@ one is the same:
 | `send_back` | sends the reason and the failing lines to the same helper |
 | `rerun` | reruns the failed jobs once |
 | `wait` | subscribes to the pull request's events if it has not; makes sure a wake is scheduled for the time given; ends its turn |
-| `recover` | starts a fresh helper on the pushed branch. When `next` defers the slice after two tries, the analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
+| `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch. When `next` defers the slice after two tries, the analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
 | `review` | calls the analyst's pass (below); logs its answer; wakes again |
 | `close` | closes the run (below) |
 
@@ -184,10 +186,14 @@ it through the repository or not at all.
    and the keeper does. It runs the steps through a subagent, so
    their output stays out of its own context, and keeps only the
    link.
-3. `nisse run close` writes the reason, opens one pull request with
-   the run's medians and any deferred states, and the keeper lands
+3. `nisse run close` writes the reason and the run's medians into
+   the run issue. If a slice was deferred or the analyst left queue
+   lines, it opens one pull request with them, and the keeper lands
    it through the same gate. Scheduled wakes are deleted.
-4. **The return report** is the keeper's last message, and the first
+4. **One notification goes to the owner's phone** (D29). Its one
+   line says whether work landed or everything is waiting on the
+   owner's answers. Nothing else in a run sends one.
+5. **The return report** is the keeper's last message, and the first
    thing it says when the owner returns:
 
 ```
@@ -241,7 +247,8 @@ says what `main` now holds. Only the owner can ask for this.
   out, write a secret, rewrite history, delete what the owner made.
 - Run two helpers at once, or start one from a helper.
 - Commit to the repository by hand. Its only pull requests are the
-  ones `nisse run close` and `nisse answer` write.
+  ones `nisse run close` and `nisse answer` write, and a changed
+  name before a run opens.
 
 ### Names (D19)
 
@@ -251,7 +258,9 @@ folklore name that fits the project's work (three are offered, each
 with a line on who it is in the stories) or the project's own plain
 name. Its conversations are `<Name>-keeper`, `<Name>-helper <n>`,
 `<Name>-start` and `<Name>-adapt`. No two projects share a name, and
-the owner can change it at any run's settings.
+the owner can change it at any run's settings. A changed name is
+written to `docs/NISSE.md` and landed with `--setup` before the run
+opens, since that file is the owner's (D28).
 
 ## 3. Interface
 
@@ -259,10 +268,15 @@ the owner can change it at any run's settings.
   lines, with the settings questions, the return report format and
   the analyst's brief as separate files beside it.
 - It is triggered by "assign a nisse", "how is the nisse", "stop the
-  nisse", "undo the last run", and by any wake in a keeper conversation. Account skills
-  load in helpers too (F1), so its description says it is for the
-  owner's conversations and a keeper's wakes, and never for a
-  conversation on a `nisse/…` branch.
+  nisse", "undo the last run", and by any wake in a keeper
+  conversation. Account skills load in helpers too (F1), so its
+  description says it is for the owner's conversations and a
+  keeper's wakes, and never for a conversation on a `nisse/…`
+  branch.
+- "Stop the nisse" works in any of the owner's conversations, not
+  only the keeper's: it logs `stop` to the run issue, and the
+  keeper closes the run at its next wake (see
+  [`toolkit`](toolkit.md)).
 
 ## 4. Acceptance
 
@@ -285,6 +299,8 @@ the owner can change it at any run's settings.
 8. WHEN two slices in a row are flagged, the analyst's pass SHALL
    run before another slice starts, and SHALL add under 1 k tokens
    to the keeper's context.
+9. WHEN a run closes, one notification SHALL reach the owner's
+   phone, and no other step of a run SHALL send one.
 
 Proved by the Phase 2 trial and its forced-failure cases.
 
@@ -300,6 +316,7 @@ Proved by the Phase 2 trial and its forced-failure cases.
 | One helper at a time | The limit that binds is usage, not time (I3). Parallel helpers add collisions and nothing else (R6, R21) | Starting the next slice while CI runs |
 | The budget is a count of modules | The owner's choice (D11). Usage is shown, not asked | A share of weekly usage |
 | The keeper publishes, not the helper | A helper's session lacks the owner's connectors | A publish step inside a release slice |
+| One notification, at the close | An owner on a phone should not have to look in to learn that a run has ended or is waiting on them. More than one a run would be noise (D29) | No notification; one at every landing |
 | The analyst thinks over tables, at the close and on repeated flags | The owner wanted something that thinks about what went wrong and suggests fixes. Thinking over small tables does that for a few thousand tokens. Reading whole records on a timer cost nearly what it saved, and one slow slice is noise where two in a row are a pattern (D14) | A standing analyst conversation; an analyst called at twice the median; no thinking pass at all |
 
 ## 6. Map

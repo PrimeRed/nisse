@@ -36,7 +36,7 @@ Ranked by how much each saves without costing quality.
 | B11 | A fresh, skeptical reviewer, limited to a set number of cycles and used where the risk is worth the cost. It checks the work against the spec first, then for quality. | R9, R2b | `helper` |
 | B12 | Discoveries outside the piece go to a deferred-work list, with a link to where they were found. They never widen the piece. | R5, R6, R1 | `doc-model` |
 | B13 | An append-only run log kept outside every conversation, so the keeper can resume after any break without re-reading everything. | R2f, R6 | `keeper` |
-| B14 | The learning loop: after the work, a few curated lines go into the project's rules, pruned often. An oversized rules file costs every session that reads it. | R8, R1 | `analyst` |
+| B14 | The learning loop: after the work, a few curated lines go into the project's rules, pruned often. An oversized rules file costs every session that reads it. | R8, R1 | `keeper` (the analyst's pass) |
 | B15 | Each part of the system rests on an assumption about what the model cannot do. Re-test the parts as models improve and remove them one at a time. | R2b | `trials` |
 
 ## What the nisse does not take

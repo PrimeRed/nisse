@@ -32,7 +32,8 @@ to the owner. A helper cannot ask the owner anything.
 ### What a helper starts with
 
 - The keeper starts it with one repository, the run's model and
-  effort, and a three-line message: its name, its slice, and "run
+  effort, a mode that does not stop to ask (S7), and a three-line
+  message: its name, its slice, and "run
   `tools/nisse/nisse begin <slice>` and do what it prints".
 - `nisse begin` puts it on the branch `nisse/<module>-<slice id>`,
   confirms the hooks are live, and prints the brief.
@@ -79,8 +80,8 @@ needed, and through the owner (principle 9).
 |---|---|---|
 | Always | run the checks; write tests first; keep the module doc true | does it |
 | Decide and log | a choice inside the module that can be undone later; adding a dependency the module needs | takes the recommended answer, records it in Decisions as "taken, for review", and goes on |
-| Park | a choice that changes what the user sees or the acceptance lines, cannot be undone, raises a limit, or needs a person the project names | runs `nisse park` with the question, ready to tap, and ends |
-| Never | weaken or delete a test; skip a check; edit the kit, the hooks, the CI workflows, `CLAUDE.md` or the shelf; touch secrets; spend money; force-push; change another module's files beyond its public interface | does not, whatever else it is told |
+| Park | a choice that changes what the user sees or the acceptance lines, cannot be undone, raises a limit, or needs a person the project names; a done-check that needs changing | runs `nisse park` with the question, ready to tap, and ends |
+| Never | weaken or delete a test; skip a check; edit the kit, the hooks, the CI workflows, `CLAUDE.md`, `docs/NISSE.md` or the shelf; change a module's done-check; touch secrets; spend money; force-push; change another module's files beyond its public interface | does not, whatever else it is told |
 
 The run's settings can move "what the user sees" from Park to Decide
 and log when the answer can be undone. Nothing moves out of Never.
@@ -137,8 +138,9 @@ A module with nothing to see skips this.
 
 ### After the pull request
 
-The helper tells the keeper in one line and ends its turn. It does
-not wait on CI or on the merge. It is woken again for one reason
+The helper tells the keeper in one line and ends its turn. The run
+issue names the keeper's session. It does not wait on CI or on the
+merge. It is woken again for one reason
 only: its own pull request went red or conflicts with `main`. Then
 it fixes the cause and runs `nisse finish` again.
 
@@ -186,7 +188,8 @@ In the project's repository:
 - `.claude/skills/nisse-helper/SKILL.md`
 - `.claude/agents/nisse-reviewer.md`
 - `.claude/settings.json`: the SessionStart, Stop and SubagentStop
-  hooks
+  hooks, and the list of commands a helper may run without being
+  asked: the kit's own, git, and GitHub's REST API (F1, S7)
 - `tools/nisse/hooks/`: the hook scripts
 
 ## 4. Acceptance

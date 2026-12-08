@@ -3,7 +3,7 @@
 Status: approved by the owner on 7 December 2026. Nothing is built
 yet.
 
-**The one next step:** Phase 0, the thirteen spikes in
+**The one next step:** Phase 0, the sixteen spikes in
 [`trials`](modules/trials.md), on the throwaway repository
 `PrimeRed/nisse-test`. Record each yes or no in `PLATFORM.md`, change
 the design where a no requires it, then replace this line with the
@@ -15,7 +15,7 @@ so the plan is also the first test of that format.
 
 Companions:
 
-- `IDEAS.md`: the owner's ideas, I1–I54, and where each landed.
+- `IDEAS.md`: the owner's ideas, I1–I58, and where each landed.
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
@@ -137,7 +137,8 @@ Each part of the design follows from one of these.
    what went wrong and proposes fixes.
 7. **The run ends by designing what comes next,** one phase ahead.
 8. **The return report** tells the owner what landed, what it cost
-   and what waits on them, as tap questions.
+   and what waits on them, as tap questions. One notification
+   reaches the owner's phone when the run closes (D29).
 
 ## 5. The parts
 
@@ -166,6 +167,9 @@ Where each part lives:
   `nisse-start`, `nisse-adapt`) or as one `nisse` skill with a
   front page pointing to three parts is settled by a test at
   packaging (D27). The module docs use the three names until then.
+  A first install on the account is made at the end of Phase 2, so
+  that antikron and the first real project can use them (D31). How
+  a skill reaches the account is spike S15.
 - **In each project's repository** (the kit, I40): the helper skill,
   the reviewer and the hooks under `.claude/`, and the scripts under
   `tools/nisse/`. Cloud sessions load these from the clone (F1).
@@ -192,13 +196,18 @@ module's doc.
 
 | Phase | What | Ends when |
 |---|---|---|
-| 0. Spikes | the platform checks in [`trials`](modules/trials.md), on the throwaway repository the owner created | ten have a yes or no and S13 has had its small try; any no has changed the design. S4, S8 and the full S13 are answered later (see trials) |
-| 1. The core | `doc-model` and `toolkit`, apart from their Phase 5 slices, with unit tests and this repository's CI | every Phase 1 subcommand passes its tests on the fixture, and the walkthrough runs them in sequence, with no model involved |
-| 2. A thin slice end to end | the `helper` kit and the `keeper` | on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
+| 0. Spikes | the platform checks in [`trials`](modules/trials.md), on the throwaway repository the owner created | thirteen have a yes or no and S13 has had its small try; any no has changed the design. S4, S8 and the full S13 are answered later (see trials) |
+| 1. The core | `doc-model`, and the part of `toolkit` that one landing needs (its slices 1 to 4), with unit tests and this repository's CI | every Phase 1 subcommand passes its tests on the fixture, and the walkthrough runs them in sequence, with no model involved |
+| 2. A thin slice end to end | first the helper's skill and the keeper's wake, until one slice lands unattended (D30); then the rest of `toolkit`, the hooks and the rest of the `keeper`; last, a first install of the skills on the owner's account (D31) | first, on the fixture: one slice lands with no owner input after "Go". Then, on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
 | 3. Antikron, adopted | `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
 | 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
-| 6. Roll-out | the one-skill and three-skill packagings tested against each other; packaging and installing on the owner's account (the old skill was removed on 8 December 2026) | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
+| 6. Roll-out | the one-skill and three-skill packagings tested against each other; the final packaging and install on the owner's account (the old skill was removed on 8 December 2026) | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
+
+The first slices, in order. Phase 1: `doc-model` 1, `trials` 2,
+`doc-model` 2, `toolkit` 1 to 4. Phase 2: `helper` 1, `keeper` 1,
+`trials` 3 (the first landing), `toolkit` 5 and 6, `helper` 2,
+`keeper` 2 and 3, `trials` 4 (the trial).
 
 The nisse's own build follows D21 through its trials: each phase's
 trial uses what that phase built the way a run would, so it is that
@@ -215,7 +224,7 @@ months and after each new model, to see whether it still pays
 
 ## 8. The owner's decisions
 
-All dated 7 December 2026.
+Dated 7 December 2026 unless a row gives another date.
 
 | # | Decision |
 |---|---|
@@ -246,6 +255,10 @@ All dated 7 December 2026.
 | D25 | The keeper and tidy-up slices run on a lighter model. Design, build, fix, review and the analyst's thinking stay on the model the owner chooses, fixed for the run |
 | D26 | The extras (D20–D24) are built after the antikron trial, not with the core |
 | D27 | One skill or three is decided by testing both against each other at packaging: the same phrases and the same helper conversations, scored on the right part answering, silence inside helpers, and what each loads |
+| D28 | The merge gate is tightened in three places: a build may not change its own module's done-check; `docs/NISSE.md` is the owner's and a helper cannot change it; a run-issue entry counts only when its author can write to the repository (8 December 2026) |
+| D29 | The keeper sends one notification to the owner's phone when a run closes, saying whether work landed or everything waits on the owner (8 December 2026) |
+| D30 | One slice lands unattended before the rest of the toolkit is built. The measuring, the rarer commands and the failure drills follow that first landing (8 December 2026) |
+| D31 | Phase 0 also checks that a lighter keeper started as a session of its own can do a keeper's job, and how a skill reaches the owner's account. A first install on the account is made at the end of Phase 2, before antikron (8 December 2026) |
 
 ## 9. Risks
 
@@ -255,7 +268,10 @@ All dated 7 December 2026.
 | The nisse grows into the over-built system the owner was warned about | principle 9; every skill under 200 lines; removal tests; the review removed a whole part |
 | Reading on demand misses a rule | rules are enforced by checks that teach; the review checks the result against the module's criteria |
 | A helper dies, or claims success it did not reach | the 50-minute check-in and `recover`; the gate is CI, the done-check inside CI and the protected paths |
-| A helper weakens the checks it must pass | `nisse land` runs from the keeper's own checkout and refuses diffs to the kit, the hooks, CI and `CLAUDE.md` |
+| A helper weakens the checks it must pass | `nisse land` runs from the keeper's own checkout and refuses diffs to the kit, the hooks, CI, `CLAUDE.md` and `docs/NISSE.md`, and a build that changes its own done-check (D28) |
+| A stranger writes into the run's log on a public project | an entry counts only when its author can write to the repository (D28) |
+| The skills are needed on real projects before packaging | S15 finds how a skill reaches the account; a first install is made at the end of Phase 2 (D31) |
+| The owner does not know a run has ended | one notification at the close of a run (D29) |
 | Review on every slice costs more than it catches | every slice's table shows what its review cost and found, so the owner can revisit D9 on figures |
 | Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, each asked first; the project's own rules stay in force |
 | A keeper conversation is more than the job needs | S13 and the Phase 2 comparison try the built-in scheduled task in its place. The kit, the docs and the gates are the same either way, so only the keeper skill is at stake |
