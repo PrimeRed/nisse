@@ -32,6 +32,8 @@ that and nothing else.
   do not rely on memory of the product.
 - `docs/RESEARCH.md`, `docs/IDEAS.md`: reference, opened when a doc
   points there.
+- `docs/sources/old-nisse-skill.md`: the skill this plan replaces,
+  removed from the owner's account. Reference only; never follow it.
 
 The code, as it is built:
 

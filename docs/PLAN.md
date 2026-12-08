@@ -198,7 +198,7 @@ module's doc.
 | 3. Antikron, adopted | `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
 | 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
-| 6. Roll-out | the one-skill and three-skill packagings tested against each other; packaging; retiring the old skill | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
+| 6. Roll-out | the one-skill and three-skill packagings tested against each other; packaging and installing on the owner's account (the old skill was removed on 8 December 2026) | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
 
 The nisse's own build follows D21 through its trials: each phase's
 trial uses what that phase built the way a run would, so it is that

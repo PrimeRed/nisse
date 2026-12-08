@@ -49,12 +49,11 @@ owner adds the file in a browser, from the steps the session gives.
 The same goes for the `nisse-run` label if it cannot be made through
 the API.
 
-**The owner's old skill.** The account skill `nisse` from before
-this plan loads in every session, spike helpers included (F1). S1
-records whether it gets in the way. It stays until Phase 6; until
-then the new skills are tried from the test repository's own
-`.claude/skills/`, under names that start `nisse-next-`, so the two
-never share a name.
+**The owner's old skill** was removed from the account on 8
+December 2026, before Phase 0. A copy is kept for reference in
+[`../sources/old-nisse-skill.md`](../sources/old-nisse-skill.md).
+Until packaging, the new parts are tried from the test repository's
+own `.claude/skills/`.
 
 **Recording.** Each result goes into the spike table at the end of
 [`../PLATFORM.md`](../PLATFORM.md): yes or no, the date, and what it
@@ -76,7 +75,7 @@ it involves no model.
 
 | # | Question | The design leans on it for | If no |
 |---|---|---|---|
-| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? Does the account's old `nisse` skill trigger in it? | the kit | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
+| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? | the kit | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
 | S2 | Can a session push a CI workflow file? Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create, label and comment on an issue? (Deleting a branch is already known to fail, F16.) | `finish`, `land`, the run issue | the failing call is replaced or its feature dropped, call by call |
 | S3 | Does a CI result reach an idle keeper as an event, and how fast? | the wake | the 50-minute check-in is the only wake; shorten it while CI is running |
 | S4 | What does waking an idle helper cost inside the hour, and after it? | sending a red check back | past the hour, a fresh helper takes the fix |

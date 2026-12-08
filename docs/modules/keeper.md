@@ -307,7 +307,8 @@ Proved by the Phase 2 trial and its forced-failure cases.
 - The session tools the keeper uses, and their limits:
   [`../PLATFORM.md`](../PLATFORM.md) F4, F5, F8, F12, F13.
 - The old skill's "Each time you wake" and "Stopping", which this
-  replaces: the `nisse` skill on the owner's account.
+  replaces: [`../sources/old-nisse-skill.md`](../sources/old-nisse-skill.md),
+  kept for reference only.
 
 ## 7. Open questions
 
