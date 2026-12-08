@@ -8,12 +8,11 @@ No call changes a repository's settings.
 import json
 import re
 import subprocess
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 ORIGIN = re.compile(r"(?:https://|ssh://git@|git@)(?:[^/@]*@)?github\.com"
                     r"[:/]+([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
-# An author who can write to the repository, as GitHub names them.
-WRITERS = ("OWNER", "MEMBER", "COLLABORATOR")
+REFUSAL = re.compile(r"^gh: (?:(.*) \(HTTP (\d{3})\)|HTTP (\d{3}))$", re.M)
 PAGE = 100
 
 
@@ -48,8 +47,9 @@ def repository(root):
     return f"{found[1]}/{found[2]}" if found and not run.returncode else ""
 
 
-def call(repo, method="GET", path="", send=None, **query):
-    """One call on the repository, and GitHub's answer."""
+def fetch(repo, method="GET", path="", send=None, **query):
+    """One call on the repository, and GitHub's answer, whatever its
+    form."""
     url = f"repos/{repo}{path}" + ("?" + urlencode(query) if query else "")
     command = ["gh", "api", "--method", method, url]
     try:
@@ -68,35 +68,51 @@ def call(repo, method="GET", path="", send=None, **query):
                           "minute") from None
     if run.returncode:
         said = run.stderr.decode("utf-8", "replace").strip()
-        status = re.search(r"^gh: (.*) \(HTTP (\d{3})\)$", said, re.M)
+        status = REFUSAL.search(said)
         if status:
-            raise Refused(int(status[2]), status[1][:300])
+            raise Refused(int(status[2] or status[3]),
+                          (status[1] or "it gave no reason")[:300])
         said = re.sub(r"[\x00-\x1f\x7f]", " ", said.split("\n")[-1])[:300]
         raise Unreachable("GitHub cannot be reached: "
                           + (said or f"`gh` ended with {run.returncode}"))
     try:
         return json.loads(run.stdout.decode("utf-8", "replace") or "{}")
-    except ValueError:
+    except (ValueError, RecursionError):
         raise Unreachable("GitHub cannot be read: its answer to "
                           f"`{method} {url}` is not JSON") from None
+
+
+def call(repo, method="GET", path="", send=None, **query):
+    """One call on the repository whose answer is one thing, not a
+    list of them."""
+    got = fetch(repo, method, path, send, **query)
+    if not isinstance(got, dict):
+        raise Unreachable("GitHub cannot be read: its answer to "
+                          f"`{method} {path or '/'}` is not in its own form")
+    return got
 
 
 def pages(repo, path, most=100, **query):
     """The items of a listing, a hundred to a call, `most` calls at most."""
     found = []
     for page in range(1, most + 1):
-        got = call(repo, "GET", path, per_page=PAGE, page=page, **query)
+        got = fetch(repo, "GET", path, per_page=PAGE, page=page, **query)
         if not isinstance(got, list):
             raise Unreachable("GitHub cannot be read: its answer to "
                               f"`GET {path}` is not a list")
-        found += got
+        found += [one for one in got if isinstance(one, dict)]
         if len(got) < PAGE:
             break
     return found
 
 
-def writer(item):
-    """True when the author of an issue or a comment can write to the
-    repository."""
-    return isinstance(item, dict) and item.get(
-        "author_association") in WRITERS
+def can_write(repo, login):
+    """True when GitHub says the account may write to the repository."""
+    try:
+        said = call(repo, "GET",
+                    f"/collaborators/{quote(login, safe='')}/permission")
+    except Refused as error:
+        if error.status != 404:
+            raise
+        return False
+    return said.get("permission") in ("admin", "write")

@@ -19,8 +19,9 @@ API = Path(__file__).resolve().parent.parent / "fixtures" / "api"
 START = {
     "repo": "tally/tally", "delete_branch_on_merge": True,
     "has_issues": True, "push": True, "labels": [], "issues": [],
-    "comments": {}, "branches": [], "pulls": [], "lag": 0, "down": "",
-    "refuse": {}, "calls": [], "sent": [], "ticks": 0}
+    "comments": {}, "branches": [], "pulls": [], "permissions": {},
+    "lag": 0, "down": "", "refuse": {}, "calls": [], "sent": [], "ticks": 0}
+LONGEST = 65536     # The most characters GitHub takes in a body.
 
 
 def recorded(name):
@@ -45,6 +46,7 @@ def issue(state, one):
         labels=[dict(label, name=name) for name in one["labels"]],
         html_url=f"https://github.com/{state['repo']}/issues/"
                  f"{one['number']}")
+    shaped["user"] = dict(shaped["user"], login=one.get("login", "owner"))
     if one.get("pull_request"):
         shaped["pull_request"] = {"merged_at": None}
     return shaped
@@ -73,10 +75,22 @@ def answer(state, method, path, query, sent):
         if state["delete_branch_on_merge"] is None:     # Not ours to see.
             del about["delete_branch_on_merge"]
         return 200, about
+    if method == "GET" and path.startswith("/collaborators/"):
+        login = re.fullmatch(r"/collaborators/([\w-]+)/permission", path)[1]
+        said = recorded("collaborator-permission")
+        level = state["permissions"].get(login, "read")
+        return 200, dict(said, permission=level, role_name=level,
+                         user=dict(said["user"], login=login))
+    if "/issues" in path and not state["has_issues"]:
+        return 410, {"message": "Issues are disabled for this repo"}
+    if sent and len(sent.get("body", "")) > LONGEST:
+        return 422, {"message": "Validation Failed"}
     if method == "GET" and path.startswith("/labels/"):
         if path[8:] in state["labels"]:
             return 200, dict(recorded("label-create"), name=path[8:])
     elif (method, path) == ("POST", "/labels"):
+        if sent["name"] in state["labels"]:
+            return 422, {"message": "Validation Failed"}
         state["labels"].append(sent["name"])
         return 201, dict(recorded("label-create"), **sent)
     elif (method, path) == ("GET", "/issues"):
@@ -164,7 +178,7 @@ def main(argv):
         sys.stderr.write(state["down"] + "\n")
     elif f"{method} {path}" in state["refuse"]:
         status, said = state["refuse"][f"{method} {path}"]
-        body = {"message": said, "status": str(status)}
+        body = {"message": said, "status": str(status)} if said else None
     elif known:
         status, body = answer(state, method, path, query, sent)
         if isinstance(body, list):          # A page of a listing.
@@ -177,8 +191,9 @@ def main(argv):
         json.dump(state, kept)
     if body is not None:
         sys.stdout.write(json.dumps(body))
-    if status >= 400:
-        sys.stderr.write(f"gh: {body['message']} (HTTP {status})\n")
+    if status >= 400:       # As `gh` words it, with GitHub's reason or none.
+        sys.stderr.write(f"gh: {body['message']} (HTTP {status})\n" if body
+                         else f"gh: HTTP {status}\n")
     return 0 if 200 <= status < 400 else 1
 
 

@@ -172,10 +172,18 @@ it. The list does not list itself.
 ## The run issue
 
 The run is the open issue labelled `nisse-run` in the project's
-repository. An issue or a comment counts only when GitHub gives its
-author's `author_association` as `OWNER`, `MEMBER` or `COLLABORATOR`.
-Every body the kit writes ends with a line saying a session wrote
-it.
+repository. An issue or a comment counts only when its author can
+write to the repository: GitHub gives the author's
+`author_association` as `OWNER`, or as `MEMBER` or `COLLABORATOR`
+with a permission of `admin` or `write` for that account. Every body
+the kit writes ends with a line saying a session wrote it. A run's
+settings and an entry are each held to 20,000 characters, well under
+what GitHub takes in one body.
+
+GitHub's listing of issues by label lags by some seconds behind an
+issue that was just opened or closed. So an issue counts as GitHub
+gives it by its number, and a session keeps the number of the run it
+opened or closed in its own scratch folder until the listing has it.
 
 **The body** opens with a sentence for a person. Then comes one
 fenced JSON block, the first in the body:
@@ -200,6 +208,9 @@ fenced JSON block, the first in the body:
 | `effort` | one of medium, high, xhigh | high |
 | `leave_alone` | the modules the run leaves alone | none |
 
+A new `model` given without a `tidy_model` is the tidy-up model
+too, where the last run's two were the same.
+
 On the command line a list is given with commas, as
 `may_do=design,build`, or in parts, as `queue="<one line>"` once for
 each line. A list given empty, as `leave_alone=`, is empty.
@@ -214,7 +225,8 @@ started: commands-1, session session_02, title Tally-helper 1
 ```
 ````
 
-A slice is named by its module and its id, as `commands-1`. `pr` is
+A slice is named by its module and its id, as `commands-1`, and in
+no other way: `commands-01` is refused. `pr` is
 a pull request's number and `cost` is in dollars; both are kept as
 numbers. Any other field is text on one line. `at` and `by` are not
 fields: they are when GitHub got the entry, and who wrote it.

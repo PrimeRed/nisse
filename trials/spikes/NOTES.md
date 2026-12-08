@@ -46,6 +46,7 @@ All through `gh api`. Raw answers are in `fixtures/api/`.
 | `POST /labels`, `POST /issues` with the label, `POST /issues/{n}/comments`, `PATCH /issues/{n}` to close | all worked; comments are written as the owner's account |
 | `GET /issues?labels=nisse-run&state=open` straight after creating | returned nothing for some seconds. A listing by label lags |
 | the same call straight after closing the issue | still named it for some seconds (seen while `toolkit` 2 was tried on this repository). The issue read by its number was closed at once |
+| `GET /collaborators/{login}/permission` | worked (tried while `toolkit` 2 was built): `admin` for the owner's account, `read` for an account with no part in the repository. It is how the kit knows that a member or a collaborator can write |
 | `GET /repos/{owner}/{repo}` | `delete_branch_on_merge` and `allow_auto_merge` are readable |
 | `DELETE /git/refs/heads/{branch}` | refused: "Write access to this GitHub API path is not permitted through this proxy" (F16 again) |
 | GraphQL | refused, as documented |

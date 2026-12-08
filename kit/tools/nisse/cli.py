@@ -214,7 +214,8 @@ def index(root):
 # nisse status
 
 def known(repo):
-    """The number of the run issue this session opened, where it did."""
+    """The number of the run issue this session opened or closed, where
+    it did. A listing may not have caught up with it yet."""
     try:
         kept = json.loads((scratch() / "run.json").read_text(
             encoding="utf-8"))
@@ -233,16 +234,18 @@ def the_run(root):
         return 0, ("none. No GitHub repository is this folder's origin, so "
                    "no run can be open here."), [], data
     try:
-        issue, others = runs.find(repo, known(repo))
+        seen = runs.Issues(repo, known(repo))
+        issue, others = seen.open()
         if issue:
             it, last = runs.Run(issue), None
-            entries = runs.entries(repo, it.number)
+            entries = seen.entries(it.number)
         else:
-            last = runs.last(repo, known(repo))
+            last = next(iter(seen.closed()), None)
         remind = runs.reminder(repo)
     except github.Failed as error:
         data["github"] = str(error)
-        return 3, f"it cannot be read. {error}.", [], data
+        return 3, (f"it cannot be read. {error}.\n  Fix: Run it again in a "
+                   f"minute. {BROKEN}."), [], data
     data["reminder"], end = remind, [remind["say"]] if remind else []
     if not issue:
         last = last and runs.Run(last)
@@ -362,6 +365,8 @@ def manifest(root):
 NO_ORIGIN = [("no GitHub repository is this folder's origin",
               "Run it in the project's folder. The nisse works on a "
               "project that GitHub holds, and on no other")]
+BROKEN = ("If GitHub still says the same, the environment is broken. Do "
+          "not work around it: report these words")
 
 
 def run_open(root, args):
@@ -376,8 +381,20 @@ def run_open(root, args):
             "[setting=value ...]`")])
     if not repo:
         return stop(step, NO_ORIGIN, 3)
-    now, about = plan.read(root), None
-    issue, _ = runs.find(repo, known(repo))
+    # Asked first: with its Issues switched off, a repository has no
+    # listing of them to read.
+    now, about = plan.read(root), github.call(repo)
+    cannot = ("its Issues are switched off" if about.get("has_issues")
+              is False else "this session may not write to it" if (
+                  about.get("permissions") or {}).get("push") is False
+              else "")
+    if cannot:
+        return stop(step, [(
+            f"the run issue cannot be opened in {repo}: {cannot}",
+            "Only the owner can change that, on github.com, in the "
+            "repository's Settings. A run's log is an issue there")], 3)
+    seen = runs.Issues(repo, known(repo))
+    issue, opened = seen.open()[0], False
     if issue and runs.Run(issue).keeper != me:
         return stop(step, [(
             f"a run is open already, in issue {issue['number']}, and its "
@@ -385,38 +402,28 @@ def run_open(root, args):
             "One run at a time. Its own keeper closes it with `tools/nisse/"
             "nisse run close`, or the owner closes the issue by hand")])
     if not issue:
-        last = next((runs.Run(one).settings for one in runs.closed(repo)
+        # As last time: as the newest closed run that can be read had it.
+        last = next((runs.Run(one).settings for one in seen.closed()
                      if runs.Run(one).settings), None)
         settings, problems = runs.settle(pairs, last, list(now.named))
         if problems:
             return stop(step, problems)
-        about = github.call(repo)
-        cannot = ("its Issues are switched off" if about.get("has_issues")
-                  is False else "this session may not write to it" if (
-                      about.get("permissions") or {}).get("push") is False
-                  else "")
-        if cannot:
-            return stop(step, [(
-                f"the run issue cannot be opened in {repo}: {cannot}",
-                "Only the owner can change that, on github.com, in the "
-                "repository's Settings. A run's log is an issue there")], 3)
-        issue = runs.open_issue(repo, now.name, me, settings)
+        issue, opened = runs.open_issue(repo, now.name, me, settings), True
         keep("run.json", json.dumps({"repo": repo,
                                      "issue": issue.get("number")}))
     it = runs.Run(issue)
-    if not any(one["event"] == "opened"
-               for one in runs.entries(repo, it.number)):
+    if not any(one["event"] == "opened" for one in seen.entries(it.number)):
         runs.write(repo, it.number, {"event": "opened", "keeper": me})
     remind = runs.reminder(repo, about)
-    lines = [f"run: {'opened' if about else 'open already'}, as issue "
+    lines = [f"run: {'opened' if opened else 'open already'}, as issue "
              f"{it.number}, kept by {me}. {it.url}"]
     if it.settings:
         lines.append(f"  Its settings: {runs.describe(it.settings)}.")
-    if pairs and not about:
+    if pairs and not opened:
         lines.append("  It keeps the settings it was opened with. A run's "
                      "settings do not change.")
     return 0, lines + ([remind["say"]] if remind else []), {
-        "issue": it.number, "url": it.url, "opened": bool(about),
+        "issue": it.number, "url": it.url, "opened": opened,
         "keeper": me, "settings": it.settings, "reminder": remind}
 
 
@@ -434,7 +441,8 @@ def run_close(root, args):
             "\"<the reason `nisse next` gave>\"`")])
     if not repo:
         return stop(step, NO_ORIGIN, 3)
-    issue = runs.find(repo, known(repo))[0] or runs.last(repo, known(repo))
+    seen = runs.Issues(repo, known(repo))
+    issue = seen.open()[0] or next(iter(seen.closed()), None)
     if not issue:
         return stop(step, [("no run has been opened here, so there is none "
                             "to close", "Nothing needs doing. `tools/nisse/"
@@ -446,10 +454,12 @@ def run_close(root, args):
             f"{it.keeper or 'nobody its body names'}, not by {me}",
             "Only a run's keeper closes it with this command. The owner "
             "can close the issue by hand")])
-    done = [one for one in runs.entries(repo, it.number)
+    done = [one for one in seen.entries(it.number)
             if one["event"] == "closed"]
     if not done:
         runs.write(repo, it.number, {"event": "closed", "reason": reason})
+    if it.number != seen.known:     # Until the listings name it as closed.
+        keep("run.json", json.dumps({"repo": repo, "issue": it.number}))
     if it.open:
         github.call(repo, "PATCH", f"/issues/{it.number}",
                     {"state": "closed"})
@@ -470,13 +480,14 @@ def log(root, args):
         return stop("nisse log", problems)
     if not repo:
         return stop("nisse log", NO_ORIGIN, 3)
-    issue = runs.find(repo, known(repo))[0]
+    seen = runs.Issues(repo, known(repo))
+    issue = seen.open()[0]
     if not issue:
         return stop("nisse log", [(
             "no run is open, so there is no log to write to",
             "An entry belongs to an open run. `tools/nisse/nisse status` "
             "says whether one is open")])
-    before = [runs.bare(one) for one in runs.entries(repo, issue["number"])]
+    before = [runs.bare(one) for one in seen.entries(issue["number"])]
     # Run twice, it writes once. A run is told to stop once.
     written = entry not in before[-1:] and not (
         entry["event"] == "stop"
@@ -529,9 +540,7 @@ def run(args):
     except github.Failed as error:
         return stop(f"nisse {name}", [(
             str(error), "Run it again in a minute: what it did before it "
-            "stopped is not done twice. If GitHub still says the same, the "
-            "environment is broken. Do not work around it: report these "
-            "words")], 3)
+            f"stopped is not done twice. {BROKEN}")], 3)
     except Exception:       # A fault of the kit's own must still teach.
         kept = keep(f"{name.replace(' ', '-')}-fault.txt",
                     traceback.format_exc())

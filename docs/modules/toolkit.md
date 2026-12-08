@@ -405,4 +405,4 @@ None.
   to the queue (slice 3), `run take`, deferred states (5), medians
   (6).
 
-  Sized S: about 730 lines of code, 1,000 of tests.
+  Sized S: about 810 lines of code, 1,280 of tests.

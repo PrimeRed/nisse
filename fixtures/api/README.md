@@ -17,6 +17,7 @@ seen while recording is in
 | `check-runs-queued.json` | `GET /commits/{sha}/check-runs` | seconds after a push: `queued`, with no `conclusion` yet (this repository) |
 | `check-runs-in-progress.json` | `GET /commits/{sha}/check-runs` | a little later: `in_progress`, still with no `conclusion` (this repository) |
 | `check-runs-none.json` | `GET /commits/{sha}/check-runs` | a commit CI never ran on: an empty list (this repository) |
+| `collaborator-permission.json` | `GET /collaborators/{login}/permission` | what an account may do in the repository: here the owner, with `admin` |
 | `issue-create.json` | `POST /issues` | the run issue, opened with the `nisse-run` label |
 | `issue-get.json` | `GET /issues/{n}` | the run issue read by its number, closed |
 | `issue-close.json` | `PATCH /issues/{n}` | the run issue, closed |

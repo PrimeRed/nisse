@@ -879,12 +879,12 @@ def body(keeper="session_keeper", settings=None, **more):
             f"```json\n{json.dumps(held, indent=1)}\n```{FOOT}")
 
 
-def entry(line, held, association="OWNER"):
+def entry(line, held, association="OWNER", login="owner"):
     """A comment that is one entry, as the stand-in keeps it."""
     entry.count = getattr(entry, "count", 0) + 1
     return {"id": entry.count, "at": f"2026-12-09T09:00:{entry.count % 60:02}Z",
             "body": f"{line}\n```json\n{json.dumps(held)}\n```{FOOT}",
-            "author_association": association}
+            "author_association": association, "login": login}
 
 
 class OnGitHub(Installed):
@@ -927,6 +927,15 @@ class OnGitHub(Installed):
 
     def bodies(self, number=1):
         return [one["body"] for one in self.held("comments")[str(number)]]
+
+    def session(self, name):
+        """Go on as another session, with a scratch folder of its own."""
+        self.env["CLAUDE_CODE_REMOTE_SESSION_ID"] = name
+
+    def caught_up(self):
+        """The listings lag no longer behind what was opened or closed."""
+        self.github(lag=0, issues=[dict(one, until=0)
+                                   for one in self.held("issues")])
 
     def stops(self, lines, step, rule, fix):
         self.assert_teaches(lines, step, rule, fix)
@@ -983,6 +992,72 @@ class RunOpen(OnGitHub):
                    "One run at a time")
         self.assertEqual(self.writes(), [])
 
+    def test_two_keepers_at_once_end_with_the_oldest_issue_as_the_run(self):
+        """Inside the seconds a listing lags, neither sees the other's
+        issue. Once it has caught up, both must see the same run."""
+        self.github(lag=1000)
+        self.nisse("run", "open", *self.ME, "model=opus-x")
+        self.session("session_late")
+        late = ("--me", "session_late")
+        self.assertIn("run: opened, as issue 2, kept by session_late.",
+                      self.nisse("run", "open", *late, "model=opus-x")[0])
+        self.caught_up()
+        for session in ("session_late", "session_test"):
+            self.session(session)
+            lines = self.nisse("status")
+            self.assertEqual((lines[1], lines[-2]), (
+                "Run:  issue 1, kept by session_keeper, for 2 modules.",
+                "More than one run issue is open: 2 too. The oldest is the "
+                "run. Close the others by hand."))
+        self.assertIn("run: open already, as issue 1, kept by session_keeper.",
+                      self.nisse("run", "open", *self.ME)[0])
+        self.session("session_late")
+        before = self.writes()
+        self.stops(self.nisse("run", "open", *late, code=2), "nisse run open",
+                   "a run is open already, in issue 1, and its keeper is "
+                   "session_keeper", "One run at a time")
+        self.stops(self.nisse("run", "close", *late, "done", code=2),
+                   "nisse run close", "the run in issue 1 is kept by "
+                   "session_keeper, not by session_late", "Only a run's "
+                   "keeper")
+        self.assertEqual(self.writes(), before)
+
+    def test_as_last_time_is_the_run_just_closed_though_no_listing_has_it(
+            self):
+        self.github(lag=1000)
+        self.a_run(4, "closed", body=body(settings=dict(SETTINGS, modules=9)))
+        self.nisse("run", "open", *self.ME, "modules=3", "effort=xhigh")
+        self.nisse("run", "close", *self.ME, "the phase has ended")
+        said = json.loads(self.nisse("run", "open", *self.ME, "--json")[0])
+        self.assertEqual((said["issue"], said["opened"], said["settings"]), (
+            6, True, dict(SETTINGS, modules=3, effort="xhigh")))
+
+    def test_a_run_opened_in_another_repository_is_not_looked_for_here(self):
+        self.nisse("run", "open", *self.ME, "model=opus-x")
+        self.git("remote", "set-url", "origin", "https://github.com/tally/"
+                 "other")
+        self.github(repo="tally/other", issues=[], comments={}, calls=[])
+        self.assertEqual(self.nisse("status")[1],
+                         "Run:  none is open. None has been.")
+        self.assertEqual([call for call in self.held("calls")
+                          if call.startswith("GET /issues/")], [])
+
+    def test_a_label_made_in_the_meantime_is_no_trouble(self):
+        self.github(labels=["nisse-run"],
+                    refuse={"GET /labels/nisse-run": [404, "Not Found"]})
+        self.assertIn("run: opened, as issue 1,", self.nisse(
+            "run", "open", *self.ME, "model=opus-x")[0])
+        self.assertEqual(self.writes(), ["POST /labels", "POST /issues",
+                                         "POST /issues/1/comments"])
+
+    def test_settings_too_long_for_an_issue_are_refused_before_github_is(
+            self):
+        lines = self.nisse("run", "open", *self.ME, "model=opus-x",
+                           "queue=store: " + "long " * 4000, code=2)
+        self.stops(lines, "nisse run open", "its settings are longer than "
+                   "20,000 characters", "Take fewer lines of the queue")
+        self.assertEqual(self.writes(), [])
+
     def test_a_run_cut_short_after_its_issue_opened_is_finished_next_time(
             self):
         self.a_run()
@@ -995,6 +1070,7 @@ class RunOpen(OnGitHub):
         last = dict(SETTINGS, modules=3, effort="xhigh", may_do=["build"],
                     model="opus-w", tidy_model="haiku-w",
                     leave_alone=["history"])
+        self.a_run(3, "closed", body=body(settings=dict(last, modules=8)))
         self.a_run(4, "closed", body=body(settings=last))
         self.a_run(5, "closed", body="Not what `nisse run open` wrote.")
         self.a_run(6, "closed", body=body(settings=dict(SETTINGS, speed=9)))
@@ -1004,6 +1080,21 @@ class RunOpen(OnGitHub):
                                                 leave_alone=[]))
         self.assertEqual((said["issue"], said["opened"], said["keeper"]),
                          (7, True, "session_keeper"))
+
+    def test_a_tidy_model_that_was_the_model_follows_a_new_model(self):
+        self.a_run(4, "closed", body=body(settings=dict(
+            SETTINGS, model="opus-w", tidy_model="opus-w")))
+        said = json.loads(self.nisse("run", "open", *self.ME, "model=opus-x",
+                                     "--json")[0])
+        self.assertEqual(said["settings"], SETTINGS)
+        self.nisse("run", "close", *self.ME, "done")
+        self.nisse("run", "open", *self.ME, "tidy_model=haiku-x")
+        self.nisse("run", "close", *self.ME, "done")
+        # One of its own is kept, as last time.
+        said = json.loads(self.nisse("run", "open", *self.ME, "model=opus-y",
+                                     "--json")[0])
+        self.assertEqual(said["settings"], dict(SETTINGS, model="opus-y",
+                                                tidy_model="haiku-x"))
 
     def test_a_first_run_gets_the_recommended_answers_and_names_its_model(
             self):
@@ -1097,6 +1188,17 @@ class RunOpen(OnGitHub):
         self.assertEqual(self.writes(), ["POST /labels", "POST /issues",
                                          "POST /issues/6/comments"])
 
+    def test_the_reminder_counts_past_the_first_hundred_branches(self):
+        self.github(
+            delete_branch_on_merge=False,
+            branches=[{"name": f"claude/kept-{n}", "sha": f"c{n}"}
+                      for n in range(130)] + [{"name": "nisse/store-1",
+                                               "sha": "a1"}],
+            pulls=[{"number": 2, "ref": "nisse/store-1", "sha": "a1",
+                    "merged": True}])
+        self.assertEqual(self.nisse("status")[-1], REMINDER.format(
+            "1 merged branch is left behind"))
+
     def test_the_reminder_stops_once_the_setting_is_on(self):
         for setting in (True, None):    # On, or not this session's to see.
             self.github(delete_branch_on_merge=setting, issues=[],
@@ -1122,6 +1224,11 @@ class RunOpen(OnGitHub):
                        f"opened in tally/tally: {why}", "Only the owner can "
                        "change that, on github.com")
             self.assertEqual(self.writes(), [])
+        # With its Issues off, GitHub has no listing of them to give.
+        self.github(has_issues=False)
+        self.assertEqual(self.nisse("status", code=3)[1], "Run:  it cannot "
+                         "be read. GitHub refused: Issues are disabled for "
+                         "this repo (HTTP 410).")
 
     def test_with_no_github_repository_as_origin_it_stops(self):
         self.git("remote", "set-url", "origin", "https://gitlab.com/t/tally")
@@ -1245,6 +1352,11 @@ class Log(OnGitHub):
                  "by its module and its id"),
                 (["landed", "slice=commands"], "`slice` is `commands`",
                  "by its module and its id"),
+                (["landed", "slice=commands-01"], "`slice` is `commands-01`",
+                 "by its module and its id"),
+                (["blocked", "slice=commands-1", "why=" + "long " * 4000],
+                 "the entry is longer than 20,000 characters",
+                 "Say it shorter"),
                 (["landed"], "a `landed` entry needs `slice`", "Give each"),
                 (["stop", "why=a", "why=b"], "`why=b` is not a field with "
                  "its value, each field once", "in quotes when"),
@@ -1274,7 +1386,6 @@ class Log(OnGitHub):
         self.assertEqual(self.nisse("status")[1], "Run:  issue 1, kept by "
                          "session_keeper, for 2 modules.")
         self.assertEqual(len(self.bodies()), 2)
-        self.assertNotIn("labels=", " ".join(self.held("calls")[4:]))
 
 class RunClose(OnGitHub):
     """`nisse run close`: the reason into the log, and the issue closed."""
@@ -1313,12 +1424,30 @@ class RunClose(OnGitHub):
             "issue": 5, "url": "https://github.com/tally/tally/issues/5",
             "closed": False, "reason": "the phase has ended"})
 
+    def test_closed_twice_by_a_session_that_did_not_open_it(self):
+        """A keeper that came back in a new container closes the run.
+        Whatever the listings say for the next seconds, it stays the
+        run that this session closed."""
+        self.a_run()
+        self.github(lag=1000)
+        self.nisse("run", "close", *self.ME, "the phase has ended")
+        for was in ("open", "not there"):   # Listed as open, or not at all.
+            self.github(issues=[dict(one, was=was)
+                                for one in self.held("issues")])
+            before = self.writes()
+            self.assertEqual(
+                self.nisse("run", "close", *self.ME, "another reason"),
+                ["run: closed already, issue 7: the phase has ended."])
+            self.assertEqual(self.writes(), before)
+            self.assertEqual(self.nisse("status")[1], "Run:  none is open. "
+                             "The last was issue 7, closed on 2026-12-09.")
+
     def test_a_listing_that_still_names_a_closed_run_is_not_believed(self):
         """Seen on GitHub: closed, an issue stays in the listing of the
         open ones for some seconds."""
         self.a_run(was="open", until=1000, state="closed")
-        self.assertEqual(self.nisse("status")[1], "Run:  none is open. None "
-                         "has been.")
+        self.assertEqual(self.nisse("status")[1], "Run:  none is open. The "
+                         "last was issue 7, closed on 2026-12-08.")
         self.stops(self.nisse("log", "stop", code=2), "nisse log",
                    "no run is open", "says whether one is open")
         said = json.loads(self.nisse("run", "open", "--me", "session_new",
@@ -1450,7 +1579,10 @@ class RunStatus(OnGitHub):
     def test_a_body_is_read_whatever_stands_around_its_json(self):
         self.a_run(body="Edited on a phone.\r\n\r\n```json  \r\n"
                    + json.dumps({"keeper": "session_keeper",
-                                 "settings": SETTINGS}) + "\r\n```\r\nMore.")
+                                 "settings": SETTINGS}) + "\r\n```\r\nMore."
+                   "\r\n\r\n```json\r\n" + json.dumps({
+                       "keeper": "session_quoted", "settings": dict(
+                           SETTINGS, modules=1)}) + "\r\n```\r\n")
         self.assertEqual(self.nisse("status")[1], "Run:  issue 7, kept by "
                          "session_keeper, for 2 modules.")
 
@@ -1485,6 +1617,9 @@ class RunStatus(OnGitHub):
             "Run:  it cannot be read. GitHub cannot be reached: Get "
             '"https://api.github.com/repos/tally/tally": dial tcp: lookup '
             "api.github.com: no such host.",
+            "  Fix: Run it again in a minute. If GitHub still says the same, "
+            "the environment is broken. Do not work around it: report these "
+            "words.",
             "Now:  commands 1: add and show (build, S)",
             "Next: commands 2: remove and reset (build, S)",
             "Parked: nothing"])
@@ -1508,23 +1643,104 @@ class Writers(OnGitHub):
                                      "--json")[0])
         self.assertEqual((said["issue"], said["settings"]), (6, SETTINGS))
 
-    def test_a_member_or_a_collaborator_can_write_the_run_too(self):
-        for number, association in ((3, "MEMBER"), (4, "COLLABORATOR")):
-            self.github(issues=[])
-            self.a_run(number, author_association=association)
-            self.assertIn(f"as issue {number},",
-                          self.nisse("run", "open", *self.ME)[0])
+    def test_a_member_or_a_collaborator_counts_when_github_lets_them_write(
+            self):
+        """On an organisation's repository a member may only read. So
+        GitHub is asked what each may do, once."""
+        asked = "GET /collaborators/a-colleague/permission"
+        for number, association, level, counts in (
+                (3, "MEMBER", "write", True),
+                (4, "COLLABORATOR", "admin", True),
+                (5, "MEMBER", "read", False),
+                (6, "COLLABORATOR", "triage", False),
+                (7, "MEMBER", "", False)):
+            self.github(issues=[], calls=[], refuse={}, permissions={
+                "a-colleague": level} if level else {})
+            self.a_run(number, author_association=association,
+                       login="a-colleague", entries=[
+                           entry("stop", {"event": "stop"}, association,
+                                 "a-colleague")] * 3)
+            with self.subTest(association=association, level=level):
+                self.assertEqual(self.nisse("status")[1], (
+                    f"Run:  issue {number}, kept by session_keeper, for 2 "
+                    "modules. It has been told to stop.") if counts else
+                    "Run:  none is open. None has been.")
+                self.assertEqual(self.held("calls").count(asked), 1)
+        self.github(refuse={asked: [404, "Not Found"]})
+        self.assertEqual(self.nisse("status")[1],
+                         "Run:  none is open. None has been.")
+        self.github(refuse={asked: [403, "Must have push access"]})
+        self.assertEqual(self.nisse("status", code=3)[1], "Run:  it cannot "
+                         "be read. GitHub refused: Must have push access "
+                         "(HTTP 403).")
+
+    def test_a_members_entry_counts_only_when_github_lets_them_write(self):
+        stop = {"event": "stop"}
+        self.a_run(entries=[
+            entry("stop", stop, "MEMBER", "a-reader"),
+            entry("stop", stop, "COLLABORATOR", "a-reader"),
+            entry("stop", stop, "MEMBER", ""),
+            entry("Thanks!", {"note": "no entry"}, "MEMBER", "a-talker")])
+        self.github(permissions={"a-writer": "write"})
+        self.assertEqual(self.nisse("status")[1], "Run:  issue 7, kept by "
+                         "session_keeper, for 2 modules.")
+        self.assertEqual(
+            [call for call in self.held("calls") if "/collaborators/" in call],
+            ["GET /collaborators/a-reader/permission"])
+        self.github(comments={"7": [entry("stop", stop, "MEMBER",
+                                          "a-writer")]})
+        self.assertIn("It has been told to stop.", self.nisse("status")[1])
 
     def test_a_strangers_entry_is_none_to_the_log(self):
         self.a_run(entries=[entry("stop", {"event": "stop"}, "NONE")])
         self.assertEqual(self.nisse("log", "stop"),
                          ["log: written to issue 7: stop"])
+        # The newest entry is the owner's, whatever a stranger wrote since.
+        again = {"event": "rerun", "slice": "commands-1"}
         self.github(comments={"7": [
-            entry("stop", {"event": "stop"}),
-            entry("rerun: commands-1", {"event": "rerun",
-                                        "slice": "commands-1"}, "NONE")]})
-        self.assertEqual(self.nisse("log", "stop"),
-                         ["log: already in issue 7: stop"])
+            entry("rerun: commands-1", again),
+            entry("landed: commands-1", {"event": "landed",
+                                         "slice": "commands-1"}, "NONE")]})
+        self.assertEqual(self.nisse("log", "rerun", "slice=commands-1"),
+                         ["log: already in issue 7: rerun: commands-1"])
+
+    def test_a_comment_whose_event_is_off_the_list_is_no_entry(self):
+        again = {"event": "rerun", "slice": "commands-1"}
+        self.a_run(entries=[entry("rerun: commands-1", again),
+                            entry("merged: commands-1", {
+                                "event": "merged", "slice": "commands-1"}),
+                            entry("noted", {"event": ["stop"]})])
+        self.assertEqual(self.nisse("log", "rerun", "slice=commands-1"),
+                         ["log: already in issue 7: rerun: commands-1"])
+
+    def test_an_issue_that_has_lost_its_label_is_no_run(self):
+        self.nisse("run", "open", *self.ME, "model=opus-x")
+        self.github(issues=[dict(one, labels=[])
+                            for one in self.held("issues")])
+        self.assertEqual(self.nisse("status")[1],
+                         "Run:  none is open. None has been.")
+
+    def test_what_is_no_json_of_githubs_is_not_read_and_breaks_nothing(self):
+        """An owner's comment can hold anything. What Python alone reads
+        as JSON, or cannot read at all, is no entry and no settings."""
+        def held(text):
+            return {"id": len(text), "at": "2026-12-09T09:00:00Z",
+                    "body": f"landed: commands-1\n```json\n{text}\n```"}
+
+        self.a_run(entries=[held(text) for text in (
+            '{"event": "landed", "slice": "commands-1", "cost": NaN}',
+            '{"event": "landed", "slice": "commands-1", "cost": -Infinity}',
+            '{"event": "landed", "slice": "commands-1", "cost": 1e999}',
+            '{"event": "landed", "slice": ' + "[" * 60000 + "]" * 60000 + "}",
+            "[" * 60000)])
+        said = json.loads(self.nisse("status", "--json")[0])
+        self.assertEqual((said["run"]["issue"], said["run"]["landed"]),
+                         (7, None))
+        self.github(issues=[dict(self.held("issues")[0], body=(
+            "```json\n" + '{"keeper": ' * 60000 + "\n```"))])
+        said = json.loads(self.nisse("status", "--json")[0])
+        self.assertEqual((said["run"]["issue"], said["run"]["settings"]),
+                         (7, None))
 
     def test_a_strangers_word_that_a_run_closed_does_not_close_it(self):
         self.a_run(entries=[entry("closed: all done", {
@@ -1580,16 +1796,15 @@ class GitHubSaysNo(OnGitHub):
 
     def test_with_no_gh_command_it_says_that_is_what_is_missing(self):
         self.a_run()
-        self.env["PATH"] = str(self.root / "nowhere")
-        run = subprocess.run(
-            [sys.executable, str(self.root / "tools/nisse/nisse"), "log",
-             "stop"], cwd=self.root, capture_output=True, text=True,
-            env=dict(self.env, PATH=os.path.dirname(shutil.which("git"))))
-        if shutil.which("gh", path=os.path.dirname(shutil.which("git"))):
-            self.skipTest("a real gh sits beside git")
-        self.assertEqual((run.returncode, run.stderr), (3, ""))
-        self.assertIn("GitHub cannot be reached: the `gh` command is not "
-                      "installed", run.stdout)
+        only_git = self.scratch / "only-git"    # No `gh`, real or not.
+        only_git.mkdir()
+        (only_git / "git").symlink_to(shutil.which("git"))
+        self.env["PATH"] = str(only_git)
+        self.stops(self.nisse("log", "stop", code=3), "nisse log",
+                   "GitHub cannot be reached: the `gh` command is not "
+                   "installed", "Run it again in a minute")
+        self.assertEqual(self.held("calls") if "calls" in json.loads(
+            self.gh.read_text()) else [], [])
 
     def test_an_answer_that_is_not_json_is_not_read(self):
         self.a_run()
@@ -1603,6 +1818,21 @@ class GitHubSaysNo(OnGitHub):
         self.stops(self.nisse("log", "stop", code=3), "nisse log",
                    "GitHub cannot be read: its answer to `GET /issues` is "
                    "not a list", "Run it again in a minute")
+        stand_in.write_text("#!/bin/sh\necho '[]'\n")
+        self.stops(self.nisse("run", "open", *self.ME, "model=opus-x",
+                              code=3), "nisse run open", "GitHub cannot be "
+                   "read: its answer to `GET /` is not in its own form",
+                   "Run it again in a minute")
+        stand_in.write_text("#!/bin/sh\necho '[" + "[" * 60000 + "'\n")
+        self.stops(self.nisse("log", "stop", code=3), "nisse log",
+                   "GitHub cannot be read: its answer to `GET repos/tally/"
+                   "tally/issues?", "Run it again in a minute")
+
+    def test_a_refusal_that_gives_no_reason_is_still_a_refusal(self):
+        self.github(refuse={"POST /issues": [502, ""]})
+        self.stops(self.nisse("run", "open", *self.ME, "model=opus-x",
+                              code=3), "nisse run open", "GitHub refused: it "
+                   "gave no reason (HTTP 502)", "Run it again in a minute")
 
 
 class Calls(OnGitHub):
