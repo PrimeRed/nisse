@@ -10,35 +10,43 @@ Each fact says how it is known:
 - **observed**: seen in the session that wrote this plan.
 - **to try**: a spike in [`modules/trials.md`](modules/trials.md)
   will confirm it before anything is built on it.
+- **tried**: a spike confirmed it. What was seen is in
+  [`../trials/spikes/NOTES.md`](../trials/spikes/NOTES.md).
 
 When a spike is run, its yes or no is recorded here with the date.
 
 | # | Fact | Known by | Spike |
 |---|---|---|---|
-| F1 | A cloud session loads from its clone: `CLAUDE.md`, `.claude/skills/`, `.claude/agents/`, `.claude/commands/`, and (in a session with one repository) the hooks and permissions in `.claude/settings.json`. Skills enabled on the owner's claude.ai account also load. A repository cannot make a session install a plugin. Because account skills load in helpers too, the keeper's skill must say it is not for them | documented; the account skills also observed | S1 |
-| F2 | Hooks run in cloud sessions. A Stop hook can block the end of a turn, up to eight times in a row. A SessionStart hook's output is added to the conversation, up to 10,000 characters, and runs again on resume | documented | S5, S10 |
-| F3 | A subagent starts with a fresh context, can be given a model, tools and skills in its definition, and returns only its summary. Its usage counts against the same limits | documented | S6 |
-| F4 | A session's figures can be read from outside it: cost, tokens by kind (fresh input, cache read, cache write, output), context in use, and the account's usage state with its reset time. Seen again on 8 December 2026: a session's details give its context in use and the usage state with its reset time. Where cost and tokens by kind were read was not written down, so S6 finds it again | observed | S6, S11 |
-| F5 | A scheduled task starts a whole new cloud session each time it fires, with the repository cloned. The shortest interval is one hour. A message can also be scheduled into an existing session, and that survives a restart. A scheduled task that starts fresh sessions can ask for a notification to the owner's phone when its run finishes | documented; the notification from the tool's own description, 8 Dec 2026 | S13, S16 |
+| F1 | A cloud session loads from its clone: `CLAUDE.md`, `.claude/skills/`, `.claude/agents/`, `.claude/commands/`, and (in a session with one repository) the hooks and permissions in `.claude/settings.json`. Skills enabled on the owner's claude.ai account also load. A repository cannot make a session install a plugin. Because account skills load in helpers too, the keeper's skill must say it is not for them | documented; tried 8 Dec 2026 | S1 |
+| F2 | Hooks run in cloud sessions. A Stop hook can block the end of a turn, up to eight times in a row. A SessionStart hook's output is added to the conversation, up to 10,000 characters, and runs again on resume. The session waits for it: a 150-second hook ran to its end. A command hook is cancelled after 600 seconds unless it sets its own limit | documented; tried 8 Dec 2026 | S5, S10 |
+| F3 | A subagent starts with a fresh context, can be given a model, tools and skills in its definition, and returns only its summary. Its usage counts against the same limits, and its figures are inside its session's own | documented; tried 8 Dec 2026 | S6 |
+| F4 | A session's figures can be read from outside it. `get_session` gives cost, tokens (fresh input, output, cache read, cache write), context in use and how its last turn ended. Each `result` event gives cost and tokens by model, with cache writes split into the one-hour and the five-minute kind. `rate_limit_event` entries give the account's five-hour and seven-day windows, each with the share used and the reset time | tried 8 Dec 2026 | S6, S11 |
+| F5 | A scheduled task starts a whole new cloud session each time it fires, with the repository cloned. The shortest interval is one hour. A message can also be scheduled into an existing session, and that survives a restart. A scheduled task that starts fresh sessions can ask for a notification to the owner's phone when its run finishes A task made by a session, though, starts sessions that have no repository, no right to push and no session tools, on the account's default model; one the owner makes by hand in claude.ai was not tried | documented; the session-made task tried 8 Dec 2026 | S13, S16 |
 | F6 | Current models have a 1M-token window at the same price per token throughout. Claude Code compacts a conversation at about 367k tokens by default | documented; observed | none |
-| F7 | On a subscription, a main conversation's context is cached for one hour; a subagent's for five minutes. A request after the cache has lapsed pays to store the whole context again | documented | S4 |
-| F8 | A session's container can be paused and reclaimed when idle. Background commands and subagents are not restored; the conversation is. Pull-request events (CI results, review comments) can be delivered into a session. A worker restart happened several times in the session that wrote this plan | documented; observed | S3, S12 |
+| F7 | On a subscription, a main conversation's context is cached for one hour; a subagent's for five minutes. A request after the cache has lapsed pays to store the whole context again. Both cache lengths were seen in a helper's figures. A wake 37 seconds after a helper went idle cost only cached reads | documented; inside the hour tried 8 Dec 2026 | S4 |
+| F8 | A session's container can be paused and reclaimed when idle. Background commands and subagents are not restored; the conversation is. Pull-request events (CI results, review comments) can be delivered into a session. A worker restart happened several times in the session that wrote this plan. A session that subscribes to a pull request gets its CI results whoever opened it, queued within seconds and delivered when the session's turn ends | documented; tried 8 Dec 2026 | S3, S12 |
 | F9 | The GitHub proxy refuses GraphQL, so `gh pr …` and `gh issue …` fail; REST calls through `gh api` work. It also refuses changes to a repository's settings, whoever approves them. So a session cannot turn on auto-merge for a repository, protect a branch or change the default branch. A session's instructions (8 Dec 2026) add three things, none tried: REST stand-ins exist for some pull-request actions that need GraphQL, auto-merge on one pull request among them, which the design does not use; every write to check runs and check suites is refused; failed jobs are rerun through the Actions API | documented; the settings refusal observed | S2 |
 | F10 | A subscription has a five-hour limit and a weekly limit, plus a separate weekly limit for some models. How cached reads count toward them is not documented and cannot be measured from inside a session, so the design does not depend on it | documented | S8 |
 | F11 | Workflows (scripts that run subagents in a fixed order) work in cloud sessions and pause at a usage limit. Their agents are subagents, with the five-minute cache | documented | none |
 | F12 | A message sent to a working session reaches it only when its turn ends | observed by the old nisse, 5 Dec 2026 | S11 |
-| F13 | One session can create another (with a repository, model, effort and title), message it, interrupt it, rename it, read its state and its events, and schedule a message to itself. It cannot see inside another session's container. From the tools' own descriptions (8 Dec 2026): a new session takes a permission mode no wider than its starter's and a list of commands approved in advance; its state from outside reads working, blocked, ready for review, completed or failed; one that ends cleanly may not report back; a pull request's events go to one session at a time | observed (the tools exist in this session); behaviour to try | S7, S11, S12, S14 |
-| F14 | A hook receives the path of its conversation's record on the local disk. Whether that holds in a cloud session, and whether a subagent's stop names the subagent, is not confirmed | documented for local sessions | S9, S10 |
+| F13 | One session can create another (with a repository, model, effort and title), message it, interrupt it, rename it, read its state and its events, and schedule a message to itself. It cannot see inside another session's container. From the tools' own descriptions (8 Dec 2026): a new session takes a permission mode no wider than its starter's and a list of commands approved in advance; its state from outside reads working, blocked, ready for review, completed or failed; one that ends cleanly may not report back; a pull request's events go to one session at a time. Tried: creating, reading state, messaging an idle session and interrupting all work from the session the owner is in. A session that was itself started by a session is stopped by a permission prompt when it creates a session or messages one. Its starter may not approve those tools for it in advance, and a permission rule in the repository's settings does not lift the prompt | tried 8 Dec 2026 | S7, S11, S12, S14 |
+| F14 | A hook receives the path of its conversation's record on the local disk. It holds in a cloud session, and the file can be read. A subagent's stop names the subagent's type and id and gives the path of its own record | tried 8 Dec 2026 | S9, S10 |
 | F15 | Whether a session can create a repository is not known. It was expected to be refused like F9's settings. A session's instructions (8 Dec 2026) say it can create a private one on the owner's account when the owner asks. Not tried, so the owner creates repositories until it is, and trying it needs the owner's word | stated in a session's instructions; not tried | none |
 | F16 | A session cannot delete a branch on GitHub: both `git push --delete` and the REST call were refused with 403 | observed, 7 Dec 2026 | S2 |
-| F17 | A session can attach another repository the owner's account lets it reach, to read or to push. `PrimeRed/nisse-test` is listed as reachable with push | the listing observed, 8 Dec 2026; attaching to try | S2 |
+| F17 | A session can attach another repository the owner's account lets it reach, to read or to push. `PrimeRed/nisse-test` is listed as reachable with push | tried 8 Dec 2026 | S2 |
+| F18 | Only a session's first message counts as the owner's word. A message another session sends later arrives marked as data, and a session will not act on it unless its first message said in advance that it should. What a command prints can add detail to a task the first message gave; it cannot give the task. In `auto` mode the platform's safety check also refuses a push the first message did not ask for | tried 8 Dec 2026 | S1, S7, S11 |
+| F19 | A cloud session has a Stop hook of the platform's own. It tells the session to commit and push while the checkout has untracked files or unpushed commits. So nothing the kit runs may leave a file in the checkout | observed 8 Dec 2026 | S5 |
+| F20 | A new session can start from a saved copy of an earlier container in the same environment, with that container's files outside the repository still there. Anything kept outside the repository must be keyed by the session's id | observed 8 Dec 2026 | S5 |
+| F21 | A helper's first request is about 83 k tokens before it has read anything of the project's: the platform's instructions, the tool list, the account's skills and the owner's connectors. A session with no connectors started at about 41 k. A helper has every connector the owner's account has, and its starter cannot give or withhold one | observed 8 Dec 2026 | none |
+| F22 | A session can ask for a notification to the owner's phone, and the tool answers that it was requested. None arrived when it was tried with the owner in the app, where the tool's own description says it holds back | tried 8 Dec 2026, not confirmed | S16 |
 
 ## What these facts decided
 
 - **F1** makes the kit possible: a helper's instructions arrive with
   the clone.
 - **F7** is why a helper may end its turn after opening its pull
-  request: waking it inside the hour is cheap. It is also why the
+  request: waking it inside the hour is cheap (seen: a wake and a
+  fix for about 540 k cached tokens and little else). It is also why the
   helper is a conversation of its own and not a subagent: a build
   with a long test run would outlive a five-minute cache. And it
   sets the keeper's check-in at 50 minutes.
@@ -51,9 +59,22 @@ When a spike is run, its yes or no is recorded here with the date.
   cache.
 - **F13** is why the keeper, and not a script, starts and wakes
   helpers, and why it passes what it sees into `nisse next`.
-- **F14** decides how much `nisse measure` can count. If a helper
-  cannot read its own record, the figures fall back to what is
-  visible from outside.
+- **F14** decides how much `nisse measure` can count. A helper can
+  read its own record and its reviewer's, so the full table stands.
+- **F18** is why a helper's first message states its goal, gives
+  leave to push and open the pull request, and gives leave in
+  advance to act on the keeper's red-check message.
+- **F13** and **F18** are why the keeper is the conversation the
+  owner assigns the run in, and never a session that one started.
+- **F13** and **F8** are why the keeper's script opens a slice's
+  pull request before the helper starts: a helper cannot message the
+  keeper, and CI's result on its push can wake it.
+- **F19** and **F20** are why the kit's hooks and scripts leave
+  nothing in the checkout, and key what they keep elsewhere by the
+  session's id.
+- **F21** is why a helper is told never to use a connected account
+  unless its module's design names one, and why the must-read is not
+  the largest thing a helper holds.
 
 ## Spike results
 
@@ -63,19 +84,19 @@ is run. A fact above whose spike says yes changes from "to try" to
 
 | Spike | Result | Date | What it changed |
 |---|---|---|---|
-| S1 | not run | | |
-| S2 | not run | | |
-| S3 | not run | | |
-| S4 | not run (Phase 2) | | |
-| S5 | not run | | |
-| S6 | not run | | |
-| S7 | not run | | |
+| S1 | yes, and no | 8 Dec 2026 | The kit loads. A helper does not take its task from a printed brief, so its first message now states the goal (F18) |
+| S2 | yes | 8 Dec 2026 | Nothing. Every call the scripts need works; a listing by label lags by seconds, so the scripts read an issue by its number once they have it |
+| S3 | yes | 8 Dec 2026 | Nothing. The event was queued ten seconds after the subscription |
+| S4 | inside the hour: cheap. After the hour: not run (Phase 2) | 8 Dec 2026 | Nothing yet |
+| S5 | yes | 8 Dec 2026 | The hooks stay as designed. The kit leaves no file in the checkout (F19, F20) |
+| S6 | yes | 8 Dec 2026 | Nothing. The reviewer's share can be read from the five-minute cache writes |
+| S7 | yes | 8 Dec 2026 | Yes when the first message asks for the push; a push it did not ask for is refused (F18) |
 | S8 | not run (at the first real limit) | | |
-| S9 | not run | | |
-| S10 | not run | | |
-| S11 | not run | | |
-| S12 | not run | | |
-| S13 | not run (small form now, full form in Phase 2) | | |
-| S14 | not run | | |
-| S15 | not run | | |
-| S16 | not run | | |
+| S9 | yes | 8 Dec 2026 | `nisse measure` reads the record as designed. A sample is in `fixtures/records/` |
+| S10 | yes | 8 Dec 2026 | The review record is written by the hook, as designed |
+| S11 | yes, with limits | 8 Dec 2026 | State can be read and a stuck helper told apart. A message is acted on only with leave given in the first message. An interrupted helper waits for the owner, so it is replaced, not reused. A helper cannot message the keeper, so the pull request is opened first and CI wakes the keeper (D34) |
+| S12 | yes | 8 Dec 2026 | Nothing |
+| S13 | no, in the form tried | 8 Dec 2026 | The keeper stays, as designed. Only a task made by a session was tried; one the owner makes by hand in claude.ai was not, so the full form in Phase 2 is not run unless the owner asks for that try |
+| S14 | no | 8 Dec 2026 | The fallback: the conversation the owner assigns the run in is the keeper, on the model it was opened with |
+| S15 | from the documentation only | 8 Dec 2026 | The owner uploads a ZIP in claude.ai; a session cannot install or update a skill. From a phone: not known, to be tried at the first install |
+| S16 | not confirmed | 8 Dec 2026 | The fallback for now: no notification. Tried once more at the first run's close, when the owner is away |

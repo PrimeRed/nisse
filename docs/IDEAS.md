@@ -129,6 +129,14 @@ approved plan.
 | I57 | Prove one unattended landing before building the measuring and the rarer commands. | kept (D30) | PLAN §7, toolkit, trials |
 | I58 | Check in Phase 0 that a lighter keeper started as its own session can do the job, and how a skill reaches the account; install once before antikron. | kept (D31): S14, S15, and a first install at the end of Phase 2 | trials, PLAN §7 |
 
+## From the Phase 0 spikes, chosen by the owner, 8 December 2026
+
+| # | Idea | Status | Where |
+|---|---|---|---|
+| I59 | A helper's first message states its goal and gives its leave, since a helper will not take a task from a script's output or from a later message. | kept (D32) | helper, toolkit |
+| I60 | Let a helper use a connected account only where the module's design names it. | kept (D33) | helper, doc-model |
+| I61 | Let helpers message the keeper without asking. | changed (D34): a rule in the kit did not lift the prompt, so the keeper's script opens the pull request first and CI's result on the helper's push wakes the keeper | toolkit, keeper, helper |
+
 A usage brake per slice was also suggested and not taken up. The
 analyst's pass on two flagged slices in a row is the nearest thing
 (D14).

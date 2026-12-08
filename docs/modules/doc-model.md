@@ -91,6 +91,7 @@ order: 3                 # its place within the phase
 depends: [time, sound]
 files: [src/alarm/**, tests/alarm/**]
 sources: [docs/sources/first-plan.md#alarms]
+connectors: []           # connected accounts a helper may use here
 done_check: make test-alarm
 review: false            # true: another slice changed this module's ground
 slices:
@@ -104,6 +105,9 @@ slices:
   a build may not change it (D28).
 - A slice's `kind` is design, build, fix, pin, garden or release (see
   [`helper`](helper.md)). A slice may carry its own `phase`.
+- `connectors` is empty unless the design needs one of the owner's
+  connected accounts. The owner approves it with the design (see
+  [`helper`](helper.md)).
 - `files` are globs. Where two modules' globs match the same file,
   the more specific one owns it: the glob with the longer fixed part
   before its first wildcard.

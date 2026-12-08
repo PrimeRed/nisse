@@ -47,14 +47,16 @@ When the owner says "assign a nisse":
    question: "Done" or "Later". The run goes ahead either way, and
    the return report repeats the reminder while it is still off.
 4. **Settings, as last time** (D6). One tap question shows the last
-   run's settings: "Go", "Change some" or "Change all".
+   run's settings: "Go", "Change some" or "Change all". "Go" is the
+   owner's word for everything the run does without them, landing
+   green pull requests included. The question says so, because the
+   platform lets a session merge only on its owner's own ask.
 5. **Open the run issue** (`nisse run open`) with the settings.
-   If the keeper is to run on the lighter model (D25), start it now
-   as a session of its own on that model, named `<Name>-keeper`,
-   write its id into the run issue, and tell the owner the return
-   report will be there. Otherwise this conversation is the keeper
-   and takes that name. Whether a session started this way can do a
-   keeper's whole job is spike S14.
+   This conversation is the keeper and takes the name
+   `<Name>-keeper`. A keeper cannot be a session that another
+   session started: such a session is stopped by a permission prompt
+   the moment it starts a helper (S14). So the keeper runs on the
+   model its conversation was opened with.
 6. **Tell the owner in three lines** what it will do, what it will
    not, and that the return report will be here. Then take the first
    wake.
@@ -81,11 +83,13 @@ Each is a tap question, recommended answer first.
 - **Model for building and review:** the owner's choice, fixed for
   the run. Design, build, fix, pin and release slices, the reviewer
   and the analyst's pass all use it.
-- **Model for the keeper and tidy-up** (D25): a lighter one
-  (recommended) · the same as above. The keeper only runs a script
-  and obeys it, and a garden slice only brings docs back in line.
+- **Model for tidy-up** (D25): a lighter one (recommended) · the
+  same as above. A garden slice only brings docs back in line.
   `nisse next` says which of the two a slice gets, so the keeper
-  never chooses.
+  never chooses. The keeper itself runs on the model its
+  conversation was opened with (S14). It only runs a script and
+  obeys it, so the skill tells the owner, once, that a keeper
+  conversation opened on a lighter model costs less.
 - **Effort:** high (recommended) · extra high · medium.
 - **Leave alone** (several): the next modules, each with its one
   line.
@@ -102,8 +106,7 @@ run issue, and "as last time" reads them from the last closed one.
 
 ### Each wake
 
-A wake is a helper's message, a GitHub event, or a check-in. Each
-one is the same:
+A wake is a GitHub event or a check-in. Each one is the same:
 
 1. `git fetch`; read the helper's session state and the account's
    usage state; run `nisse next` with both. A helper waiting on a
@@ -112,16 +115,21 @@ one is the same:
 
 | It prints | The keeper |
 |---|---|
-| `start` | schedules a check-in, then starts a helper with the three-line message, the run's model and effort, one repository, and the title `<Name>-helper <n>`; logs `started` with the helper's session id |
+| `start` | runs `nisse open`, subscribes to the pull request it opened, schedules a check-in, then starts a helper with the first message `next` wrote, the run's model and effort, one repository, and the title `<Name>-helper <n>`; logs `started` with the helper's session id |
 | `land` | runs `nisse land`; logs the helper's cost from its session; wakes again |
-| `send_back` | sends the reason and the failing lines to the same helper |
+| `send_back` | sends the reason and the failing lines to the same helper, which acts on them because its first message gave leave in advance (F18) |
 | `rerun` | reruns the failed jobs once |
-| `wait` | subscribes to the pull request's events if it has not; makes sure a wake is scheduled for the time given; ends its turn |
-| `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch. When `next` defers the slice after two tries, the analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
+| `wait` | makes sure a wake is scheduled for the time given; ends its turn |
+| `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch. An interrupted helper is never sent more work: it reads the interrupt as the owner stopping it (S11). When `next` defers the slice after two tries, the analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
 | `review` | calls the analyst's pass (below); logs its answer; wakes again |
 | `close` | closes the run (below) |
 
 CI results reach the keeper as events on the pull request (F8).
+Because the keeper opened and subscribed to the pull request before
+the helper started, the helper's finished push is what wakes it.
+The green run on the empty first commit arrives too; `next` answers
+it with `wait`. A rerun was not seen to send an event, so after
+`rerun` the wake is the check-in.
 
 **The check-in** is the net under everything else. It is scheduled
 before a helper starts and again at every wake, 50 minutes ahead,
@@ -132,7 +140,7 @@ cached (F7). During a usage wait there is one wake, at the reset,
 and no check-ins.
 
 The keeper reads GitHub and the session's state, never a helper's
-account of itself. A helper's one-line message only wakes it.
+account of itself. A helper sends it nothing (D34).
 
 ### Usage (D3)
 
@@ -190,7 +198,9 @@ it through the repository or not at all.
    the run issue. If a slice was deferred or the analyst left queue
    lines, it opens one pull request with them, and the keeper lands
    it through the same gate. Scheduled wakes are deleted.
-4. **One notification goes to the owner's phone** (D29). Its one
+4. **One notification goes to the owner's phone** (D29), once a
+   notification has been seen to arrive. In the first try none did
+   (S16, F22), so this step is not built until one does. Its one
    line says whether work landed or everything is waiting on the
    owner's answers. Nothing else in a run sends one.
 5. **The return report** is the keeper's last message, and the first
@@ -247,8 +257,8 @@ says what `main` now holds. Only the owner can ask for this.
   out, write a secret, rewrite history, delete what the owner made.
 - Run two helpers at once, or start one from a helper.
 - Commit to the repository by hand. Its only pull requests are the
-  ones `nisse run close` and `nisse answer` write, and a changed
-  name before a run opens.
+  ones `nisse open`, `nisse run close` and `nisse answer` write, and
+  a changed name before a run opens.
 
 ### Names (D19)
 
@@ -300,7 +310,8 @@ opens, since that file is the owner's (D28).
    run before another slice starts, and SHALL add under 1 k tokens
    to the keeper's context.
 9. WHEN a run closes, one notification SHALL reach the owner's
-   phone, and no other step of a run SHALL send one.
+   phone, and no other step of a run SHALL send one. This line
+   waits on S16.
 
 Proved by the Phase 2 trial and its forced-failure cases.
 
@@ -309,13 +320,13 @@ Proved by the Phase 2 trial and its forced-failure cases.
 | Decision | Why | Considered |
 |---|---|---|
 | The keeper runs a script and obeys it | Deterministic, cheap wakes; nothing to forget (principle 1) | An ordered list the keeper reasons through |
-| A lasting conversation, not a scheduled task per wake (to be confirmed by spike S13 and the Phase 2 comparison in [`trials`](trials.md)) | Only a conversation can start sessions and receive pull-request events. The owner returns to one place. A scheduled task starts a whole new session each time (F5) | A fresh keeper session per GitHub event; a workflow script |
+| A lasting conversation, not a scheduled task per wake | Only a conversation can start sessions and receive pull-request events. The owner returns to one place. A scheduled task starts a whole new session each time, and one made by a session has no repository, no right to push and no session tools (F5, spike S13) | A fresh keeper session per GitHub event; a workflow script |
 | One run per keeper conversation | A keeper's cost is what it holds times its wakes. A new run in a new conversation starts that at nothing | A keeper that lives across runs |
 | Events first, a 50-minute check-in under them | Background commands are lost when a session's worker restarts, which happened several times while this plan was written (F8). The check-in also keeps the cache warm | A background loop polling GitHub; a check-in at twice the median slice time |
-| A lighter model for the keeper and tidy-up | The keeper makes no decisions: a script does. Paying for the strongest model on every wake buys nothing. The work that needs judgment keeps the owner's model (D25) | One model for everything |
+| A lighter model for tidy-up, and for the keeper where the owner opens it so | The keeper makes no decisions: a script does. Paying for the strongest model on every wake buys nothing. But the keeper must be the owner's own conversation, so its model is the one the owner opened it with (D25, S14). The work that needs judgment keeps the owner's model | One model for everything; a lighter keeper started as a session of its own |
 | One helper at a time | The limit that binds is usage, not time (I3). Parallel helpers add collisions and nothing else (R6, R21) | Starting the next slice while CI runs |
 | The budget is a count of modules | The owner's choice (D11). Usage is shown, not asked | A share of weekly usage |
-| The keeper publishes, not the helper | A helper's session lacks the owner's connectors | A publish step inside a release slice |
+| The keeper publishes, not the helper | Publishing cannot be undone, so it stays with the one conversation the owner assigned and can watch. A helper has the connectors too (F21), and is told not to use them | A publish step inside a release slice |
 | One notification, at the close | An owner on a phone should not have to look in to learn that a run has ended or is waiting on them. More than one a run would be noise (D29) | No notification; one at every landing |
 | The analyst thinks over tables, at the close and on repeated flags | The owner wanted something that thinks about what went wrong and suggests fixes. Thinking over small tables does that for a few thousand tokens. Reading whole records on a timer cost nearly what it saved, and one slow slice is noise where two in a row are a pattern (D14) | A standing analyst conversation; an analyst called at twice the median; no thinking pass at all |
 

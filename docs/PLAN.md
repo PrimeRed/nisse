@@ -1,13 +1,16 @@
 # The plan to build the nisse
 
-Status: approved by the owner on 7 December 2026. Nothing is built
-yet.
+Status: approved by the owner on 7 December 2026. Phase 0 was run
+on 8 December 2026. Nothing of the nisse itself is built yet.
 
-**The one next step:** Phase 0, the sixteen spikes in
-[`trials`](modules/trials.md), on the throwaway repository
-`PrimeRed/nisse-test`. Record each yes or no in `PLATFORM.md`, change
-the design where a no requires it, then replace this line with the
-first slice of Phase 1.
+**The one next step:** Phase 1, its first slice: `doc-model` 1, the
+templates for the project documents and the module doc, and this
+repository's CI. When it has landed, replace this line with the
+next slice in the order given in §7.
+
+Left open by Phase 0, each with its place: S4 past the hour and S8
+in Phase 2 or at the first real limit; S15's upload from a phone at
+the first install; S16 at the first run's close.
 
 This file is the map. The design of each part lives in its own doc
 under `docs/modules/`, written in the nisse's own module-doc format,
@@ -15,7 +18,7 @@ so the plan is also the first test of that format.
 
 Companions:
 
-- `IDEAS.md`: the owner's ideas, I1–I58, and where each landed.
+- `IDEAS.md`: the owner's ideas, I1–I61, and where each landed.
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
@@ -105,8 +108,8 @@ Each part of the design follows from one of these.
   │ an idea, a plan or a  │        │ each wake: run        │
   │ project → docs,       │        │ `nisse next`, do it   │
   │ checks, the kit       │        └──┬──────────────▲─────┘
-  └───────────┬───────────┘           │ starts       │ one line,
-              │ installs              ▼              │ then idle
+  └───────────┬───────────┘           │ starts       │ CI result
+              │ installs              ▼              │ on its push
         the project repository ──► helper (fresh, one slice)
         docs/  .claude/  tools/nisse   `nisse begin` → builds → review
                                        → `nisse finish` → pull request
@@ -121,11 +124,12 @@ Each part of the design follows from one of these.
 3. **Each wake of the keeper** is the same: run `nisse next` and do
    what it prints: start a helper, land a pull request, send a red
    check back, recover a dead helper, wait, or close.
-4. **A helper** is a fresh conversation for one slice. It runs
-   `nisse begin`, which gives it its brief. It builds, proves the
-   done-check, gets one fresh-eyes review, and runs `nisse finish`,
-   which measures the slice and opens the pull request. Then it ends
-   its turn.
+4. **A helper** is a fresh conversation for one slice. The keeper's
+   script has already opened the slice's pull request (D34). The
+   helper runs `nisse begin`, which gives it its brief. It builds,
+   proves the done-check, gets one fresh-eyes review, and runs
+   `nisse finish`, which measures the slice and pushes it to the
+   pull request. Then it ends its turn.
 5. **CI reports to the keeper** as an event. Green: `nisse land`
    merges that exact commit and the next slice starts. Red: the
    failure goes back to the same helper.
@@ -168,8 +172,11 @@ Where each part lives:
   front page pointing to three parts is settled by a test at
   packaging (D27). The module docs use the three names until then.
   A first install on the account is made at the end of Phase 2, so
-  that antikron and the first real project can use them (D31). How
-  a skill reaches the account is spike S15.
+  that antikron and the first real project can use them (D31). The
+  owner installs a skill by uploading a ZIP of its folder in
+  claude.ai; a session cannot install or update one (S15). The
+  session builds the ZIP and gives the steps. Whether the upload
+  works from a phone is tried at that first install.
 - **In each project's repository** (the kit, I40): the helper skill,
   the reviewer and the hooks under `.claude/`, and the scripts under
   `tools/nisse/`. Cloud sessions load these from the clone (F1).
@@ -252,12 +259,15 @@ Dated 7 December 2026 unless a row gives another date.
 | D22 | A run can be undone with one command, on the owner's word |
 | D23 | Setup installs two standard scans: committed secrets, and dependencies with known flaws. New dependencies are listed in the return report |
 | D24 | Risky changes are marked "worth showing a coder" in the return report, with a summary to forward. The mark never blocks |
-| D25 | The keeper and tidy-up slices run on a lighter model. Design, build, fix, review and the analyst's thinking stay on the model the owner chooses, fixed for the run |
+| D25 | The keeper and tidy-up slices run on a lighter model. Design, build, fix, review and the analyst's thinking stay on the model the owner chooses, fixed for the run. Since spike S14 (8 December 2026) the keeper is lighter only when the owner opens its conversation on a lighter model |
 | D26 | The extras (D20–D24) are built after the antikron trial, not with the core |
 | D27 | One skill or three is decided by testing both against each other at packaging: the same phrases and the same helper conversations, scored on the right part answering, silence inside helpers, and what each loads |
 | D28 | The merge gate is tightened in three places: a build may not change its own module's done-check; `docs/NISSE.md` is the owner's and a helper cannot change it; a run-issue entry counts only when its author can write to the repository (8 December 2026) |
-| D29 | The keeper sends one notification to the owner's phone when a run closes, saying whether work landed or everything waits on the owner (8 December 2026) |
+| D29 | The keeper sends one notification to the owner's phone when a run closes, saying whether work landed or everything waits on the owner (8 December 2026). Not built until a notification has been seen to arrive: the first try did not (S16) |
 | D30 | One slice lands unattended before the rest of the toolkit is built. The measuring, the rarer commands and the failure drills follow that first landing (8 December 2026) |
+| D34 | The keeper's script opens a slice's pull request before its helper starts, and the keeper subscribes to it. CI's result on the helper's push wakes the keeper; a helper sends no message (8 December 2026, after spike S11) |
+| D32 | A helper's first message states its goal, gives leave to push, and gives leave in advance to act on the keeper's red-check message. `nisse next` writes it (8 December 2026, after spikes S1 and S11) |
+| D33 | A helper never uses one of the owner's connected accounts unless its module's design names it. The owner approves that with the design (8 December 2026) |
 | D31 | Phase 0 also checks that a lighter keeper started as a session of its own can do a keeper's job, and how a skill reaches the owner's account. A first install on the account is made at the end of Phase 2, before antikron (8 December 2026) |
 
 ## 9. Risks
@@ -274,7 +284,8 @@ Dated 7 December 2026 unless a row gives another date.
 | The owner does not know a run has ended | one notification at the close of a run (D29) |
 | Review on every slice costs more than it catches | every slice's table shows what its review cost and found, so the owner can revisit D9 on figures |
 | Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, each asked first; the project's own rules stay in force |
-| A keeper conversation is more than the job needs | S13 and the Phase 2 comparison try the built-in scheduled task in its place. The kit, the docs and the gates are the same either way, so only the keeper skill is at stake |
+| A keeper conversation is more than the job needs | S13 tried a scheduled task in its place. One made by a session cannot push or start sessions, so the keeper stays. A task the owner makes by hand was not tried, and can be if the keeper proves costly |
+| Every session starts at about 83 k tokens, whatever the kit does (F21) | measured on every slice; the owner can switch off connectors and account skills that no project needs, which lightens every session |
 | Every module passes alone and the product still does not work | each phase ends with a walkthrough module (D21), and the return report shows screenshots (D20) |
 | An owner who cannot read code cannot judge a risky change | the coder's-look mark with a summary to forward (D24); the security scans (D23); undoing a run (D22) |
 | Research figures marked "unverified" are wrong | none of them is load-bearing: each shaped a default that the first runs will measure |

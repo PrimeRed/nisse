@@ -58,10 +58,11 @@ every later step.
 | `nisse status` | everyone; the session-start hook | one screen: the run, what is now and next, what is parked, the last landing |
 | `nisse run open` / `close` / `take` | keeper | opens the run issue; closes the run; hands the run to another keeper |
 | `nisse next` | keeper | decides the keeper's next action and prints it as JSON |
-| `nisse begin <slice>` | helper | makes the slice's branch, confirms the hooks are live, and prints the brief |
-| `nisse finish` | helper | the checks, the doc updates, the measurement, the commit, the push and the pull request |
+| `nisse open <slice>` | keeper | makes the slice's branch with an empty first commit, pushes it and opens the slice's pull request, before the helper starts (D34) |
+| `nisse begin <slice>` | helper | checks out the slice's branch, confirms the hooks are live, and prints the brief |
+| `nisse finish` | helper | the checks, the doc updates, the measurement, the commit and the push to the slice's pull request |
 | `nisse land <pr>` | keeper | proves the pull request is safe to merge and merges it |
-| `nisse park "<question>"` | helper | sets the module `parked` and opens a docs-only pull request with the question |
+| `nisse park "<question>"` | helper | sets the module `parked` and pushes that docs-only change, with the question, to the slice's pull request |
 | `nisse blocked "<what>"` | helper | reports a broken task or environment to the run issue |
 | `nisse answer <module> <question> <choice>` | keeper, start, adapt | writes the owner's answer into the module doc, and sets `approved` when no blocking question is left |
 | `nisse log <event>` | keeper, helper; any of the owner's conversations, for `stop` | appends one entry to the run issue |
@@ -113,11 +114,11 @@ open pull requests, and prints exactly one action:
 
 | Action | When |
 |---|---|
-| `land` | the slice's pull request has a green run on its head commit |
+| `land` | the slice's pull request has a green run on its head commit, and `finish` logged that commit. A green run on the empty first commit lands nothing |
 | `send_back` | the pull request is red on its merits with attempts left, or conflicts with `main`. The reason and the failing lines are given |
 | `rerun` | a red run that passed locally and has not been rerun yet |
 | `wait` | the helper is working, a CI run is in progress, or usage is at a limit. A wake time is given |
-| `recover` | the helper is idle, stuck or failed and left no pull request, park or blocked report. A fresh helper continues on the pushed branch. After two recoveries the slice is deferred |
+| `recover` | the helper is idle, stuck or failed and left no finished push, park or blocked report. A fresh helper continues on the pushed branch. After two recoveries the slice is deferred |
 | `review` | two slices in a row were flagged and the analyst has not looked since. The analyst's pass runs before anything else starts |
 | `start` | nothing is in flight, usage allows, and a slice is ready |
 | `close` | the run is over. The reason is given: the count of modules is reached and the designs ahead are written; the phase has ended; nothing is ready (with what is held, and by what); the run was switched off; a pull request went unchecked; the environment is broken |
@@ -137,7 +138,9 @@ slice, is not left alone by the settings, and:
 - **garden:** always.
 
 A `start` action names the model the slice gets: the lighter one
-for a garden slice, the owner's for every other kind (D25).
+for a garden slice, the owner's for every other kind (D25). It also
+carries the helper's first message, whole, for the keeper to pass
+on unchanged (see [`helper`](helper.md)).
 
 Modules are taken by `phase`, then `order`, then name; a module's
 slices by id. Building comes first.
@@ -146,12 +149,15 @@ next phase follow (D15), and then `close`.
 
 ### `nisse begin`
 
-Run by the helper as its first step. The keeper's message to a helper
-is only its name, its slice and this command, so the brief reaches
-the helper from the script, word for word.
+Run by the helper as its first step. The helper's first message
+gives the goal and names this command for the details, so the brief
+reaches the helper from the script, word for word. The brief adds
+detail to a task the first message gave. It cannot give the task
+(F18).
 
-1. Creates and checks out `nisse/<module>-<slice id>`, or checks out
-   the pushed branch when recovering.
+1. Checks out `nisse/<module>-<slice id>`, the branch the keeper
+   opened with `nisse open`, with whatever an earlier helper pushed
+   to it.
 2. Confirms the Stop hook is installed and that the checks start.
    Otherwise: `nisse blocked`.
 3. Prints the brief, copied and never composed: the slice (module,
@@ -174,10 +180,12 @@ In order, stopping at the first failure:
    are reviewed (see [`helper`](helper.md));
 6. `nisse measure`. If the slice is flagged, it asks the helper for
    five lines (below) and stops until they are given;
-7. the commit, the push, and the pull request, whose body carries the
-   evidence, the review and the figures.
+7. the commit and the push; then the evidence, the review and the
+   figures are written into the pull request's body, and a `pr`
+   entry naming the pushed commit goes to the run issue.
 
-It counts failed attempts in an untracked file. At the third failure
+It counts failed attempts in a file outside the checkout, named for
+the session (F19, F20). At the third failure
 of the same step it prints "stop: defer this slice" with the
 diagnosis to report. That limit is enforced here, not shown to the
 helper in advance (R22).
@@ -306,8 +314,8 @@ when the last slice lands.
    NOT merge.
 7. WHEN a diff touches a protected path, `nisse land` SHALL refuse
    unless called with `--setup` and no run is open.
-8. WHEN the full check fails, `nisse finish` SHALL NOT commit, push
-   or open a pull request.
+8. WHEN the full check fails, `nisse finish` SHALL NOT commit or
+   push.
 9. WHEN run twice with nothing changed, `nisse finish` and
    `nisse land` SHALL do nothing more the second time.
 10. WHEN a kit file differs from its checksum, `nisse check` SHALL
@@ -328,6 +336,8 @@ when the last slice lands.
     write to the repository, every subcommand SHALL ignore it.
 17. WHEN the run issue is closed by hand or holds a `stop` entry,
     `nisse next` SHALL print `close`.
+18. WHEN a pull request's head commit is green and `finish` has not
+    logged that commit, `nisse next` SHALL NOT print `land`.
 
 Each is proved by unit tests against a fixture repository and
 recorded API responses. No model is needed to test the toolkit.
@@ -338,12 +348,13 @@ recorded API responses. No model is needed to test the toolkit.
 |---|---|---|
 | The control decisions are code | The same state always gives the same action. The keeper's wakes shrink to one command. The best-performing loops keep no model in the control path (B1) | A keeper skill that reasons through an ordered list on every wake |
 | The keeper passes session state in | A script cannot see sessions, and without that it would wait for ever on a helper that had died | The script guessing from the time since the last entry |
-| The helper fetches its own brief | The keeper's message stays three lines, nothing is paraphrased on the way, and the keeper's context does not grow with every brief | The keeper pasting `nisse brief` into the first message |
+| The helper fetches its own brief | The first message stays short, nothing is paraphrased on the way, and the keeper's context does not grow with every brief. The first message itself is written by `next`, since only it carries the owner's word (F18) | The keeper pasting `nisse brief` into the first message; a first message naming only the command |
 | The analyst's measuring is code, on every slice | A model reading a helper's record costs a fifth to a third of a slice and sees only outliers. A script costs nothing and sees waste that every slice shares. The thinking is saved for the tables, which are small (D14) | An analyst that reads helpers' records on overruns and once a day |
 | Protected paths in the gate | A helper that could edit the checks, the hooks or the kit could pass any gate | Trusting the helper's Never list alone |
 | The done-check and the settings file are out of a builder's reach | The done-check is the proof and `docs/NISSE.md` holds the commands and the publish steps the keeper runs with the owner's accounts. A builder who could change either could pass any gate, or send the keeper anywhere (D28) | Marking such a change for a coder's look |
 | Only an author who can write to the repository can write to the run's log | On a public project anyone can comment on an issue, and the log decides what the keeper does next (D28) | Trusting every comment on the run issue |
 | The medians live in the run issue | `docs/NISSE.md` can then be the owner's alone, and one more generated file is gone | `nisse run close` writing them to `docs/NISSE.md` |
+| The pull request is opened first, by the keeper's script | A helper cannot tell the keeper it is done: its message stops at a permission prompt, rule or no rule. With the pull request open and subscribed to before the helper starts, CI's result on the helper's push wakes the keeper as an event. Tried: 49 seconds from start to wake (D34, spike S11) | The helper messaging the keeper; the keeper looking every ten minutes |
 | One landing before the rest | The measuring reads a helper's record, and no real one exists until a helper has run. An early landing also shows what the keeper and helper need from the scripts before the rarer commands are fixed (D30) | The whole command in Phase 1 |
 | Vendored into each project, not installed on the machine | A helper's clone always has the version the project was set up with (F1, I40) | A package installed by a setup script |
 | REST through `gh api` only | `gh pr` and `gh issue` use GraphQL, which the cloud proxy refuses (F9) | `gh pr checks --watch`, `gh pr merge --auto` |

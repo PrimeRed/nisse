@@ -153,8 +153,8 @@ After roll-out, and after each new model, one part is switched off
 on the structured fixture: the Stop hook, the reviewer, a rule in
 the helper's skill, the flag-and-explain step, the analyst's pass.
 Five runs a side. If the figures hold without it, the owner is asked
-whether to remove it. Every part encodes a guess about what the model cannot do, and
-those guesses age (B15).
+whether to remove it. Every part encodes a guess about what the
+model cannot do, and those guesses age (B15).
 
 ## 3. Interface
 
@@ -195,4 +195,15 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Phase 0, 8 December 2026.** Thirteen spikes answered and S13
+  tried in its small form; the answers are in
+  [`../PLATFORM.md`](../PLATFORM.md) and what was seen is in
+  `trials/spikes/NOTES.md`. Four answers changed the design: a
+  helper's first message carries its goal and its leave (D32), the
+  pull request is opened before the helper starts (D34), the keeper
+  is always the owner's own conversation (S14), and helpers are told
+  when they may use a connected account (D33). `fixtures/api/`,
+  `fixtures/records/` and `fixtures/hooks/` hold real answers and
+  shapes for Phase 1's tests. Still open: S4 past the hour, S8, the
+  full S13 only if the owner asks, S15's upload from a phone, S16.
+  Slice 1 stays `todo` until those are in.

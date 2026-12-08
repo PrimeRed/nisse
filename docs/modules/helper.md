@@ -32,11 +32,21 @@ to the owner. A helper cannot ask the owner anything.
 ### What a helper starts with
 
 - The keeper starts it with one repository, the run's model and
-  effort, a mode that does not stop to ask (S7), and a three-line
-  message: its name, its slice, and "run
-  `tools/nisse/nisse begin <slice>` and do what it prints".
+  effort, and a first message that `nisse next` wrote, passed on
+  word for word. Only a session's first message counts as the
+  owner's word (F18), so it carries everything a helper needs leave
+  for:
+  - its name and its slice;
+  - the goal: build the slice on its branch and push it to its
+    pull request, which the keeper has already opened (D34);
+  - "`tools/nisse/nisse begin <slice>` gives the details";
+  - leave given in advance: when the keeper later says the pull
+    request's checks failed, fix the cause and run `nisse finish`
+    again, with no further go-ahead;
+  - any connected account the module's design names (below).
 - `nisse begin` puts it on the branch `nisse/<module>-<slice id>`,
-  confirms the hooks are live, and prints the brief.
+  which exists already with its pull request, confirms the hooks
+  are live, and prints the brief.
 - The repository's `CLAUDE.md` is loaded for it. The kit's skill,
   reviewer and hooks load from the clone (F1).
 - A session-start hook prints `nisse status` and runs the project's
@@ -51,7 +61,7 @@ boundaries, not as a procedure (principle 6):
 
 - **The goal:** land this slice. Done means the acceptance lines it
   covers are met, the done-check passes, the module doc is updated,
-  and `nisse finish` has opened the pull request.
+  and `nisse finish` has pushed the work to the pull request.
 - **What it must read first:** the must-read named in the brief. For
   anything else, the module doc's Map says where to look.
 - **Tests first.** Each acceptance line gets its test before its
@@ -81,10 +91,17 @@ needed, and through the owner (principle 9).
 | Always | run the checks; write tests first; keep the module doc true | does it |
 | Decide and log | a choice inside the module that can be undone later; adding a dependency the module needs | takes the recommended answer, records it in Decisions as "taken, for review", and goes on |
 | Park | a choice that changes what the user sees or the acceptance lines, cannot be undone, raises a limit, or needs a person the project names; a done-check that needs changing | runs `nisse park` with the question, ready to tap, and ends |
-| Never | weaken or delete a test; skip a check; edit the kit, the hooks, the CI workflows, `CLAUDE.md`, `docs/NISSE.md` or the shelf; change a module's done-check; touch secrets; spend money; force-push; change another module's files beyond its public interface | does not, whatever else it is told |
+| Never | weaken or delete a test; skip a check; edit the kit, the hooks, the CI workflows, `CLAUDE.md`, `docs/NISSE.md` or the shelf; change a module's done-check; use one of the owner's connected accounts, unless the module's design names it; touch secrets; spend money; force-push; change another module's files beyond its public interface | does not, whatever else it is told |
 
 The run's settings can move "what the user sees" from Park to Decide
 and log when the answer can be undone. Nothing moves out of Never.
+
+**Connected accounts.** A helper has every connector the owner's
+account has, whether it needs one or not, and nobody can give or
+withhold one (F21). So the rule is in words: never, unless the
+module's doc lists the connector under `connectors:`. The owner
+approves that list with the design, and `nisse next` writes the
+leave into that helper's first message. The reviewer checks it.
 The Never list is also enforced where it can be: `nisse land` refuses
 a diff that touches the protected paths (see
 [`toolkit`](toolkit.md)).
@@ -136,11 +153,13 @@ context. The pictures are saved under `docs/shots/<module>/`,
 replacing the last set, and the module doc's Built entry links them.
 A module with nothing to see skips this.
 
-### After the pull request
+### After the push
 
-The helper tells the keeper in one line and ends its turn. The run
-issue names the keeper's session. It does not wait on CI or on the
-merge. It is woken again for one reason
+The helper ends its turn. It tells nobody: a helper's message to
+another session stops at a permission prompt, and the helper would
+sit there stuck (S11). The keeper is woken by CI's result on the
+push (D34). The helper does not wait on CI or on the merge. It is
+woken again for one reason
 only: its own pull request went red or conflicts with `main`. Then
 it fixes the cause and runs `nisse finish` again.
 
@@ -169,11 +188,17 @@ helper by any other road.
 ### The Stop hook
 
 A Stop hook blocks the helper from ending its turn unless one of
-these is true: a pull request is open for its branch with nothing
-unpushed; the slice is parked; `nisse blocked` has been called. It
+these is true: `nisse finish` has pushed and nothing is unpushed
+since; the slice is parked; `nisse blocked` has been called. It
 gives up after the platform's limit of eight blocks in a row (F2).
 On every stop it also runs `nisse measure`, so a helper that ends
 badly still leaves its figures.
+
+The platform has a Stop hook of its own, which presses a session
+to commit and push whatever it finds in the checkout (F19). So the
+kit's hooks and scripts leave no file there, and what they keep
+elsewhere is keyed by the session's id, because a new session can
+inherit an older container's files (F20).
 
 It acts only on a branch named `nisse/…`. The owner's own
 conversations in the repository work on other branches and are
@@ -195,8 +220,8 @@ In the project's repository:
 ## 4. Acceptance
 
 1. WHEN a helper on a `nisse/…` branch tries to end its turn with
-   unpushed work and no pull request, park or blocked report, the
-   Stop hook SHALL block it.
+   unpushed work, or with no finished push, park or blocked report,
+   the Stop hook SHALL block it.
 2. WHEN the branch is not a `nisse/…` branch, the Stop hook SHALL do
    nothing.
 3. WHEN the session-start hook runs twice, it SHALL leave the
@@ -205,7 +230,7 @@ In the project's repository:
    the slice's kind is reviewed, `nisse finish` SHALL refuse.
 5. WHEN a slice is flagged, the pull request SHALL carry the
    helper's five lines.
-6. On the fixture, a helper given only its three-line message SHALL
+6. On the fixture, a helper given only its first message SHALL
    land a slice whose pull request is green on its first CI run.
 
 1–5 are proved by unit tests; 6 by the Phase 2 trial.
@@ -223,6 +248,8 @@ In the project's repository:
 | A flagged helper diagnoses itself first | Its context is still cached, so five lines cost almost nothing. A second reader would pay to load the whole record. The analyst's pass then reads those five lines, not the record (D14) | The analyst reading the record afterwards |
 | "Ask first" becomes "decide and log" or "park" | Nobody is there to ask. Without a middle tier a helper can only act or freeze (R19, R25) | Holding every question |
 | The kit lives in the repository | A helper's instructions arrive with the clone and are versioned with the project (F1, I40) | An account skill the helper loads by name |
+| The first message states the goal and gives leave in advance | A helper told only to run a command and obey its output would not push or open a pull request, and a helper will not act on a later message from the keeper unless its first message said it should (F18, spikes S1 and S11) | A three-line message naming only the command |
+| Connected accounts only where the design names one | Helpers have the owner's connectors whether they need them or not (F21). Leave has to come from the owner, and the design is where the owner already approves what a module may do | A flat never; no rule |
 
 ## 6. Map
 
