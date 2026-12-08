@@ -234,6 +234,11 @@ class ModuleDocs(OnTheFixture):
          "line 7 gives `phase` a second time", "`name: value`"),
         ("commands", "order: 2", "order: second",
          "its `order` is `second`", "a number"),
+        # A digit that is not one of the ten is no number.
+        ("commands", "order: 2", "order: \u00b2",
+         "its `order` is `\u00b2`", "a number"),
+        ("commands", "{id: 2,", "{id: \u00b2,",
+         "slice \u00b2 is wrong in `id`", "a number of its own"),
         ("commands", "review: false", "review: no",
          "its `review` is `no`", "`true` or `false`"),
         ("commands", "connectors: []", "connectors: none",

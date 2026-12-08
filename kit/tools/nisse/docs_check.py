@@ -89,6 +89,7 @@ LINK = re.compile(r"\[[^\]]*\]\(\s*(?:<([^>\n]*)>|([^)\s]+))[^)]*\)")
 SLOT = re.compile(r"\bTODO\b|(?i:\b(?:TBD|FIXME|XXX)\b)")
 ENTRY = re.compile(r"([a-z_]+):(?:\s+(.*))?$")
 ITEM = re.compile(r"\s+-\s+(.*)$")
+NUMBER = re.compile(r"[0-9]{1,9}")      # What int() reads, and no more.
 BY_HAND = re.compile(r"(?i)(?:^|[.;:]\s+)(?:to try )?by hand\.?\s*$")
 
 Finding = namedtuple("Finding", "file rule fix warning")
@@ -440,7 +441,7 @@ class Check:
             self.fail(file, rule, fix)
 
         def whole(word):
-            return isinstance(word, str) and word.isdigit()
+            return isinstance(word, str) and NUMBER.fullmatch(word)
 
         def text(word):
             return isinstance(word, str) and word != ""
@@ -509,7 +510,8 @@ class Check:
 
     def slices(self, fail, state, slices):
         valid = {
-            "id": str.isdigit, "kind": KINDS.__contains__, "title": bool,
+            "id": NUMBER.fullmatch, "kind": KINDS.__contains__,
+            "title": bool,
             "size": ["S", "M", "L"].__contains__,
             "state": ["todo", "landed", "deferred"].__contains__,
         }
@@ -521,7 +523,7 @@ class Check:
         for row in slices:
             wrong = [key for key in SLICE if not valid[key](row.get(key, ""))]
             wrong += [key for key in row if key not in [*SLICE, "phase"]]
-            if not row.get("phase", "0").isdigit():
+            if not NUMBER.fullmatch(row.get("phase", "0")):
                 wrong.append("phase")
             if wrong:
                 fail(f"slice {row.get('id', '?')} is wrong in "

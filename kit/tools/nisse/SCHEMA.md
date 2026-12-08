@@ -5,6 +5,10 @@ lines for a person, at most about 40. With it, it prints one JSON
 object in the form given here. This file grows with the kit: it is
 complete when the last subcommand is built.
 
+A subcommand that stops with exit code 2 before it has its answer
+gives `{"stopped": "<what went wrong>", "fix": "<what to do>"}`
+instead.
+
 ## Exit codes
 
 | Code | Means |
@@ -30,6 +34,7 @@ complete when the last subcommand is built.
                  "output": "/tmp/nisse-session_01/quick-check.txt"}}
 ```
 
+`docs` and `kit` hold every finding, however many were printed.
 `docs` holds warnings too; only a finding with `warning` false fails.
 `exit` is null when `docs/NISSE.md` names no quick check. `output` is
 the file that keeps all a failed quick check printed, outside the
@@ -56,15 +61,19 @@ say.
              "why": ["Should a day start at midnight?"],
              "holds": ["look-back"]}],
  "waiting": [{"module": "first-count",
-              "why": "commands is built first"}]}
+              "why": "commands is built first"}],
+ "unread": ["look-back"]}
 ```
 
 `phase` is the phase being built, and null once every slice has
 landed. `now` is the slice a run would start first and `next` the one
 after it has landed; each is null when there is none. `parked` lists
 a module that is parked, with its open questions, or that has a
-deferred slice. `waiting` gives every other module whose next slice
-cannot start yet.
+deferred slice. `waiting` gives every module whose next slice cannot
+start yet, those under `parked` among them, each with its reason.
+`unread` names each module whose doc cannot be read in full. Nothing
+is planned from such a doc, and `nisse check` says how to put it
+right.
 
 ## `nisse manifest --json`
 

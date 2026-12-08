@@ -25,6 +25,7 @@ import plan
 
 HOME = Path(__file__).resolve().parents[2]      # The folder the kit is in.
 INDEX = "docs/INDEX.md"
+LONG, WIDE = 44, 600        # The most lines printed, and the widest.
 
 
 def project(start=None):
@@ -55,7 +56,21 @@ def keep(name, text):
 
 
 def told(file, rule, fix):
-    return [f"{file}: {rule}.", f"  Fix: {fix}."]
+    return [f"{plan.clean(file)}: {rule}.", f"  Fix: {fix}."]
+
+
+def write(root, file, data, fix):
+    """Write a file only when it differs. Whether it was written, and
+    the lines to print when it cannot be."""
+    path = root / file
+    try:
+        written = not path.is_file() or path.read_bytes() != data
+        if written:
+            path.write_bytes(data)
+    except OSError as error:
+        return False, told(file, "it cannot be written "
+                           f"({error.strerror or error})", fix)
+    return written, []
 
 
 # nisse check
@@ -70,37 +85,54 @@ def check_kit(root):
     else:
         fix = (f"Run `{at}tools/nisse/nisse manifest` and commit "
                f"{at}{kit.MANIFEST}, once the change is one you meant")
-    return [{"file": at + file, "rule": rule, "fix": fix}
+    return [{"file": plan.clean(at + file), "rule": rule, "fix": fix}
             for file, rule in kit.verify(HOME)]
 
 
 def check_quick(root):
-    """The project's quick check. Only a failure's lines are passed on."""
-    settings, _ = plan.front(root / "docs" / "NISSE.md")
-    command = plan.word(settings.get("quick_check"))
+    """The project's quick check. Only a failure's lines are passed on.
+
+    What it prints goes to a file outside the checkout, never through a
+    pipe: a pipe would wait on anything the check left running.
+    """
+    setting = plan.front(root / "docs" / "NISSE.md")[0].get("quick_check")
+    command = plan.word(setting)
     result = {"command": command, "exit": None, "seconds": 0, "output": ""}
+    if setting and not command:
+        result["exit"] = 1
+        return result, told(
+            "docs/NISSE.md", "its `quick_check` is not one command",
+            "Write the command on the line, as `quick_check: make test`")
     if not command:
         return result, ["quick check: none. docs/NISSE.md names no "
                         "`quick_check`"]
     start = time.monotonic()
-    run = subprocess.run(
-        command, shell=True, cwd=root, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    try:
+        kept = open(scratch() / "quick-check.txt", "w+b")
+    except OSError:
+        kept = tempfile.TemporaryFile()
+    with kept:
+        run = subprocess.run(
+            command, shell=True, cwd=root, stdin=subprocess.DEVNULL,
+            stdout=kept, stderr=subprocess.STDOUT,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        kept.seek(max(0, kept.seek(0, os.SEEK_END) - 8000))
+        output = kept.read().decode("utf-8", "replace")
     result.update(exit=run.returncode,
                   seconds=round(time.monotonic() - start, 1))
+    whole = kept.name if isinstance(kept.name, str) else ""
     if not run.returncode:
+        if whole:
+            os.unlink(whole)
         return result, [f"quick check: ok, in {result['seconds']} s"]
-    output = run.stdout.decode("utf-8", "replace")
-    result["output"] = keep("quick-check.txt", output)
-    last = [line[:160] for line in output.splitlines() if line.strip()][-10:]
+    result["output"] = whole
+    last = [re.sub(r"[^\x20-\x7e\xa0-\uffff]", "?", line)[:160]
+            for line in output.splitlines() if line.strip()][-10:]
     return result, [
         f"quick check: `{command}` failed (exit {run.returncode}). "
         "Its last lines:", *(f"  {line}" for line in last),
         "  Fix: make it pass. It is the `quick_check` of docs/NISSE.md, "
-        "and CI runs it"
-        + (f". All it printed: {result['output']}" if result["output"]
-           else "") + "."]
+        "and CI runs it" + (f". All it printed: {whole}" * bool(whole)) + "."]
 
 
 def check(root):
@@ -108,6 +140,8 @@ def check(root):
     found = docs_check.check(root, index=plan.index)
     lines, code = docs_check.report(found, most=20)
     broken = check_kit(root)
+    cut = len(broken) > 5 or any(line.startswith("... and ")
+                                 for line in lines[-2:-1])
     lines += [f"{one['file']}: {one['rule']}." for one in broken[:5]]
     if len(broken) > 5:
         lines.append(f"... and {len(broken) - 5} more kit files.")
@@ -115,6 +149,11 @@ def check(root):
         lines.append(f"  Fix: {broken[0]['fix']}.")
     lines.append(f"kit: {len(broken)} to fix" if broken else
                  f"kit: ok, version {kit.version(HOME)}")
+    if cut:
+        kept = keep("check.txt", "\n".join(
+            docs_check.report(found, most=10 ** 6)[0]
+            + [f"{one['file']}: {one['rule']}." for one in broken]) + "\n")
+        lines += [f"Every finding: {kept}"] * bool(kept)
     quick, said = check_quick(root)
     failed = code or broken or quick["exit"]
     return 1 if failed else 0, lines + said, {
@@ -127,17 +166,16 @@ def check(root):
 
 def index(root):
     """Write docs/INDEX.md from the module docs and the shelf."""
-    file, text = root / INDEX, plan.index(root).encode("utf-8")
-    if not file.parent.is_dir():
+    if not (root / "docs").is_dir():
         return 1, told("docs", "the project's docs folder is not there",
                        "Run it in the project's folder. A project gets its "
                        "docs from start or adapt"), {
             "file": INDEX, "written": False}
-    written = not file.is_file() or file.read_bytes() != text
-    if written:
-        file.write_bytes(text)
-    return 0, [f"{INDEX}: " + ("written" if written else
-                               "already what the module docs say")], {
+    written, failed = write(
+        root, INDEX, plan.index(root).encode("utf-8"),
+        "Make the file one that can be written, and run it again")
+    return 2 if failed else 0, failed or [f"{INDEX}: " + (
+        "written" if written else "already what the module docs say")], {
         "file": INDEX, "written": written}
 
 
@@ -150,6 +188,9 @@ def status(root):
     def said(one):
         return plan.line(one).replace("`", "") if one else "nothing"
 
+    def names(some):
+        return plan.clean(", ".join(some))
+
     def form(one):
         return one and {"module": one.module, "slice": one.id,
                         "kind": one.kind, "title": one.title,
@@ -157,24 +198,31 @@ def status(root):
 
     built = sum(module.state == "built" for module in now.modules)
     held = now.held()
-    lines = [f"{now.name}: " + (
+    unread = [module.name for module in now.modules if module.unread]
+    waiting = {name: why for name, why in now.waiting.items()
+               if name not in [parked for parked, _, _ in held]}
+    lines = [f"{plan.clean(now.name)}: " + (
         "every slice has landed" if now.phase is None and now.modules
         else f"phase {now.phase}" if now.modules else "no module doc yet")
         + f". {built} of {len(now.modules)} modules built.",
         f"Now:  {said(now.now)}", f"Next: {said(now.next)}"]
     for name, what, holds in held[:8]:
-        lines.append(f"Parked: {name}: {'; '.join(what)}"
-                     + (f" (holds back {', '.join(holds)})" if holds else ""))
+        lines.append(plan.clean(f"Parked: {name}: {'; '.join(what)}")
+                     + (f" (holds back {names(holds)})" if holds else ""))
     if len(held) > 8:
         lines.append(f"... and {len(held) - 8} more parked.")
     if not held:
         lines.append("Parked: nothing")
-    if not now.now and now.waiting:
+    if unread:
+        lines.append(f"Cannot be read: {names(unread[:8])}"
+                     + (" and more" * (len(unread) > 8)) + ". `tools/nisse/"
+                     "nisse check` says how to put a doc right.")
+    if not now.now and waiting:
         lines.append("Nothing is ready:")
-        lines += [f"  {name}: {why}".replace("`", "")
-                  for name, why in list(now.waiting.items())[:8]]
-        if len(now.waiting) > 8:
-            lines.append(f"  ... and {len(now.waiting) - 8} more. "
+        lines += [plan.clean(f"  {name}: {why}").replace("`", "")
+                  for name, why in list(waiting.items())[:8]]
+        if len(waiting) > 8:
+            lines.append(f"  ... and {len(waiting) - 8} more. "
                          "`nisse status --json` lists them all.")
     return 0, lines, {
         "project": now.name, "phase": now.phase,
@@ -183,21 +231,27 @@ def status(root):
         "parked": [{"module": name, "why": what, "holds": holds}
                    for name, what, holds in held],
         "waiting": [{"module": name, "why": why.replace("`", "")}
-                    for name, why in now.waiting.items()]}
+                    for name, why in now.waiting.items()],
+        "unread": unread}
 
 
 # nisse manifest
 
 def manifest(root):
     """Write the kit's list of checksums, in the kit's own folder."""
-    file, text = HOME / kit.MANIFEST, kit.manifest(HOME).encode("utf-8")
-    written = not file.is_file() or file.read_bytes() != text
-    if written:
-        file.write_bytes(text)
+    fix = "Make the kit's files ones that can be read and written"
+    try:
+        text = kit.manifest(HOME, own=HOME != root).encode("utf-8")
+    except OSError as error:
+        text, failed = b"", told(error.filename or kit.MANIFEST, "it cannot "
+                                 f"be read ({error.strerror or error})", fix)
+    else:
+        written, failed = write(HOME, kit.MANIFEST, text, fix)
     count = len(text.splitlines())
-    return 0, [f"{kit.MANIFEST}: " + ("written" if written else
-                                      "already right") + f", {count} files"], {
-        "file": kit.MANIFEST, "written": written, "files": count}
+    return 2 if failed else 0, failed or [f"{kit.MANIFEST}: " + (
+        "written" if written else "already right") + f", {count} files"], {
+        "file": kit.MANIFEST, "written": not failed and written,
+        "files": count}
 
 
 COMMANDS = {
@@ -211,32 +265,48 @@ COMMANDS = {
 }
 
 
-def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    as_json = "--json" in args
-    args = [arg for arg in args if arg != "--json"]
-    if hasattr(sys.stdout, "reconfigure"):      # An odd file name prints.
-        sys.stdout.reconfigure(errors="replace")
+def run(args):
+    """The exit code, the lines to print, and the same as data."""
     usage = ["nisse <subcommand> [--json]"] + [
         f"  {name}: {what[1]}" for name, what in COMMANDS.items()]
     if not args or args[0] in ("help", "-h", "--help"):
-        print("\n".join(usage))
-        return 0 if args else 2
+        return 0 if args else 2, usage, {"subcommands": list(COMMANDS)}
     name, rest = args[0], args[1:]
     if name not in COMMANDS or rest:
-        print(f"nisse: `nisse {' '.join(args)}` is not in this kit, version "
-              f"{kit.version(HOME) or 'unknown'}.\n  Fix: run one of these. "
-              "A subcommand takes no argument but `--json`.")
-        print("\n".join(usage))
-        return 2
+        stopped = (f"`nisse {plan.clean(' '.join(args))}` is not in this "
+                   f"kit, version {kit.version(HOME) or 'unknown'}")
+        fix = ("Run one of these. A subcommand takes no argument but "
+               "`--json`")
+        return 2, [f"nisse: {stopped}.", f"  Fix: {fix}.", *usage], {
+            "stopped": stopped, "fix": fix}
     try:
-        code, lines, data = COMMANDS[name][0](project())
+        return COMMANDS[name][0](project())
     except Exception:       # A fault of the kit's own must still teach.
         kept = keep(f"{name}-fault.txt", traceback.format_exc())
-        print(f"nisse {name}: stopped on a fault in the kit, not in your "
-              f"work: {traceback.format_exc(limit=0).strip()}.\n  Fix: do "
-              "not work around it. Report it to the owner with the file "
-              f"that says where it stopped: {kept or 'it could not be kept'}.")
-        return 2
-    print(json.dumps(data) if as_json else "\n".join(lines))
+        stopped = ("stopped on a fault in the kit, not in your work: "
+                   + plan.clean(traceback.format_exc(limit=0).strip()))
+        fix = ("Do not work around it. Report it to the owner with the file "
+               "that says where it stopped: "
+               + (kept or "it could not be kept"))
+        return 2, [f"nisse {name}: {stopped}.", f"  Fix: {fix}."], {
+            "stopped": stopped, "fix": fix}
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in args
+    code, lines, data = run([arg for arg in args if arg != "--json"])
+    # However much there is to say, a screen is all that is printed.
+    lines = [line if len(line) <= WIDE else line[:WIDE] + " ..."
+             for line in "\n".join(lines).split("\n")]
+    if len(lines) > LONG:
+        lines[LONG - 1:] = [f"... and {len(lines) - LONG + 1} more lines. "
+                            "`--json` gives everything."]
+    try:
+        if hasattr(sys.stdout, "reconfigure"):  # An odd file name prints.
+            sys.stdout.reconfigure(errors="replace")
+        print(json.dumps(data) if as_json else "\n".join(lines))
+        sys.stdout.flush()
+    except OSError:         # Nobody is reading: that is no fault.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     return code

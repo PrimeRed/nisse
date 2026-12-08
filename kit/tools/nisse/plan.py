@@ -7,17 +7,18 @@ and the defects it took from the queue.
 """
 
 import copy
+import os
 import posixpath
 import re
 from collections import namedtuple
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import docs_check
 
 DESIGNED = ["designed", "approved", "building", "built"]
 SHELF = "docs/sources"
-LINK = re.compile(r"\]\(\s*<?([^)\s>]+)")
+NUMBER = re.compile(r"[0-9]{1,9}")
 
 Slice = namedtuple("Slice", "module id kind title size state phase")
 
@@ -33,23 +34,32 @@ def words(value):
 
 
 def whole(value, otherwise=0):
-    return int(value) if word(value).isdigit() else otherwise
+    return int(value) if NUMBER.fullmatch(word(value)) else otherwise
+
+
+def clean(text):
+    """Text fit for one line, whatever a file or a title was named."""
+    text = str(text).encode("utf-8", "replace").decode("utf-8")
+    return re.sub(r"[\x00-\x1f\x7f]", " ", text)
 
 
 def front(path):
-    """A doc's front matter and the text below it, however broken it is."""
+    """A doc's front matter, the text below it, and what could not be
+    read, however broken it is."""
     try:
+        if not path.is_file():
+            raise OSError(path)
         text = path.read_bytes().decode("utf-8", "replace")
     except (OSError, ValueError):
-        return {}, ""
-    fields, body, _ = docs_check.read(text)
-    return fields or {}, body
+        return {}, "", ["it cannot be read"]
+    fields, body, problems = docs_check.read(text)
+    return fields or {}, body, problems
 
 
 class Module:
     """One module doc, as far as it can be read."""
 
-    def __init__(self, name, file, fields, body):
+    def __init__(self, name, file, fields, body, problems=()):
         self.name, self.file, self.body = name, file, body
         self.state, self.kind = word(fields.get("state")), word(
             fields.get("kind"))
@@ -59,17 +69,31 @@ class Module:
         self.sources = words(fields.get("sources"))
         self.review = fields.get("review") == "true"
         rows = fields.get("slices")
+        rows = rows if isinstance(rows, list) else []
         self.slices = sorted(
             Slice(name, int(row["id"]), word(row.get("kind")),
                   word(row.get("title")), word(row.get("size")),
                   word(row.get("state")), whole(row.get("phase"), self.phase))
-            for row in (rows if isinstance(rows, list) else [])
-            if isinstance(row, dict) and word(row.get("id")).isdigit())
+            for row in rows if isinstance(row, dict)
+            and NUMBER.fullmatch(word(row.get("id"))))
+        # A doc that cannot be read in full is never planned from: what
+        # is missing would count as nothing left to build.
+        self.unread = bool(
+            problems or not rows or len(self.slices) != len(rows)
+            or self.state not in docs_check.STATES
+            or not NUMBER.fullmatch(word(fields.get("phase")))
+            or not NUMBER.fullmatch(word(fields.get("order")))
+            or any(one.kind not in docs_check.KINDS or one.state not in
+                   ("todo", "landed", "deferred") for one in self.slices))
 
     def first(self):
-        """The slice that comes next here: the first that has not landed."""
-        return next((one for one in self.slices if one.state != "landed"),
-                    None)
+        """The slice that comes next here: of those that have not landed,
+        the first by phase, then id. A module to be looked over offers
+        its design slice before any other."""
+        left = [one for one in self.slices if one.state != "landed"]
+        if self.review:
+            left = [one for one in left if one.kind == "design"] or left
+        return min(left, key=lambda one: (one.phase, one.id), default=None)
 
     def deferred(self):
         return [one for one in self.slices if one.state == "deferred"]
@@ -114,8 +138,9 @@ class Plan:
 
     `phase` is the one being built: the lowest with a slice that has
     not landed. `ready` is each module's next slice that could start
-    now, building before designing, then by phase, order, module name
-    and slice id. `waiting` gives every other module's reason.
+    now: building before designing, then by the slice's phase, then
+    the modules in their own order (phase, order, name), then slice
+    id. `waiting` gives every other module's reason.
     """
 
     def __init__(self, modules, name=""):
@@ -136,11 +161,26 @@ class Plan:
                 else:
                     self.ready.append(first)
         self.ready.sort(key=lambda one: (
-            one.kind == "design", one.phase, self.named[one.module].order,
-            one.module, one.id))
+            one.kind == "design", one.phase, self.named[one.module].phase,
+            self.named[one.module].order, one.module, one.id))
+
+    def loops(self, module):
+        """True when the module depends on itself, by whatever way."""
+        seen, left = set(), list(module.depends)
+        while left:
+            name = left.pop()
+            if name == module.name:
+                return True
+            if name not in seen and name in self.named:
+                seen.add(name)
+                left += self.named[name].depends
+        return False
 
     def why_not(self, module, first):
         """Why the module's next slice cannot start, or nothing."""
+        if module.unread:
+            return ("its doc cannot be read: `tools/nisse/nisse check` says "
+                    "how to put it right")
         if module.state == "parked":
             return "it is parked"
         if module.deferred():
@@ -149,8 +189,13 @@ class Plan:
         for name, other in others:
             if not other:
                 return f"it depends on `{name}`, which is not a module"
+            if other.unread:
+                return f"the doc of `{name}`, which it depends on, cannot " \
+                       "be read"
             if other.stuck():
                 return f"`{name}` holds it back: that module {other.stuck()}"
+        if self.loops(module):
+            return "it depends on itself, by way of what it depends on"
         if first.kind == "design":
             if module.state != "stub" and not module.review:
                 return (f"its state is `{module.state}`, and a design slice "
@@ -212,7 +257,7 @@ class Plan:
 def read(root):
     """The plan of the project at `root`."""
     root = Path(root)
-    settings, _ = front(root / "docs" / "NISSE.md")
+    settings = front(root / "docs" / "NISSE.md")[0]
     folder = (word(settings.get("module_docs")) or "docs/modules").strip("/")
     modules = []
     try:
@@ -229,7 +274,8 @@ def read(root):
 
 def line(one):
     """A slice in a line: `commands` 1: add and show (build, S)."""
-    return f"`{one.module}` {one.id}: {one.title} ({one.kind}, {one.size})"
+    return clean(f"`{one.module}` {one.id}: {one.title} ({one.kind}, "
+                 f"{one.size})")
 
 
 def shelf(root, plan):
@@ -243,12 +289,16 @@ def shelf(root, plan):
     found = {file: [] for file in files}
     for module in plan.modules:
         folder = posixpath.dirname(module.file)
+        prose = docs_check.blank(docs_check.SPAN, docs_check.blank(
+            docs_check.FENCE, module.body))
         aims = [source.lstrip("/") for source in module.sources]
-        aims += [link[1:] if link.startswith("/") else
-                 posixpath.join(folder, link)
-                 for link in LINK.findall(module.body)]
+        for link in docs_check.LINK.finditer(prose):
+            link = link.group(1) or link.group(2) or ""
+            aims.append(link[1:] if link.startswith("/") else
+                        posixpath.join(folder, link))
         for aim in aims:
-            file = posixpath.normpath(aim.split("#")[0].split("?")[0])
+            file = posixpath.normpath(
+                unquote(aim).split("#")[0].split("?")[0])
             if file in found and module.name not in found[file]:
                 found[file].append(module.name)
     return found
@@ -260,12 +310,12 @@ def index(root):
     plan = read(root)
 
     def cell(text):
-        return str(text).replace("|", "\\|")
+        return clean(text).replace("|", "\\|")
 
     def link(name, file):
         """A link from docs/INDEX.md to a file of the project."""
         there = posixpath.relpath(file, "docs")
-        return f"[`{cell(name or there)}`]({quote(there)})"
+        return f"[`{cell(name or there)}`]({quote(os.fsencode(there))})"
 
     lines = [
         "# Index", "",
@@ -300,8 +350,8 @@ def index(root):
               "## Parked", ""]
     held = plan.held()
     for name, what, holds in held:
-        back = ", ".join(f"`{other}`" for other in holds)
-        lines.append(f"- `{name}`: {'; '.join(what)}."
+        back = ", ".join(f"`{clean(other)}`" for other in holds)
+        lines.append(f"- `{clean(name)}`: {clean('; '.join(what))}."
                      + (f" It holds back {back}." if holds else ""))
     lines += ["None."] * (not held) + ["", "## The shelf", ""]
     files = shelf(root, plan)

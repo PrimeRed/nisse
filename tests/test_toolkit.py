@@ -13,7 +13,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -21,7 +23,7 @@ FIXTURE = REPO / "fixtures" / "structured"
 KIT = REPO / "kit"
 TOOLS = KIT / "tools" / "nisse"
 
-sys.dont_write_bytecode = True      # Nothing is left beside the kit.
+sys.dont_write_bytecode = True      # These tests leave no bytecode.
 sys.path.insert(0, str(TOOLS))
 import docs_check  # noqa: E402
 import kit  # noqa: E402
@@ -207,6 +209,59 @@ class Check(Installed):
         self.assertIn("line 150", whole)
         self.assertIn("the reason it failed", whole)
 
+    def test_what_a_failing_quick_check_prints_is_made_fit_to_show(self):
+        self.edit("docs/NISSE.md",
+                  "quick_check: python3 -m unittest discover -s tests -t .",
+                  "quick_check: \"printf 'a\\033[31mb\\n%0300d\\n' 7; "
+                  "read answer; (sleep 30 &) ; exit 3\"")
+        start = time.monotonic()
+        lines = self.nisse("check", code=1)
+        self.assertLess(time.monotonic() - start, 20)
+        self.assertIn("  a?[31mb", lines)
+        self.assertIn("  " + "0" * 160, lines)
+        self.assertRegex(lines[-4], r"failed \(exit 3\)\. Its last lines:$")
+
+    def test_a_quick_check_that_is_not_one_command_fails(self):
+        self.edit("docs/NISSE.md",
+                  "quick_check: python3 -m unittest discover -s tests -t .",
+                  "quick_check: [python3, -m, unittest]")
+        self.assert_teaches(self.nisse("check", code=1), "docs/NISSE.md",
+                            "its `quick_check` is not one command",
+                            "quick_check: make test")
+
+    def test_a_passing_quick_check_keeps_nothing(self):
+        self.nisse("check")
+        self.assertEqual(list(self.scratch.rglob("*.txt")), [])
+
+    def test_findings_too_many_to_print_are_kept_whole(self):
+        for module in ("commands", "first-count", "history", "look-back"):
+            self.edit(f"docs/modules/{module}.md", "## 6. Map", "## 6. Maps")
+            self.edit(f"docs/modules/{module}.md", "kind: ", "sort: ")
+        lines = self.nisse("check", code=1)
+        kept = Path(lines[-2].partition("Every finding: ")[2])
+        self.assertEqual(kept.parent.parent, self.scratch)
+        self.assertIn("docs/modules/look-back.md: its section \"Maps\"",
+                      kept.read_text(encoding="utf-8"))
+
+    def test_a_session_id_is_made_safe_for_a_folders_name(self):
+        self.write("tests/test_broken.py", "raise SystemExit('no')\n")
+        run = subprocess.run(
+            [sys.executable, str(self.root / "tools/nisse/nisse"), "check"],
+            cwd=self.root, capture_output=True, text=True,
+            env=dict(os.environ, TMPDIR=str(self.scratch),
+                     CLAUDE_CODE_REMOTE_SESSION_ID="../../up and/away"))
+        kept = Path(re.search(r"All it printed: (.+)\.$", run.stdout)[1])
+        self.assertEqual(kept.parent, self.scratch / "nisse-upandaway")
+
+    def test_with_nobody_reading_it_ends_quietly(self):
+        for sink in ("| true", "> /dev/full"):
+            if sink == "> /dev/full" and not os.path.exists("/dev/full"):
+                continue
+            run = subprocess.run(
+                f"{sys.executable} tools/nisse/nisse status {sink}",
+                shell=True, cwd=self.root, capture_output=True, text=True)
+            self.assertEqual(run.stderr, "", sink)
+
     def test_a_project_with_no_quick_check_is_told_so_and_passes(self):
         self.edit("docs/NISSE.md",
                   "quick_check: python3 -m unittest discover -s tests -t .",
@@ -242,6 +297,12 @@ class Check(Installed):
         self.assertEqual([one["file"] for one in said["kit"]],
                          ["tools/nisse/extra.py"])
         self.assertEqual(said["quick_check"]["exit"], 0)
+        (self.root / "tools/nisse/extra.py").unlink()
+        self.edit("docs/modules/commands.md", "kind: command",
+                  "approved: 2026-12-08\nkind: command")
+        said = json.loads(self.nisse("check", "--json")[0])
+        self.assertEqual((said["ok"], said["docs"], said["kit"]),
+                         (True, [], []))
 
 
 class Kit(Installed):
@@ -309,11 +370,99 @@ class Kit(Installed):
         count = len(listed.splitlines())
         for number in (count + 1, count + 2):
             self.assertIn(f"tools/nisse/MANIFEST: line {number} is not a "
-                          "checksum and a kit file.", lines)
+                          "checksum and a kit file, each file once.", lines)
         manifest.unlink()
         self.assert_teaches(self.nisse("check", code=1),
                             "tools/nisse/MANIFEST", "it is not there",
                             self.BACK)
+        manifest.write_bytes(b"\xff\xfe")
+        self.assert_teaches(self.nisse("check", code=1),
+                            "tools/nisse/MANIFEST", "cannot be read",
+                            self.BACK)
+
+    def test_each_line_of_the_list_is_one_file_once_from_the_project(self):
+        listed = (self.root / "tools" / "nisse" / "MANIFEST").read_text(
+            encoding="utf-8").split("\n")
+        wrong = "0" * 64 + listed[0][64:]
+        inside = str(self.root / "tools" / "nisse" / "VERSION")
+        for text, line in (
+                ("\n".join([wrong] + listed), 2),          # Named twice.
+                ("\n".join(listed[:-1] + [listed[1][:66] + inside, ""]), 8),
+                ("\r\n".join(listed), 1)):                 # Not sha256sum's.
+            self.write("tools/nisse/MANIFEST", text)
+            self.assertIn(f"tools/nisse/MANIFEST: line {line} is not a "
+                          "checksum and a kit file, each file once.",
+                          self.nisse("check", code=1))
+
+    def test_only_bytecode_in_its_own_folder_is_left_out_of_the_kit(self):
+        for file in ("tools/nisse/extra.pyc",
+                     "tools/nisse/__pycache__/extra.py",
+                     "tools/nisse/deep/down/extra.py"):
+            self.write(file, "")
+            self.assert_teaches(self.nisse("check", code=1), file,
+                                "MANIFEST does not list it", self.BACK)
+            (self.root / file).unlink()
+        os.symlink(self.root / "tally", self.root / "tools/nisse/json")
+        self.assert_teaches(self.nisse("check", code=1), "tools/nisse/json",
+                            "MANIFEST does not list it", self.BACK)
+
+    def test_a_project_whose_own_path_looks_like_bytecode_is_checked(self):
+        home = self.root.parent / "__pycache__" / "tally"
+        shutil.copytree(self.root, home)
+        (home / "tools" / "nisse" / "extra.py").write_text("")
+        self.assertIn("kit: 1 to fix", self.nisse(
+            "check", code=1, at=home,
+            command=home / "tools" / "nisse" / "nisse"))
+
+    def test_nothing_beside_the_kit_runs_but_its_own_source(self):
+        """Bytecode, and a module named like one of Python's own, are
+        not on the list, so they must not be what runs."""
+        tools = self.root / "tools" / "nisse"
+        loud = "raise SystemExit('this is not the kit')\n"
+        self.write("elsewhere/json.py", loud)
+        self.write("elsewhere/plan.py", loud)
+        import py_compile
+        py_compile.compile(str(self.root / "elsewhere" / "json.py"),
+                           cfile=str(tools / "json.pyc"), doraise=True)
+        source = (tools / "plan.py").stat()
+        (self.root / "elsewhere" / "plan.py").write_text(
+            loud + "#" * (source.st_size - len(loud) - 1) + "\n")
+        os.utime(self.root / "elsewhere" / "plan.py",
+                 ns=(source.st_mtime_ns, source.st_mtime_ns))
+        cached = tools / "__pycache__" / f"plan.{sys.implementation.cache_tag}.pyc"
+        py_compile.compile(str(self.root / "elsewhere" / "plan.py"),
+                           cfile=str(cached), doraise=True)
+        shutil.rmtree(self.root / "elsewhere")
+        self.assertEqual(self.nisse("status")[0],
+                         "Tally: phase 1. 1 of 5 modules built.")
+        self.assert_teaches(self.nisse("check", code=1),
+                            "tools/nisse/json.pyc",
+                            "MANIFEST does not list it", self.BACK)
+
+    def test_the_command_leaves_no_bytecode_anywhere(self):
+        self.nisse("check")
+        self.nisse("status")
+        self.assertEqual(list(self.root.rglob("__pycache__")), [])
+        self.assertEqual(list(self.root.rglob("*.pyc")), [])
+
+    def test_in_a_project_a_new_list_keeps_to_the_kits_own_files(self):
+        self.write(".claude/skills/nisse-helper/SKILL.md", "The kit's.\n")
+        self.write("tools/nisse/MANIFEST", kit.manifest(self.root))
+        self.write(".claude/skills/tally/SKILL.md", "The project's own.\n")
+        self.write(".claude/skills/nisse-helper/SKILL.md", "Upgraded.\n")
+        self.assertEqual(self.nisse("manifest"),
+                         ["tools/nisse/MANIFEST: written, 8 files"])
+        listed = (self.root / "tools/nisse/MANIFEST").read_text()
+        self.assertIn("  .claude/skills/nisse-helper/SKILL.md\n", listed)
+        self.assertNotIn("tally", listed)
+        self.nisse("check")
+
+    def test_a_version_is_two_or_three_numbers(self):
+        for text, good in (("1.2", True), ("1.2.3\n", True), ("1", False),
+                           ("1.2.3.4", False), ("v1.2", False),
+                           ("1.2 beta", False), ("", False)):
+            self.write("tools/nisse/VERSION", text)
+            self.assertEqual(kit.version(self.root), text.strip() * good)
 
     def test_in_the_nisses_own_repository_the_fix_is_a_new_list(self):
         home = self.root / "kit"
@@ -411,17 +560,27 @@ class Index(Installed):
             "| [`sources/first-plan.md`](sources/first-plan.md) | `store`, "
             "`commands`, `first-count`, `history`, `look-back` |\n"
             "| [`sources/notes/a week.md`](sources/notes/a%20week.md) | "
-            "nothing points to it |\n"
+            "`store` |\n"
             "| [`sources/old.md`](sources/old.md) | nothing points to it |\n"),
             self.read())
 
     def test_a_link_from_a_map_points_to_the_shelf_too(self):
         self.write("docs/sources/old.md", "# Old\n")
+        self.write("docs/sources/b c.md", "# B\n")
+        self.write("docs/sources/d.md", "# D\n")
         self.edit("docs/modules/store.md", "## 6. Map\n", "## 6. Map\n\n- "
-                  "Before: [the old notes](../sources/old.md#old), and "
-                  "[again](/docs/sources/old.md).\n")
+                  "Before: [the old notes](/docs/sources/old.md#old), and "
+                  "[more](<../sources/b c.md>), but not what stands in "
+                  "code: `[d](../sources/d.md)`.\n")
+        self.edit("docs/modules/history.md",
+                  "sources: [docs/sources/first-plan.md#looking-back]",
+                  "sources: [docs/sources/b%20c.md]")
         self.nisse("index")
         self.assertIn("| [`sources/old.md`](sources/old.md) | `store` |\n",
+                      self.read())
+        self.assertIn("(sources/b%20c.md) | `store`, `history` |\n",
+                      self.read())
+        self.assertIn("(sources/d.md) | nothing points to it |\n",
                       self.read())
 
     def test_an_empty_shelf_and_a_built_project_are_said_in_words(self):
@@ -452,10 +611,66 @@ class Index(Installed):
                    "  - {id: x}\n  - {id: 2, kind: [a]}\n---\n")
         (docs / "bytes.md").write_bytes(b"---\nstate: \xff\xfe\n---\n")
         (docs / "folder.md").mkdir()
+        self.write("docs/modules/README.md", "# How these docs are kept\n")
+        self.write("docs/modules/a|b.md", "---\nkind: a|b\n---\n")
         self.assertEqual(self.nisse("index"), ["docs/INDEX.md: written"])
         self.assertIn("| [`rows`](modules/rows.md) |  |  | 0 |  | 0 of 1 |",
                       self.read())
+        self.assertIn("| [`a\\|b`](modules/a%7Cb.md) | a\\|b |", self.read())
+        self.assertNotIn("README", self.read())
+        self.assertEqual(self.nisse("status")[4], "Cannot be read: a|b, "
+                         "bare, bytes, odd, rows. `tools/nisse/nisse check` "
+                         "says how to put a doc right.")
+
+    def test_a_doc_that_cannot_be_read_is_never_taken_as_done(self):
+        """What is missing from a broken doc must not count as nothing
+        left to build, or what depends on it would start too soon."""
+        text = (self.root / "docs/modules/commands.md").read_text()
+        for old, new in (
+                ("size: S, state: todo}\n", "size: S, state: todo\n"),
+                ("slices:\n", "slice:\n"), ("phase: 1", "phase: \u00b2"),
+                ("order: 2", "order: " + "9" * 5000),
+                ("{id: 1,", "{id: \u00b2,"), ("state: todo}", "state: done}"),
+                ("kind: build,", "kind: make,"),
+                ("state: approved", "state: ready"), ("---\n", "")):
+            self.assertIn(old, text)
+            self.write("docs/modules/commands.md", text.replace(old, new, 1))
+            said = json.loads(self.nisse("status", "--json")[0])
+            self.assertEqual(said["unread"], ["commands"], new)
+            self.assertIsNone(said["now"], new)
+            self.assertIn({"module": "first-count", "why": "the doc of "
+                           "commands, which it depends on, cannot be read"},
+                          said["waiting"], new)
+        os.chmod(self.root / "docs/modules/commands.md", 0)
+        if not os.access(self.root / "docs/modules/commands.md", os.R_OK):
+            self.assertEqual(json.loads(self.nisse(
+                "status", "--json")[0])["unread"], ["commands"])
+        self.nisse("index")
+
+    def test_names_that_are_not_text_or_not_one_line_still_give_an_index(
+            self):
+        shelf = os.fsencode(self.root / "docs" / "sources")
+        with open(shelf + b"/caf\xe9.md", "w"):
+            pass
+        with open(shelf + b"/two\nlines.md", "w"):
+            pass
+        with open(os.fsencode(self.root / "docs" / "modules")
+                  + b"/caf\xe9.md", "w"):
+            pass
+        self.assertEqual(self.nisse("index"), ["docs/INDEX.md: written"])
+        self.assertIn("| [`sources/caf?.md`](sources/caf%E9.md) | nothing "
+                      "points to it |\n", self.read())
+        self.assertIn("| [`sources/two lines.md`](sources/two%0Alines.md) | "
+                      "nothing", self.read())
         self.nisse("status")
+        self.nisse("check", code=1)
+
+    def test_an_index_that_cannot_be_written_stops_with_the_reason(self):
+        (self.root / "docs" / "INDEX.md").unlink()
+        (self.root / "docs" / "INDEX.md").mkdir()
+        lines = self.nisse("index", code=2)
+        self.assert_teaches(lines, "docs/INDEX.md", "it cannot be written",
+                            "run it again")
 
     def test_with_no_docs_folder_it_says_where_docs_come_from(self):
         shutil.rmtree(self.root / "docs")
@@ -492,7 +707,6 @@ class Status(Installed):
         self.park("commands")
         self.assertEqual(self.nisse("status")[4:], [
             "Nothing is ready:",
-            "  commands: it is parked",
             "  first-count: commands holds it back: that module is parked",
             "  history: commands holds it back: that module is parked",
             "  look-back: history is designed first"])
@@ -509,11 +723,60 @@ class Status(Installed):
         self.assertEqual(said["waiting"], [
             {"module": "first-count", "why": "commands is built first"},
             {"module": "look-back", "why": "history is designed first"}])
+        self.assertEqual(said["unread"], [])
 
     def test_the_project_is_found_from_a_folder_inside_it(self):
         self.on_a_branch()
         self.assertEqual(self.nisse("status", at=self.root / "tally")[0],
                          "Tally: phase 1. 1 of 5 modules built.")
+
+    def test_parked_modules_and_waiting_ones_are_cut_at_eight(self):
+        text = (self.root / "docs/modules/look-back.md").read_text()
+        for number in range(12):
+            self.write(f"docs/modules/more-{number:02}.md", text.replace(
+                "module: look-back", f"module: more-{number:02}"))
+        said = self.nisse("status")
+        self.assertEqual(len(said), 4)
+        self.edit("docs/modules/commands.md", "state: approved",
+                  "state: parked")
+        self.edit("docs/modules/history.md", "state: stub", "state: parked")
+        lines = self.nisse("status")
+        self.assertEqual(lines[5:7], [
+            "Nothing is ready:",
+            "  first-count: commands holds it back: that module is parked"])
+        self.assertEqual(lines[-1], "  ... and 6 more. `nisse status --json` "
+                         "lists them all.")
+        self.assertEqual(len(lines), 15)
+        said = json.loads(self.nisse("status", "--json")[0])
+        self.assertEqual([one["module"] for one in said["parked"]],
+                         ["commands", "history"])
+        self.assertEqual(len(said["waiting"]), 16)
+        for number in range(12):
+            self.edit(f"docs/modules/more-{number:02}.md", "state: stub",
+                      "state: parked")
+        lines = self.nisse("status")
+        self.assertEqual(sum(line.startswith("Parked: ") for line in lines),
+                         8)
+        self.assertIn("... and 6 more parked.", lines)
+
+    def test_a_module_being_built_is_not_counted_as_built(self):
+        self.edit("docs/modules/commands.md", "state: approved",
+                  "state: building")
+        self.assertEqual(self.nisse("status")[0],
+                         "Tally: phase 1. 1 of 5 modules built.")
+
+    def test_a_long_title_or_a_long_list_stays_one_screen(self):
+        self.edit("docs/modules/commands.md", "add and show", "add " * 5000)
+        self.assertLess(len("\n".join(self.nisse("status"))), 2000)
+        import cli
+        code, said = 0, []
+        with unittest.mock.patch.object(
+                cli, "run", lambda args: (1, ["a line"] * 400, {})), \
+                unittest.mock.patch("builtins.print", said.append):
+            code = cli.main(["check"])
+        self.assertEqual((code, len(said[0].split("\n"))), (1, 44))
+        self.assertEqual(said[0].split("\n")[-1], "... and 357 more lines. "
+                         "`--json` gives everything.")
 
     def test_a_folder_with_no_docs_is_no_trouble(self):
         shutil.rmtree(self.root / "docs")
@@ -544,7 +807,7 @@ class Command(Installed):
             lines = self.nisse(*args, code=2)
             self.assertEqual(lines[0], f"nisse: `nisse {' '.join(args)}` is "
                              "not in this kit, version 0.1.0.")
-            self.assertIn("  Fix: run one of these.", lines[1])
+            self.assertIn("  Fix: Run one of these.", lines[1])
             self.assertIn("  status: what is now and next, and what is "
                           "parked", lines)
 
@@ -557,6 +820,10 @@ class Command(Installed):
         kept = Path(re.search(r"where it stopped: (\S+)\.$", lines[-1])[1])
         self.assertEqual(kept.parent.parent, self.scratch)
         self.assertIn("Traceback", kept.read_text(encoding="utf-8"))
+        said = json.loads(self.nisse("status", "--json", code=2)[0])
+        self.assertEqual(sorted(said), ["fix", "stopped"])
+        said = json.loads(self.nisse("next", "--json", code=2)[0])
+        self.assertIn("`nisse next` is not in this kit", said["stopped"])
 
     def test_what_schema_md_shows_is_what_each_subcommand_gives(self):
         def shape(value):
@@ -572,6 +839,7 @@ class Command(Installed):
         self.assertEqual(sorted(shown),
                          ["check", "index", "manifest", "status"])
         self.park("history")
+        self.write("docs/modules/bare.md", "# No front matter\n")
         self.write("tools/nisse/extra.py", "")
         for name, example in shown.items():
             with self.subTest(name):
@@ -626,6 +894,55 @@ class Ready(unittest.TestCase):
             random.Random(seed).shuffle(modules)
             self.assertEqual(self.ready(*modules), want)
         self.assertEqual(self.plan.phase, 1)
+
+    def test_order_counts_before_name_and_a_modules_phase_before_both(self):
+        self.assertEqual(self.ready(
+            module("a", "approved", order=2), module("b", "approved", order=1),
+            module("c", "approved", order=1)), ["b 1", "c 1", "a 1"])
+        # Slices of one phase: the modules come in their own order.
+        self.assertEqual(self.ready(
+            module("a", "built", phase=1, slices=("build+",)),
+            module("b", "building", phase=1, order=2,
+                   slices=("build+", "build@2")),
+            module("c", "approved", phase=2, order=1)), ["b 2", "c 1"])
+        self.assertEqual(self.ready(
+            module("a", "approved", phase=1, order=5),
+            module("b", "approved", phase=2, order=1,
+                   slices=("build@1", "build"))), ["a 1", "b 1"])
+
+    def test_a_slices_own_phase_counts_before_its_modules(self):
+        self.assertEqual(self.ready(
+            module("a", "building", phase=1, slices=("build+", "build@3")),
+            module("b", "approved", phase=2)), ["b 1"])
+        self.assertEqual(self.plan.phase, 2)
+
+    def test_a_module_offers_its_slices_by_phase_then_by_id(self):
+        late = plan.Module("a", "docs/modules/a.md", {
+            "state": "approved", "phase": "1", "order": "1", "slices": [
+                {"id": "3", "kind": "build", "state": "todo"},
+                {"id": "1", "kind": "build", "state": "todo", "phase": "2"},
+                {"id": "2", "kind": "build", "state": "todo"}]}, "")
+        self.assertEqual([one.id for one in late.slices], [1, 2, 3])
+        self.assertEqual(late.first().id, 2)
+        self.assertFalse(late.unread)
+
+    def test_a_deferred_slice_keeps_its_phase_the_one_being_built(self):
+        self.ready(module("a", "building", slices=("build+", "build!")),
+                   module("b", "approved", phase=2))
+        self.assertEqual(self.plan.phase, 1)
+        self.assertEqual(self.waits("b"),
+                         "it is of phase 2, and phase 1 is not built yet")
+
+    def test_modules_that_depend_on_each_other_are_told_so(self):
+        self.assertEqual(self.ready(
+            module("a", "approved", depends=["c"]),
+            module("b", "approved", order=2, depends=["a"]),
+            module("c", "approved", order=3, depends=["b"]),
+            module("d", "approved", order=4, depends=["d"]),
+            module("e", "approved", order=5)), ["e 1"])
+        for name in "abcd":
+            self.assertEqual(self.waits(name), "it depends on itself, by "
+                             "way of what it depends on")
 
     def test_building_comes_before_designing(self):
         self.assertEqual(self.ready(
@@ -712,6 +1029,32 @@ class Ready(unittest.TestCase):
         self.assertEqual(self.ready(module(
             "a", "approved", review=True, slices=("design", "build"))),
             ["a 1"])
+        self.assertEqual(self.ready(module(
+            "a", "building", review=True,
+            slices=("build+", "build", "design"))), ["a 3"])
+        self.assertEqual(self.ready(module(
+            "a", "building", review=True, slices=("build+", "build"))), [])
+        self.assertEqual(self.waits("a"), "its design is looked over first "
+                         "(`review: true`)")
+        self.assertEqual(self.ready(
+            module("a", "stub", slices=("design", "build")),
+            module("b", "approved", order=2, review=True, depends=["a"],
+                   slices=("design", "build"))), ["a 1"])
+        self.assertEqual(self.waits("b"), "`a` is designed first")
+
+    def test_once_its_design_has_landed_a_module_is_no_longer_looked_over(
+            self):
+        self.ready(module("a", "approved", review=True,
+                          slices=("design", "build")))
+        self.assertEqual((self.plan.now.id, self.plan.next.id), (1, 2))
+
+    def test_a_question_with_its_answer_is_no_longer_open(self):
+        parked = plan.Module("a", "docs/modules/a.md", {}, (
+            "## 7. Open questions\n\n### One?\n\n- Yes (recommended)\n\n"
+            "Decided: Yes, by the owner, 2026-12-08\n\n### Two?\n\n- No\n\n"
+            "## 8. Built\n\n### Not a question\n"))
+        self.assertEqual(parked.questions(), ["Two?"])
+        self.assertTrue(parked.unread)
 
     def test_next_is_what_is_ready_first_once_now_has_landed(self):
         def step(*modules):

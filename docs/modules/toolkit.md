@@ -388,17 +388,19 @@ None.
 - **Slice 1, 8 December 2026.** `check`, `index`, `status` and
   `manifest`, with `SCHEMA.md` begun. The build settled:
   - The project is the nearest folder upward that git keeps. The
-    kit held to its checksums is the one running.
+    kit checked is the one running, from its source alone.
   - The phase being built is the lowest with a slice not landed. A
-    module offers its first such slice, and a build slice waits for
-    its own phase. "Now" is the first slice ready, and "next" the
-    first once that has landed.
-  - `check` tries all three steps and reports each. The list is in
-    `sha256sum`'s form. In a project only `tools/nisse/` must hold
-    nothing unlisted.
+    module offers its first such slice by phase, then id, and a
+    build slice waits for its own phase. Ready slices come by their
+    own phase, then their modules' order. "Next" is the first ready
+    once "now" has landed.
+  - Nothing is planned from a doc that cannot be read in full.
+  - `check` tries all three steps. The list is in `sha256sum`'s
+    form, and in a project only `tools/nisse/` must hold nothing
+    unlisted.
   - Left for slice 2, with the run issue: the run, the last landing
     and the reminder in `status`. For slice 3: the look over a
     `review: true` module with no design slice, and fix and garden
     slices.
 
-  Sized M: about 650 lines of code and 750 of tests.
+  Sized M: about 830 lines of code and 1,100 of tests.
