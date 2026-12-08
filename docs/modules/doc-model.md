@@ -79,7 +79,8 @@ somewhere else, anything too extensive to fit a module doc.
 ### The module doc
 
 Front matter, read by the scripts. It is a small fixed subset of
-YAML, so the kit can read it with no library:
+YAML, so the kit can read it with no library. Any value may stand in
+double quotes, as a slice's title does:
 
 ```yaml
 module: alarm
@@ -259,11 +260,16 @@ None.
   - how a slot is written, and what a stub's unwritten sections
     say (see Interface). Acceptance opens with "Draft." and Built
     with "Nothing yet.";
-  - the names of the settings in `docs/NISSE.md`;
+  - the names of the settings in `docs/NISSE.md` that start fills.
+    The ones for an adopted project's own format (acceptance 9)
+    come with slice 2;
   - `templates/RULES.md` arrives with the three doc rules that no
     check can enforce, and a defect line in the queue reads
     `- <module>: <what is wrong>`;
   - the optional documents (budgets, overview, glossary, legacy,
     patterns) have no template yet.
+
+  Left for slice 2: the template carries `connectors:`, and this
+  repository's own module docs do not have it yet.
 
   No figures: this repository is built by hand, outside a run.

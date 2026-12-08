@@ -3,9 +3,9 @@ name: "TODO: the name this project's nisse carries"
 setup: "TODO: the command that makes a fresh clone ready to work in"
 quick_check: "TODO: the quick check, run often while building"
 full_check: "TODO: the full check, exactly what CI runs"
-screenshot: ""
-sensitive: []
-sections: []
+screenshot: "TODO: the screenshot command, or leave it empty"
+sensitive: ["TODO: the sensitive paths, or leave the list empty"]
+extra_sections: []
 ---
 
 # The nisse's settings
@@ -18,7 +18,7 @@ run's issue, not here.
   the project has something to look at. Empty where it has not.
 - `sensitive`: the paths where a change is worth showing a coder,
   such as sign-in, payments, stored data and deletion.
-- `sections`: the extra sections this project's module docs use.
+- `extra_sections`: the extra sections this project's module docs use.
 
 ## Publishing
 

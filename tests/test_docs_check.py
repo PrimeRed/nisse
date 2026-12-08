@@ -18,7 +18,7 @@ MODULE_FIELDS = ["module", "state", "kind", "phase", "order", "depends",
                  "files", "sources", "connectors", "done_check", "review",
                  "slices"]
 SETTINGS_FIELDS = ["name", "setup", "quick_check", "full_check",
-                   "screenshot", "sensitive", "sections"]
+                   "screenshot", "sensitive", "extra_sections"]
 SECTIONS = ["Purpose", "Behaviour", "Interface", "Acceptance", "Decisions",
             "Map", "Open questions", "Built"]
 
@@ -26,7 +26,7 @@ FIELD = re.compile(r'^[a-z_]+: (\[.*\]|".*"|[a-z]+)$')
 SLICE = re.compile(r'^  - \{id: \d+, kind: [a-z]+, title: ".+", '
                    r'size: [SML], state: [a-z]+\}$')
 # Code is where the docs check does not look for placeholders.
-CODE = re.compile(r"^```.*?^```|`[^`\n]+`", re.M | re.S)
+CODE = re.compile(r"^```.*?^```|`[^`]+`", re.M | re.S)
 
 
 def read(name):
@@ -64,7 +64,7 @@ class Templates(unittest.TestCase):
     def test_the_settings_have_every_field_in_order(self):
         self.assertEqual(fields(read("NISSE.md")), SETTINGS_FIELDS)
 
-    def test_front_matter_stays_in_the_small_subset(self):
+    def test_front_matter_holds_lists_quoted_slots_and_plain_words(self):
         for name in ("module.md", "NISSE.md"):
             for line in front_matter(read(name)):
                 ok = (line == "slices:" or FIELD.match(line)

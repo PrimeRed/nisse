@@ -4,9 +4,9 @@ state: stub
 kind: "TODO: one of the project's own kinds"
 phase: "TODO: the number of its phase in docs/PLAN.md"
 order: "TODO: its place within the phase, a number"
-depends: []
+depends: ["TODO: the modules it builds on, or leave the list empty"]
 files: ["TODO: globs for the files it owns"]
-sources: []
+sources: ["TODO: its part of the shelf, or leave the list empty"]
 connectors: []
 done_check: "TODO: the one command that proves it, run by CI"
 review: false

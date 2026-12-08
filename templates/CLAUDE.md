@@ -30,6 +30,7 @@ prints the run, what is now and next, and what is parked.
   its readme in one. Read the one you are working on. Its Map says
   where else to look.
 - `docs/RULES.md`: the rules, each with the check that enforces it.
+  Read it before you change anything.
 - `docs/PLAN.md` and `docs/ARCHITECTURE.md`: the phases and the
   project-wide decisions; the components and the contract every
   module meets. Opened when a Map points there.
