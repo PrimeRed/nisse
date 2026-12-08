@@ -6,7 +6,7 @@ kind: tool
 phase: 1
 order: 2
 depends: [doc-model]
-files: [tools/nisse/**, tests/**]
+files: [kit/tools/nisse/**, tests/**]
 sources: []
 done_check: python3 -m unittest discover tests
 review: false
@@ -14,8 +14,8 @@ slices:
   - {id: 1, kind: build, title: "check, index, status, and the kit's own checksums", size: M, state: todo}
   - {id: 2, kind: build, title: "the run issue: run, log, park, blocked, answer", size: M, state: todo}
   - {id: 3, kind: build, title: "next and begin", size: M, state: todo}
-  - {id: 4, kind: build, title: "finish and land, on GitHub's REST API", size: M, state: todo}
-  - {id: 5, kind: build, title: "measure and report", size: M, state: todo}
+  - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: todo}
+  - {id: 5, kind: build, title: "measure, report, the medians at run close, and SCHEMA.md complete", size: M, state: todo}
   - {id: 6, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
 ---
 
@@ -112,8 +112,9 @@ slice, is not left alone by the settings, and:
   the current phase or the next, and the modules it depends on are at
   least `designed`;
 - **build, pin, release:** its module is `approved` or `building`,
-  not marked `review: true`, and the modules it depends on are
-  `built`;
+  not marked `review: true`, and the modules it depends on are built
+  through the current phase: every slice of theirs whose phase is at
+  or before the current one has landed;
 - **fix:** a defect line from `docs/QUEUE.md` that the run's settings
   took in, for a module that is `building` or `built`;
 - **garden:** always.

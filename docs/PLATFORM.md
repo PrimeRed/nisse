@@ -29,8 +29,8 @@ When a spike is run, its yes or no is recorded here with the date.
 | F12 | A message sent to a working session reaches it only when its turn ends | observed by the old nisse, 5 Dec 2026 | S11 |
 | F13 | One session can create another (with a repository, model, effort and title), message it, interrupt it, rename it, read its state and its events, and schedule a message to itself. It cannot see inside another session's container | observed (the tools exist in this session); behaviour to try | S11 |
 | F14 | A hook receives the path of its conversation's record on the local disk. Whether that holds in a cloud session, and whether a subagent's stop names the subagent, is not confirmed | documented for local sessions | S9, S10 |
-| F16 | A session cannot delete a branch on GitHub: both `git push --delete` and the REST call were refused with 403 | observed, 7 Dec 2026 | S2 |
 | F15 | A session probably cannot create a repository: creating one is an account-level write of the kind F9's proxy refuses. Not tried, so the owner creates repositories | expected, not tried | none |
+| F16 | A session cannot delete a branch on GitHub: both `git push --delete` and the REST call were refused with 403 | observed, 7 Dec 2026 | S2 |
 
 ## What these facts decided
 
@@ -53,3 +53,25 @@ When a spike is run, its yes or no is recorded here with the date.
 - **F14** decides how much `nisse measure` can count. If a helper
   cannot read its own record, the figures fall back to what is
   visible from outside.
+
+## Spike results
+
+Filled in as each spike in [`modules/trials.md`](modules/trials.md)
+is run. A fact above whose spike says yes changes from "to try" to
+"tried".
+
+| Spike | Result | Date | What it changed |
+|---|---|---|---|
+| S1 | not run | | |
+| S2 | not run | | |
+| S3 | not run | | |
+| S4 | not run (Phase 2) | | |
+| S5 | not run | | |
+| S6 | not run | | |
+| S7 | not run | | |
+| S8 | not run (at the first real limit) | | |
+| S9 | not run | | |
+| S10 | not run | | |
+| S11 | not run | | |
+| S12 | not run | | |
+| S13 | not run (small form now, full form in Phase 2) | | |

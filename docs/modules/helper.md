@@ -6,7 +6,7 @@ kind: kit
 phase: 2
 order: 1
 depends: [toolkit]
-files: [kit/.claude/**, tools/nisse/hooks/**, tests/test_hooks.py]
+files: [kit/.claude/**, kit/tools/nisse/hooks/**, tests/test_hooks.py]
 sources: []
 done_check: python3 -m unittest tests.test_hooks
 review: false

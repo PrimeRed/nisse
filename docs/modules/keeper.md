@@ -243,7 +243,7 @@ says what `main` now holds. Only the owner can ask for this.
 - Commit to the repository by hand. Its only pull requests are the
   ones `nisse run close` and `nisse answer` write.
 
-### Names (D10)
+### Names (D19)
 
 Each project has one name for its nisse, recorded in
 `docs/NISSE.md`. The owner picks it at setup, as a tap question: a

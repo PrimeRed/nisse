@@ -12,10 +12,13 @@ done_check: trial:spikes
 review: false
 slices:
   - {id: 1, kind: build, title: "the thirteen spikes", size: M, state: todo}
-  - {id: 2, kind: build, title: "the structured fixture and the Phase 2 trial", size: M, state: todo, phase: 2}
-  - {id: 3, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
-  - {id: 4, kind: build, title: "the idea, rough-plan and messy fixtures; the Phase 4 and 5 trials", size: M, state: todo, phase: 4}
-  - {id: 5, kind: build, title: "removal tests", size: S, state: todo, phase: 6}
+  - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: todo, phase: 1}
+  - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the Phase 2 trial", size: M, state: todo, phase: 2}
+  - {id: 4, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
+  - {id: 5, kind: build, title: "the idea and rough-plan fixtures; the Phase 4 trial", size: M, state: todo, phase: 4}
+  - {id: 6, kind: build, title: "the messy fixture; the Phase 5 trial", size: S, state: todo, phase: 5}
+  - {id: 7, kind: build, title: "the packaging test and the three real runs", size: M, state: todo, phase: 6}
+  - {id: 8, kind: build, title: "removal tests, after roll-out", size: S, state: todo, phase: 6}
 ---
 
 # trials: how the nisse is proved
@@ -33,16 +36,48 @@ their own checks.
 
 ### The spikes (Phase 0)
 
-Each is a small, real try on a throwaway repository with CI. The
-owner created it: `PrimeRed/nisse-test`, empty to begin with (F15). Each ends in a yes or a no,
-recorded in [`../PLATFORM.md`](../PLATFORM.md). A no changes the
-design before anything is built on it, in the way its last column
-says.
+Each is a small, real try on the throwaway repository
+`PrimeRed/nisse-test`, which the owner created empty (F15). Nothing
+in it needs keeping. The files pushed to it, and a short note per
+spike, are kept in `trials/spikes/` here.
+
+**Setting up.** The first step of S2 is to push a CI workflow to
+`nisse-test` that can be made to pass or fail on demand. Pushing a
+file under `.github/workflows/` may need a GitHub permission a
+session lacks. If it is refused, that is recorded as a no, and the
+owner adds the file in a browser, from the steps the session gives.
+The same goes for the `nisse-run` label if it cannot be made through
+the API.
+
+**The owner's old skill.** The account skill `nisse` from before
+this plan loads in every session, spike helpers included (F1). S1
+records whether it gets in the way. It stays until Phase 6; until
+then the new skills are tried from the test repository's own
+`.claude/skills/`, under names that start `nisse-next-`, so the two
+never share a name.
+
+**Recording.** Each result goes into the spike table at the end of
+[`../PLATFORM.md`](../PLATFORM.md): yes or no, the date, and what it
+changed.
+
+**When a spike says no.** The fallback in the last column is
+approved in advance: the session applies it to the design docs and
+says so in its report. A no with no fallback written (S7), or one
+whose fallback would change what the owner sees or does, is put to
+the owner as a tap question first.
+
+**What cannot be finished in an afternoon.** S4 needs a helper left
+idle for over an hour, S8 needs a real usage limit, and the full S13
+needs `nisse next`, which Phase 1 builds. So Phase 0 ends when the
+other ten have an answer and S13 has been tried in its small form.
+S4 is answered in Phase 2, S8 at the first real limit, and the full
+S13 in the Phase 2 comparison. Phase 1 can start meanwhile, because
+it involves no model.
 
 | # | Question | The design leans on it for | If no |
 |---|---|---|---|
-| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? | the kit | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
-| S2 | Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create, label and comment on an issue? (Deleting a branch is already known to fail, F16.) | `finish`, `land`, the run issue | the failing call is replaced or its feature dropped, call by call |
+| S1 | Does a helper started by `create_session` load the repository's `.claude` skill, reviewer and hooks? Does the account's old `nisse` skill trigger in it? | the kit | `nisse begin` prints the skill's text with the brief; the reviewer's instructions go in the call |
+| S2 | Can a session push a CI workflow file? Do the REST calls work through the cloud proxy: open a pull request, read check runs, merge with a commit guard, rerun failed jobs, update a branch, create, label and comment on an issue? (Deleting a branch is already known to fail, F16.) | `finish`, `land`, the run issue | the failing call is replaced or its feature dropped, call by call |
 | S3 | Does a CI result reach an idle keeper as an event, and how fast? | the wake | the 50-minute check-in is the only wake; shorten it while CI is running |
 | S4 | What does waking an idle helper cost inside the hour, and after it? | sending a red check back | past the hour, a fresh helper takes the fix |
 | S5 | Does a Stop hook block a helper in a cloud session, and does the session-start hook's output reach it? | the hooks | the keeper's `recover` is the only guard; `begin` prints the status |
@@ -53,7 +88,7 @@ says.
 | S10 | Does a SubagentStop hook fire for the reviewer, and say which subagent it was? | the review record | the helper writes the record itself; the review stays an aid, not a gate, as designed |
 | S11 | Can a keeper read a helper's state (working, idle, failed), message it when idle, and end it? | `next --helper`, `recover` | liveness is judged by the last push and the 50-minute check-in |
 | S12 | Is a pull-request event delivered to a keeper that did not open the pull request? | the wake | as S3 |
-| S13 | Can a scheduled task stand in for the keeper? Each firing starts a fresh session whose whole prompt is "run `nisse next` and do what it prints": it lands the last green pull request, then builds one slice itself. Does it push without a prompt, and can it switch its own task off when the run's count is reached? | whether a keeper conversation is needed at all | the keeper stays, as designed |
+| S13 | Can a scheduled task stand in for the keeper? In Phase 0, the small form: a one-time scheduled task starts a fresh session that pushes a commit and opens a pull request with no prompt, then switches its own task off. In Phase 2, the full form: each firing runs `nisse next`, lands the last green pull request, and builds one slice itself | whether a keeper conversation is needed at all | the keeper stays, as designed |
 
 One thing cannot be spiked: how cached reads count toward the
 subscription's limits is not documented and cannot be read from
@@ -76,7 +111,7 @@ real runs will show how many slices fit in a limit window.
 
 | Phase | Trial | Passes when |
 |---|---|---|
-| 1 | unit tests of the toolkit, on the structured fixture and recorded API responses | all green in CI, with no model involved |
+| 1 | unit tests of the toolkit, on the structured fixture and recorded API responses; then a walkthrough: `next`, `begin`, `finish` and `land` run in sequence on the fixture, as a run would | all green in this repository's CI, with no model involved |
 | 2 | a run on the structured fixture, with the keeper on the lighter model | three slices land unattended; one forced red is sent back and fixed; one helper ended from outside is recovered; two slices forced over a ceiling bring the analyst's pass, which names the cause; a second conversation takes over as keeper; every slice has its figures table. If S13 was a yes, the same three slices are run again with a scheduled task in place of the keeper, and the cost and the failures of the two are set side by side for the owner |
 | 3 | antikron adopted, then one module built by a run | adopt changes only what it says; the module lands; its cost per module is set beside the old nisse's rounds for a module of like size |
 | 4 | start, on the idea and rough-plan fixtures; then a first real small project | the rubric passes; the rough plan is on the shelf whole; the fresh-conversation test passes |

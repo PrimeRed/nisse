@@ -6,13 +6,13 @@ kind: format
 phase: 1
 order: 1
 depends: []
-files: [templates/**, tools/nisse/check.py, tests/test_check.py]
+files: [templates/**, kit/tools/nisse/docs_check.py, tests/test_docs_check.py, .github/workflows/**]
 sources: []
-done_check: python3 -m unittest tests.test_check
+done_check: python3 -m unittest tests.test_docs_check
 review: false
 slices:
-  - {id: 1, kind: build, title: "templates for the project documents and the module doc", size: S, state: todo}
-  - {id: 2, kind: build, title: "the docs check, with tests and teaching messages", size: M, state: todo}
+  - {id: 1, kind: build, title: "templates for the project documents and the module doc; this repository's CI", size: S, state: todo}
+  - {id: 2, kind: build, title: "the docs check, with tests, teaching messages and a project's own format", size: M, state: todo}
 ---
 
 # doc-model: the documents a project gets
@@ -102,6 +102,8 @@ slices:
   recorded result stands in for the command.
 - A slice's `kind` is design, build, fix, pin, garden or release (see
   [`helper`](helper.md)). A slice may carry its own `phase`.
+- `files` are globs. Where two modules' globs match the same file,
+  the more specific one owns it.
 - Sizes: S is up to about 150 changed lines, M up to about 400, L
   more. Start tries to split an L.
 
@@ -169,7 +171,8 @@ report says what is held and by what.
 
 - The templates: `templates/CLAUDE.md`, `templates/module.md`,
   `templates/NISSE.md` and the rest of the set, in the nisse
-  repository and copied into the kit.
+  repository. Start and adapt copy them into a project as its
+  first docs. They are not part of the kit.
 - `nisse check` and `nisse index` (see [`toolkit`](toolkit.md)).
 
 ## 4. Acceptance
@@ -194,6 +197,9 @@ report says what is held and by what.
    words inside code spans, and the state word `todo`, are not
    placeholders.
 8. `nisse check` SHALL change no file.
+9. WHEN `docs/NISSE.md` names a project's own section names, size
+   limits or doc folder, `nisse check` SHALL enforce those in place
+   of the defaults (for adopted projects, see [`adapt`](adapt.md)).
 
 Each is proved by a unit test on a fixture project.
 

@@ -192,13 +192,22 @@ module's doc.
 
 | Phase | What | Ends when |
 |---|---|---|
-| 0. Spikes | the thirteen platform checks in [`trials`](modules/trials.md), on a throwaway repository the owner creates | each has a yes or no, and any no has changed the design |
-| 1. The core | `doc-model` and the whole `toolkit`, with unit tests. This repository gets its own index and rules | every subcommand passes its tests on a fixture, with no model involved |
+| 0. Spikes | the platform checks in [`trials`](modules/trials.md), on the throwaway repository the owner created | ten have a yes or no and S13 has had its small try; any no has changed the design. S4, S8 and the full S13 are answered later (see trials) |
+| 1. The core | `doc-model` and `toolkit`, apart from their Phase 5 slices, with unit tests and this repository's CI | every Phase 1 subcommand passes its tests on the fixture, and the walkthrough runs them in sequence, with no model involved |
 | 2. A thin slice end to end | the `helper` kit and the `keeper` | on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
 | 3. Antikron, adopted | `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
 | 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
 | 6. Roll-out | the one-skill and three-skill packagings tested against each other; packaging; retiring the old skill | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
+
+The nisse's own build follows D21 through its trials: each phase's
+trial uses what that phase built the way a run would, so it is that
+phase's walkthrough.
+
+This repository is not itself run by the nisse. It is built by hand
+in ordinary sessions that push to `main`, one slice at a time, and
+its plan is kept larger than a project's would be. From the end of
+Phase 1 its CI runs `nisse check` on its own module docs.
 
 After roll-out, one part is switched off on a fixture every few
 months and after each new model, to see whether it still pays

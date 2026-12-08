@@ -12,7 +12,8 @@ and works from a phone, so:
 
 - every question to the owner is a tap question (never "1a, 2c");
 - plain words, short answers, no jargon without a gloss;
-- a change to what the plan says is asked of the owner first;
+- a change to what the plan says is asked of the owner first, apart
+  from the fallbacks the docs approve in advance (see Boundaries);
 - the throwaway repository for tests is `PrimeRed/nisse-test`.
   Nothing there needs to be kept.
 
@@ -32,6 +33,19 @@ that and nothing else.
 - `docs/RESEARCH.md`, `docs/IDEAS.md`: reference, opened when a doc
   points there.
 
+The code, as it is built:
+
+| Path | Holds | Owned by |
+|---|---|---|
+| `kit/` | exactly what is installed in a project, mirroring it: `kit/.claude/` and `kit/tools/nisse/`. A doc that names `tools/nisse/…` in a project means `kit/tools/nisse/…` here | toolkit, helper, doc-model |
+| `templates/` | a project's first docs, copied by start and adapt | doc-model |
+| `skills/nisse/`, `skills/nisse-start/`, `skills/nisse-adapt/` | the three skill parts, each in its own folder | keeper, start, adapt |
+| `tests/` | this repository's unit tests | the module each test is named for |
+| `fixtures/`, `trials/` | sample projects, recorded API responses, spike notes, trial write-ups | trials |
+| `.github/workflows/` | this repository's CI | doc-model |
+
+Each module doc's `files:` field is the exact list.
+
 ## How the docs are written
 
 - One home per fact. A decision lives in one table; other docs point
@@ -50,9 +64,15 @@ that and nothing else.
 - A cloud session cannot change repository settings or create
   repositories. Give the owner the steps for a browser instead.
 - Commit and push finished work to `main`. Open a pull request only
-  when asked.
+  when asked. This repository is built by hand, one slice at a time;
+  the nisse does not run it.
+- When a spike or a check says no: a fallback written in the docs is
+  approved in advance, so apply it and report it. Anything else that
+  changes the plan is a tap question to the owner first.
 
 ## Checks
 
-None exist yet. Phase 1 adds `tools/nisse/nisse check` and the unit
-tests, and this section will then name the exact commands.
+None exist yet. Phase 1's first slice adds this repository's CI,
+which runs `python3 -m unittest discover tests`, and later
+`kit/tools/nisse/nisse check` on these docs. This section will then
+name the exact commands.
