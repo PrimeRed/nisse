@@ -11,6 +11,9 @@ import re
 import docs_check
 
 AFFECTS = re.compile(r"(?i)\baffects:")
+# In a slice's line: a quoted text, which is passed over, or its state.
+STATE = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'"
+                   r"|(\bstate:[ \t]*)(\"[^\"]*\"|'[^']*'|[\w-]+)")
 NAME = re.compile(r"[\w.-]+")
 
 
@@ -54,8 +57,11 @@ def slice_state(text, number, state):
         except ValueError:
             held = None
         if isinstance(held, dict) and held.get("id") == str(number):
-            lines[at] = re.sub(r"(\bstate:[ \t]*)(\"[^\"]*\"|[\w-]+)",
-                               rf"\g<1>{state}", lines[at], count=1)
+            first = next((found for found in STATE.finditer(lines[at])
+                          if found[1]), None)
+            if first:
+                lines[at] = (lines[at][:first.start(2)] + state
+                             + lines[at][first.end(2):])
     return "\n".join(lines)
 
 

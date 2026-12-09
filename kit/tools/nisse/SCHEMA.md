@@ -273,6 +273,157 @@ is every line under the module doc's Acceptance heading, as written:
 the lines for a person leave them out, and say where they are, when
 there are more than 30.
 
+## `nisse finish --json`
+
+`nisse finish`, for a helper, as its last step, on the branch of its
+slice. In order, and stopping at the first that fails: the quick
+check and the full check that `docs/NISSE.md` names; the done-check
+of the slice's module, for a build, fix, pin or release slice, and
+of every other module whose files the diff touches; the doc updates,
+and then the docs check and the kit's checksums on what they leave.
+Then it commits what the checkout holds, pushes the branch, writes
+the evidence into the pull request's text and a `pr` entry into the
+run issue.
+
+```json
+{"finished": false, "slice": "commands-1", "pr": 12,
+ "url": "https://github.com/owner/tally/pull/12",
+ "branch": "nisse/commands-1", "step": "full check"}
+```
+
+Exit code 1. `step` is the one that failed: `quick check`,
+`full check`, `done-check` or `docs check`. Nothing was committed or
+pushed. A step that fails for the third time in one session defers
+the slice. That is exit code 2, with `stopped` and `fix` as for any
+stop, the `step`, and `diagnosis`: the lines to report. The count is
+kept outside the checkout, and it ends when a finish goes through.
+
+```json
+{"finished": true, "slice": "commands-1", "pr": 12,
+ "url": "https://github.com/owner/tally/pull/12",
+ "branch": "nisse/commands-1",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a", "again": false,
+ "logged": true, "state": "building", "review": ["store"],
+ "committed": true}
+```
+
+`commit` is the head it pushed. `state` is the module's state as the
+doc updates left it: `building` once a build slice has landed,
+`built` with the last slice, and after a design slice `approved`, or
+`designed` while an open question blocks the build. `review` names
+the modules it marked `review: true`: those that the lines the
+branch added to the module's doc name after `affects:`. `committed`
+is false when all the work was committed already. `again` is true
+when nothing was left to do: the commit was pushed and logged
+before. `logged` is false when no run is open: the work is pushed,
+and no entry names it. A slice that has landed on main meanwhile
+gives `{"finished": true, "slice": "commands-1", "landed": true}`.
+
+## `nisse land --json`
+
+`nisse land <pr> --me <session>`, for the run's keeper, once
+`nisse next` has said `land`. It merges the pull request of a slice
+only when all of this holds:
+
+- its head is the commit `finish` logged;
+- every check on that commit has ended, none failed, and one at
+  least passed;
+- a run of GitHub Actions behind those checks passed a step named
+  `nisse done-checks`;
+- the diff touches no protected path, and changes no module's
+  `done_check` but that of a design slice's own module;
+- the head leaves the slice as `landed` in its module's doc;
+- the branch holds all of main.
+
+The merge is a merge commit, guarded by the head commit. The
+keeper's checkout is not touched, and the branch is left for GitHub
+to delete.
+
+```json
+{"landed": true, "pr": 12, "slice": "commands-1",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "merged": "abc01230123abc0123abc0123abc0123abc0123a",
+ "already": false, "tests_removed": 0}
+```
+
+`commit` is the head that was checked, and `merged` the commit main
+got. `tests_removed` counts the lines the diff takes out of files
+that hold tests. `already` is true when the pull request was merged
+before: then nothing is merged, and the `landed` entry is written
+where the log lacks it.
+
+```json
+{"landed": false, "action": "wait", "why": "main has moved on since its checks ran, so its branch was brought up to date with main and its checks run again",
+ "wake": "2026-12-09T10:14:00Z", "minutes": 10, "pr": 12,
+ "slice": "commands-1",
+ "commit": "abc01230123abc0123abc0123abc0123abc0123a"}
+```
+
+Exit code 0. Main moved on and nothing conflicts, so GitHub merged
+main into the branch. `commit` is the new head. A `pr` entry now
+names it, so `nisse next` waits for its checks and then says `land`
+again.
+
+```json
+{"landed": false, "action": "next", "why": "its checks on 0123abc are still running",
+ "pr": 12, "slice": "commands-1"}
+```
+
+Exit code 1. Nothing was merged. The keeper runs `nisse next` again
+and does what it prints. This is the answer when the head is not the
+commit `finish` logged, when a check failed, still runs or is
+missing, when a commit was pushed while the gate looked, and when
+the pull request was closed without merging.
+
+```json
+{"landed": false, "action": "close", "reason": "pull request 12 of commands-1 changes CLAUDE.md, which only the owner's own conversations change, and sending a slice back is not built into this kit yet",
+ "instead_of": "send_back", "pr": 12, "slice": "commands-1"}
+```
+
+Exit code 1. Nothing was merged, and the run closes over it:
+`reason` is for `nisse run close` to write. `instead_of` is as for
+`nisse next`. It is `send_back` for a protected path, a changed
+`done_check`, a head that does not leave its slice `landed`, and a
+conflict with main. Two closes have no `instead_of`: no check ran
+the step `nisse done-checks`, which is a broken environment, and the
+diff has more files than GitHub lists.
+
+The protected paths are the folders `tools/nisse/`, `.claude/`,
+`.github/workflows/` and `docs/sources/`, and the files `CLAUDE.md`
+and `docs/NISSE.md`, each from the project's own folder and
+whatever the case of its letters.
+
+`nisse land <pr> --setup` is for start and adapt, with the owner
+present. It lands a change from any branch of the repository,
+protected paths too, through the same checks and the same guarded
+merge, and only while no run is open. It writes no entry, and gives
+no `slice`. Where the other form answers `next` it answers `retry`:
+put right what `why` names, and run it again.
+
+## `nisse done-checks --json`
+
+For CI, as a step of this name. It runs the done-check of every
+module whose `files` the diff against `origin/main` touches, each
+command once.
+
+```json
+{"ok": false, "every": false,
+ "ran": [{"module": "commands",
+          "command": "python3 -m unittest tests.test_commands",
+          "exit": 1, "seconds": 0.4,
+          "output": "/tmp/nisse-session_02/done-check-commands.txt"}],
+ "trials": []}
+```
+
+`ran` has one entry for each module checked. `output` is the file
+that holds all a failed command printed, and is empty for one that
+passed. `trials` names the modules whose `done_check` is
+`trial: <name>`, as `[{"module": "first-count", "trial": "a week of
+counting"}]`: a trial's write-up proves those, and nothing is run
+for them. `every` is true when the diff cannot be read, as in a
+clone with no `origin/main`: then every module that has files is
+checked. A touched module that names no `done_check` fails.
+
 ## `nisse manifest --json`
 
 ```json
@@ -343,19 +494,20 @@ started: commands-1, session session_02, title Tally-helper 1
 
 A slice is named by its module and its id, as `commands-1`, and in
 no other way: `commands-01` is refused. `pr` is
-a pull request's number and `cost` is in dollars; both are kept as
-numbers. Any other field is text on one line. `at` and `by` are not
-fields: they are when GitHub got the entry, and who wrote it.
+a pull request's number, `cost` is in dollars and `tests_removed`
+counts lines; all three are kept as numbers. Any other field is text
+on one line. `at` and `by` are not fields: they are when GitHub got
+the entry, and who wrote it.
 
 | Event | Written by | Names |
 |---|---|---|
 | `opened` | `nisse run open`, and nothing else | `keeper` |
 | `started` | the keeper, with `nisse log`, once the helper's session is started | `slice`, `session`, `title` |
-| `pr` | `nisse finish`, for each finished push | `slice`, `pr`, `commit`: the commit pushed, whole or its first seven characters at least |
+| `pr` | `nisse finish`, for each finished push. `nisse land` too, when it has GitHub bring the branch up to date with main | `slice`, `pr`, `commit`: the commit pushed, whole or its first seven characters at least. From `land`, `commit` is the head GitHub made, and `was` the head before it |
 | `flagged` | fixed when it is built | |
 | `sent_back` | fixed when it is built | |
 | `rerun` | fixed when it is built | |
-| `landed` | `nisse log` | `slice`, and what is known of `pr`, `commit` and `cost` |
+| `landed` | `nisse land`, for each merge. The keeper too, with `nisse log`, for what the helper cost | from `land`: `slice`, `pr`, `commit` (the head that was merged), `merged` (the commit main got) and `tests_removed`. From the keeper: `slice`, and what is known of `pr`, `commit` and `cost` |
 | `deferred` | fixed when it is built | |
 | `parked` | fixed when it is built | |
 | `blocked` | fixed when it is built | |

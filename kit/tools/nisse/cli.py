@@ -62,9 +62,9 @@ def done_checks(root):
                              if paths is None else paths)
     ran, trials, lines, _ = checks.done(root, modules, scratch())
     if paths is None:
-        lines.append("The diff against origin/main cannot be read, so every "
-                     "module that has files was checked. In CI, check out "
-                     "the whole history (`fetch-depth: 0`).")
+        lines.insert(0, "done-checks: the diff against origin/main cannot be "
+                     "read, so every module that has files is checked. In "
+                     "CI, check out the whole history (`fetch-depth: 0`).")
     failed = any(one["exit"] for one in ran)
     return 1 if failed else 0, lines, {
         "ok": not failed, "every": paths is None, "ran": ran,

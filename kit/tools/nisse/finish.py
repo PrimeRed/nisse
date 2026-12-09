@@ -211,11 +211,13 @@ def finish(root, args):
     head = repo.sha(root, "HEAD")
     if not repo.dirty(root) and head == pushed and logged(entries, asked,
                                                           head):
+        module = plan.read(root).named.get(there.module)
         return 0, [f"finish: done already. {asked} is pushed to pull "
                    f"request {pull['number']}, at {head[:7]}, and the run's "
                    "log names that commit. End your turn."], {
             "finished": True, **about, "commit": head, "again": True,
-            "logged": True}
+            "logged": True, "state": module.state if module else "",
+            "review": [], "committed": False}
     tries = Tries(asked)
     spent = tries.spent()
     if spent:

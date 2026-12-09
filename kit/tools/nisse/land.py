@@ -59,12 +59,10 @@ def tests_removed(files):
                if TESTS.search(one["path"]) or TESTS.search(one["was"]))
 
 
-def proofs_changed(root, base, head, one):
+def proofs_changed(before, after, one):
     """The modules whose done-check the diff changes, or whose doc it
     takes away. A design slice sets the done-check of its own module:
     outside that, the proof is not the builder's to change (D28)."""
-    before = plan.read(repo.At(root, base))
-    after = plan.read(repo.At(root, head))
     return [module.name for module in before.modules
             if getattr(after.named.get(module.name), "done_check",
                        None) != module.done_check
@@ -144,9 +142,10 @@ class Landing:
                 "commit": commit, "merged": into, "tests_removed": removed})
         return 0, [
             f"land: {self.what} " + (
-                "was merged already" if already else "is merged into main")
-            + f", as {into[:7]}. Its checks were green on {commit[:7]}"
-            + (", the commit `finish` logged." if self.one else ".")
+                f"was merged already, as {into[:7]}." if already else
+                f"is merged into main, as {into[:7]}. Its checks were green "
+                f"on {commit[:7]}" + (", the commit `finish` logged."
+                                      if self.one else "."))
             + (f" It takes {removed} line{'s' * (removed != 1)} out of the "
                "tests." * bool(removed))], {
             "landed": True, **self.about, "commit": commit, "merged": into,
@@ -210,12 +209,19 @@ class Landing:
                     + (f" and {len(kept) - 3} more" if len(kept) > 3 else "")
                     + ", which only the owner's own conversations change",
                     "send_back")
-            proofs = proofs_changed(self.root, base, head, self.one)
+            after = plan.read(repo.At(self.root, head))
+            proofs = proofs_changed(plan.read(repo.At(self.root, base)),
+                                    after, self.one)
             if proofs:
                 return self.close(
                     "changes the done-check of " + ", ".join(proofs[:3])
                     + ", which only that module's design may set",
                     "send_back")
+            there = after.slice(self.slice)
+            if not there or there.state != "landed":
+                return self.close(
+                    f"does not leave {self.slice} as `landed` in its "
+                    "module's doc, which `nisse finish` writes", "send_back")
         # 6. Main has moved on: the checks ran on what is no longer the
         # merge. Its branch is brought up to date, and they run again.
         if not repo.within(self.root, f"origin/{repo.MAIN}", head):
@@ -260,8 +266,11 @@ class Landing:
             if now["head"] != head:
                 return self.held("a commit was pushed to it after its "
                                  f"checks ran on {head[:7]}")
-            if now["conflicts"] is not False:
+            if now["conflicts"]:
                 return self.close("conflicts with main", "send_back")
+            if now["conflicts"] is None:
+                return self.held("GitHub has not said yet whether it "
+                                 "conflicts with main")
             raise
         why = ("main has moved on since its checks ran, so its branch was "
                "brought up to date with main and its checks run again")
