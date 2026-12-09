@@ -15,7 +15,7 @@ slices:
   - {id: 1, kind: build, title: "check, index, status, and the kit's own checksums", size: M, state: landed}
   - {id: 2, kind: build, title: "the run issue: run open and close, log", size: S, state: landed}
   - {id: 3, kind: build, title: "next and begin, for the plain path: start, land, wait, close", size: M, state: landed}
-  - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: todo}
+  - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: landed}
   - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: todo, phase: 2}
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: todo, phase: 2}
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
@@ -116,7 +116,7 @@ open pull requests, and prints exactly one action:
 | Action | When |
 |---|---|
 | `land` | the slice's pull request has a green run on its head commit, and `finish` logged that commit. A green run on the empty first commit lands nothing |
-| `send_back` | the pull request is red on its merits with attempts left, or conflicts with `main`. The reason and the failing lines are given |
+| `send_back` | the pull request is red on its merits with attempts left, conflicts with `main`, or is green with a diff that `land` refuses. The reason and the failing lines are given |
 | `rerun` | a red run that passed locally and has not been rerun yet |
 | `wait` | the helper is working, a CI run is in progress, or usage is at a limit. A wake time is given |
 | `recover` | the helper is idle, stuck or failed and left no finished push, park or blocked report. A fresh helper continues on the pushed branch. After two recoveries the slice is deferred |
@@ -170,10 +170,12 @@ detail to a task the first message gave. It cannot give the task
 
 In order, stopping at the first failure:
 
-1. the quick checks;
+1. what `land` refuses in a diff (its steps 3 and 4), said here
+   while the helper can still put it right; then the quick checks;
 2. the project's full check, which is exactly what CI runs;
 3. the module's done-check, whose command and last lines of output
-   are kept as evidence;
+   are kept as evidence. A design slice runs none: nothing is built
+   yet for it to prove;
 4. the doc updates: the slice becomes `landed`, the module's state
    moves on, `review: true` is set on modules listed under
    `affects:`, the index is regenerated, and the docs check runs;
@@ -186,7 +188,7 @@ In order, stopping at the first failure:
    entry naming the pushed commit goes to the run issue.
 
 It counts failed attempts in a file outside the checkout, named for
-the session (F19, F20). At the third failure
+the session (F19, F20). At the third failure in a row
 of the same step it prints "stop: defer this slice" with the
 diagnosis to report. That limit is enforced here, not shown to the
 helper in advance (R22).
@@ -194,7 +196,8 @@ helper in advance (R22).
 ### `nisse land`
 
 The keeper runs it from its own checkout of `main`, so a helper
-cannot change the gate it passes through.
+cannot change the gate it passes through. It lands only the commit
+`finish` logged, with docs that say the slice has landed.
 
 1. Finds the check runs on the pull request's head commit. Not all
    green: it prints the failures, one line each, and stops.
@@ -202,9 +205,10 @@ cannot change the gate it passes through.
    unchecked. Nothing merges unchecked.
 3. **Protected paths.** The diff may not touch `tools/nisse/`,
    `.claude/`, `CLAUDE.md`, `.github/workflows/`, `docs/sources/` or
-   `docs/NISSE.md`. Those change only with the owner present,
-   through start or adapt, which land with `nisse land --setup`.
-   That form refuses to work while a run is open.
+   `docs/NISSE.md`. `.claude/` and `CLAUDE.md` count in every
+   folder. Those change only with the owner present, through start
+   or adapt, which land with `nisse land --setup`. That form refuses
+   to work while a run is open.
 4. **The proof is the design's** (D28). Outside a design slice, the
    diff may not change a module's `done_check`. A builder who finds
    the command wrong parks the module with the change as the
@@ -214,8 +218,8 @@ cannot change the gate it passes through.
    done-check of every module whose files the diff touches. `land`
    finds that step by its name in the green run.
 6. `main` has moved and the branch conflicts: `send_back`. It has
-   moved without conflict: it updates the branch through the API and
-   prints `wait`.
+   moved without conflict: it updates the branch through the API,
+   logs the new head commit as the finished one, and prints `wait`.
 7. Merges with the head commit's hash as a guard, so a commit pushed
    after the checks ran cannot be merged. It leaves the branch: a
    session cannot delete one (F16). GitHub deletes it instead, once
@@ -310,17 +314,21 @@ when the last slice lands.
    usage state, `nisse next` SHALL print exactly one action. No
    state SHALL lead to `wait` with no wake time.
 4. WHEN `--me` is not the keeper the run issue names, `nisse next`
-   and `nisse land` SHALL refuse.
+   and `nisse land` SHALL refuse. Proved by `tests.test_toolkit.Next`
+   and `tests.test_landing.Land`.
 5. WHEN the head commit of a pull request has changed since its
-   checks ran, `nisse land` SHALL refuse to merge.
+   checks ran, `nisse land` SHALL refuse to merge. Proved by
+   `tests.test_landing.Land`.
 6. WHEN no check run exists for the head commit, `nisse land` SHALL
-   NOT merge.
+   NOT merge. Proved by `tests.test_landing.Land`.
 7. WHEN a diff touches a protected path, `nisse land` SHALL refuse
-   unless called with `--setup` and no run is open.
+   unless called with `--setup` and no run is open. Proved by
+   `tests.test_landing.Land` and `tests.test_landing.Setup`.
 8. WHEN the full check fails, `nisse finish` SHALL NOT commit or
-   push.
+   push. Proved by `tests.test_landing.Finish`.
 9. WHEN run twice with nothing changed, `nisse finish` and
-   `nisse land` SHALL do nothing more the second time.
+   `nisse land` SHALL do nothing more the second time. Proved by
+   `tests.test_landing.Finish` and `tests.test_landing.Land`.
 10. WHEN a kit file differs from its checksum, `nisse check` SHALL
     fail and name the file. Proved by `tests.test_toolkit.Kit`.
 11. WHEN `nisse revert` is run for a closed run, `main` SHALL end
@@ -335,7 +343,8 @@ when the last slice lands.
 14. No subcommand SHALL call GitHub's GraphQL API or change a
     repository's settings.
 15. WHEN a diff from a slice that is not a design slice changes a
-    module's `done_check`, `nisse land` SHALL refuse.
+    module's `done_check`, `nisse land` SHALL refuse. Proved by
+    `tests.test_landing.Land`.
 16. WHEN a run-issue entry was written by an author who cannot
     write to the repository, every subcommand SHALL ignore it.
 17. WHEN the run issue is closed by hand or holds a `stop` entry,
@@ -384,7 +393,16 @@ recorded API responses. No model is needed to test the toolkit.
 
 ## 7. Open questions
 
-None.
+### May a build slice change which accounts its module's helpers use?
+
+- No, `land` refuses it (recommended): `connectors:` is the owner's
+  leave, given in the design, as the done-check is the design's
+  (D28).
+- Yes, as now: the next helper of the module is told it may use
+  whatever the field then names.
+- Blocks the build: no
+- Can be undone: yes
+- Decides: the owner
 
 ## 8. Built
 
@@ -444,6 +462,41 @@ None.
     that has lifted (S8).
 
   Sized M: about 880 lines of code, 1,740 of tests.
+- **Slice 4, 9 December 2026.** `finish`, `land` and `done-checks`,
+  and the Phase 1 walkthrough, in `tests/test_walkthrough.py`.
+  `SCHEMA.md` holds their forms. The build settled:
+  - `finish` first asks of the helper's own diff what `land` would
+    refuse. A step's failures count in a row: a pass sets them back.
+    A done-check that names a trial is never run as a command.
+  - `finish` finds the modules to look over on an `affects:` line of
+    the slice's entry under Built, as `affects: history, look-back`.
+    A name that is no other module stops it.
+  - `nisse log` writes no `pr` entry any more: `finish` does. `land`
+    writes the `landed` entry, and the keeper adds the cost to it
+    with `nisse log landed`.
+  - `land` reads the diff with git, from the head commit back to
+    where the branch left main.
+  - `next` asks the gate before it says `land`. A green pull request
+    that the gate refuses closes the run, until `send_back` is
+    built.
+  - When main has moved, the commit GitHub makes is a merge of the
+    finished commit with main, and `land` takes no other for it.
+    The checks run again on it before it lands.
+  - Whether a session loads `CLAUDE.md` or `.claude/` from a folder
+    further down has not been tried. They are protected there too.
+  - A changed path counts for the module that owns it on the branch
+    and for the one that owned it where the branch left main. So a
+    branch cannot take a file out of its module's done-check by
+    rewriting `files:`.
+  - `--setup` lifts the rules about the diff and about `finish`. It
+    keeps the green checks and the two steps of CI.
+  - `begin` tells a slice still to build by main's docs: on its own
+    branch a finished slice says `landed` already.
+  - Left for slice 7, with its two marks: the count of test lines a
+    diff removed, in step 8 of `land`. The three serve D24, an
+    extra (D26).
+
+  Sized M: about 1,090 lines of code, 1,610 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

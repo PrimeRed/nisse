@@ -1,0 +1,1351 @@
+"""toolkit: `nisse finish`, `nisse land` and `nisse done-checks`.
+
+A helper finishes a slice of Tally in a clone of its own, and the
+keeper lands it from its checkout of main. GitHub is the stand-in of
+`test_toolkit`: a bare repository for its git, `fake_gh.py` for its
+REST API.
+"""
+
+import json
+import re
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_toolkit as base  # noqa: E402
+import finish  # noqa: E402
+import land  # noqa: E402
+import plan  # noqa: E402
+
+KEEPER = ("--me", "session_keeper")
+CODE = '''"""commands: what a person types. See docs/modules/commands.md."""
+
+
+def main(argv, out, err, env):
+    """Not understood, so far."""
+    err.write("Try: add <name> [<n>], remove <name> [<n>], show or reset\\n")
+    return 2
+'''
+TESTS = '''import io
+import unittest
+
+from tally import commands
+
+
+class Commands(unittest.TestCase):
+
+    def test_what_is_not_understood_changes_nothing(self):
+        err = io.StringIO()
+        self.assertEqual(commands.main(["dance"], io.StringIO(), err, {}), 2)
+        self.assertTrue(err.getvalue().startswith("Try: add"))
+'''
+FAILING = '''import unittest
+
+
+class NotYet(unittest.TestCase):
+
+    def test_it_is_not_built(self):
+        self.fail("the walkthrough is not built")
+'''
+BUILT = """## 8. Built
+
+- **Slice 1.** The `Try:` line, for what is not understood.
+"""
+END = ("  End your turn now. Send nothing to anyone: the run's keeper sees "
+       "the pull request's checks by itself.")
+DEFER = ("Do not try again, and do not work around it. Commit what you have "
+         "and push it to the slice's branch with `git push origin HEAD`, so "
+         "that it is kept. Then say as your last message which step failed "
+         "and what it printed, and end your turn")
+OWNERS = ("the kit (tools/nisse/ and .claude/), CLAUDE.md, the CI workflows "
+          "(.github/workflows/), the shelf (docs/sources/) and docs/NISSE.md "
+          "change only with the owner present, through start or adapt")
+ASK_NEXT = ("Do not merge it by hand. Run `tools/nisse/nisse next` again, "
+            "and do what it prints")
+QUICK = "python3 -m unittest discover -s tests -t ."
+FULL = "python3 -m unittest discover"
+PROOF = "python3 -m unittest tests.test_commands"
+
+
+def timed(lines):
+    """Lines with the seconds a check took left out."""
+    return [re.sub(r", in [\d.]+ s$", ", in 0 s", line) for line in lines]
+
+
+class OnASlice(base.InARun):
+    """A helper on its slice's branch, in a clone of its own, with the
+    slice built and nothing committed. The keeper is on main."""
+
+    SLICE = "commands-1"
+
+    def setUp(self):
+        super().setUp()
+        self.number = self.opened(self.SLICE)
+        self.branch = f"nisse/{self.SLICE}"
+        self.work = self.clone()
+        self.helper("begin", self.SLICE)
+        self.build()
+        self.github(calls=[], sent=[])
+
+    def helper(self, *args, code=0, me="session_h1"):
+        """The command as the helper runs it: in its own session, from
+        the kit of its own checkout."""
+        self.session(me)
+        try:
+            return self.nisse(*args, code=code, at=self.work,
+                              command=self.work / "tools" / "nisse" / "nisse")
+        finally:
+            self.session("session_test")
+
+    def put(self, file, text):
+        (self.work / file).parent.mkdir(parents=True, exist_ok=True)
+        (self.work / file).write_text(text, encoding="utf-8")
+
+    def swap(self, file, old, new):
+        text = (self.work / file).read_text(encoding="utf-8")
+        self.assertIn(old, text, file)
+        self.put(file, text.replace(old, new, 1))
+
+    def build(self):
+        """The slice's work: the code, its tests, and its entry under
+        Built."""
+        self.put("tally/commands.py", CODE)
+        self.put("tests/test_commands.py", TESTS)
+        text = (self.work / "docs/modules/commands.md").read_text()
+        self.put("docs/modules/commands.md",
+                 text[:text.index("## 8. Built")] + BUILT)
+
+    def finish(self, code=0, **more):
+        return self.helper("finish", code=code, **more)
+
+    def told(self, code=0):
+        return json.loads(self.helper("finish", "--json", code=code)[0])
+
+    def head(self):
+        return self.at(f"refs/heads/{self.branch}")
+
+    def main(self):
+        return self.at("refs/heads/main")
+
+    def entries(self, event=None):
+        """The run's log, as the entries written into it."""
+        found = [json.loads(re.search(r"```json\n(.*)\n```", body)[1])
+                 for body in self.bodies(7)]
+        return [one for one in found if event in (None, one["event"])]
+
+    def pull(self, **change):
+        """The slice's pull request as GitHub holds it, changed where
+        asked."""
+        pulls = self.held("pulls")
+        one = next(one for one in pulls if one["number"] == self.number)
+        if change:
+            one.update(change)
+            self.github(pulls=pulls)
+        return one
+
+    def by_hand(self, file, text, logged=True):
+        """A commit pushed to the slice's branch without `finish`, and
+        logged as if `finish` had made it. Gives the commit."""
+        made = self.commit(self.work, file, text, push=self.branch)
+        if logged:
+            self.log({"event": "pr", "slice": self.SLICE, "commit": made,
+                      "pr": self.number}, at=0)
+        return made
+
+    def finished(self, *runs):
+        """The slice finished and its checks ended. Gives the commit."""
+        self.finish()
+        made = self.head()
+        self.checks(made, *(runs or [base.GREEN]))
+        self.github(calls=[], sent=[])
+        return made
+
+    def land(self, *args, code=0, number=None):
+        return self.nisse("land", str(number or self.number),
+                          *(args or KEEPER), code=code)
+
+    def take_in_main(self):
+        """The helper's branch takes in main, around its work in hand."""
+        self.git("stash", "-q", "-u", at=self.work)
+        self.git("fetch", "-q", "origin", at=self.work)
+        self.git("merge", "-q", "origin/main", at=self.work)
+        self.git("stash", "pop", "-q", at=self.work)
+
+    def close_the_run(self):
+        self.github(issues=[dict(one, state="closed", closed_at=base.now())
+                            for one in self.held("issues")])
+
+
+class Finish(OnASlice):
+    """What a helper runs when its slice is built."""
+
+    def test_it_checks_writes_the_docs_and_pushes_one_commit(self):
+        first = self.head()
+        said = self.finish()
+        made = self.head()
+        self.assertEqual(timed(said), [
+            "quick check: ok, in 0 s", "full check: ok, in 0 s",
+            "done-check: ok, in 0 s",
+            "docs: `commands` 1 is landed and `commands` is building. "
+            "docs/INDEX.md is written.", "docs check: ok",
+            f"finish: {made[:7]} is pushed, in pull request {self.number}, "
+            "and logged in the run's issue 7. "
+            f"https://github.com/tally/tally/pull/{self.number}", END])
+        # One commit on top of the branch's first, with all of it.
+        self.assertEqual(self.at(f"{made}^"), first)
+        self.assertEqual(self.at("HEAD", self.work), made)
+        self.assertEqual(self.git("status", "--porcelain", at=self.work), "")
+        self.assertEqual(
+            self.git("log", "-1", "--format=%B", at=self.work).strip(),
+            "commands 1: add and show\n\nFinished with `tools/nisse/nisse "
+            "finish`: the checks passed on this work.")
+        self.assertEqual(self.git(
+            "diff", "--name-only", first, made, at=self.work).split(), [
+            "docs/INDEX.md", "docs/modules/commands.md", "tally/commands.py",
+            "tests/test_commands.py"])
+        # The docs say what has landed, and nothing else in them moved.
+        was = (self.root / "docs/modules/commands.md").read_text()
+        now = (self.work / "docs/modules/commands.md").read_text()
+        self.assertEqual(now, was[:was.index("## 8. Built")].replace(
+            "state: approved", "state: building").replace(
+            "add and show\", size: S, state: todo",
+            "add and show\", size: S, state: landed") + BUILT)
+        index = (self.work / "docs/INDEX.md").read_text()
+        self.assertIn("| command | building | 1 | `store` | 1 of 2 |", index)
+        self.assertIn("## Now\n\n`commands` 2: remove and reset", index)
+        # The log names the push, once.
+        self.assertEqual(self.entries("pr"), [{
+            "event": "pr", "slice": "commands-1", "pr": self.number,
+            "commit": made}])
+        self.assertEqual(self.writes(), [
+            f"PATCH /pulls/{self.number}", "POST /issues/7/comments"])
+
+    def test_the_pull_request_holds_what_it_found(self):
+        self.finish()
+        body = self.pull()["body"]
+        opening = base.OPENS[:-len(base.FOOT)]
+        self.assertTrue(body.startswith(opening + "\n\n<!-- nisse finish -->"
+                                        "\n## What `nisse finish` found\n"))
+        self.assertTrue(body.endswith(base.FOOT))
+        self.assertEqual(body.count(base.FOOT), 1)
+        found = body[len(opening):-len(base.FOOT)].split("\n")
+        self.assertEqual(found[5:10], [
+            f"On the work of the commit {self.head()}, before it was "
+            "pushed:", "", f"- quick check: passed, `{QUICK}`",
+            f"- full check: passed, `{FULL}`",
+            f"- done-check: passed, `{PROOF}`"])
+        # The done-check's last lines are its evidence.
+        self.assertEqual(found[10:12], ["", "  ```text"])
+        self.assertRegex(found[-5], r"^  Ran 1 test in [\d.]+s$")
+        self.assertEqual(found[-4:], [
+            "  OK", "  ```", "", "`commands` 1 is landed and `commands` is "
+            "building."])
+
+    def test_as_json_it_gives_the_commit_and_each_check(self):
+        said = self.told()
+        self.assertEqual(
+            {key: value for key, value in said.items() if key != "checks"},
+            {"slice": "commands-1", "branch": "nisse/commands-1",
+             "pr": self.number, "commit": self.head(), "pushed": True,
+             "logged": True, "state": "building", "review": [],
+             "url": f"https://github.com/tally/tally/pull/{self.number}"})
+        self.assertEqual(
+            [(one["step"], one["command"], one["exit"], one["output"])
+             for one in said["checks"]],
+            [("quick check", QUICK, 0, ""), ("full check", FULL, 0, ""),
+             ("done-check", PROOF, 0, "")])
+        self.assertEqual(sorted(said["checks"][0]), [
+            "command", "exit", "output", "seconds", "step"])
+
+    def nothing_was_kept(self, first):
+        """Nothing was committed, pushed or written to GitHub."""
+        self.assertEqual((self.head(), self.at("HEAD", self.work)),
+                         (first, first))
+        self.assertEqual(self.writes(), [])
+
+    def test_a_failed_full_check_commits_and_pushes_nothing(self):
+        """8. A full check that fails stops it."""
+        first = self.head()
+        self.put("test_whole.py", FAILING)
+        said = self.finish(code=1)
+        self.assertEqual(timed(said[:1]), ["quick check: ok, in 0 s"])
+        self.assertEqual(said[1], f"full check: `{FULL}` failed (exit 1). "
+                         "Its last lines:")
+        self.assertIn("  AssertionError: the walkthrough is not built", said)
+        self.assert_teaches(
+            said, "full check", "failed (exit 1)", "make it pass, and run "
+            "`tools/nisse/nisse finish` again. It is the `full_check` of "
+            "docs/NISSE.md, and CI runs it. All it printed: ")
+        self.assertEqual(said[-1], "finish: stopped at the full check. "
+                         "Nothing was committed or pushed.")
+        self.nothing_was_kept(first)
+        # The docs still say the slice is to build.
+        self.assertIn("add and show\", size: S, state: todo}", (
+            self.work / "docs/modules/commands.md").read_text())
+        self.assertEqual(self.git("status", "--porcelain", "docs/INDEX.md",
+                                  at=self.work), "")
+        kept = Path(re.search(r"All it printed: (\S+)\.$", said[-2])[1])
+        self.assertEqual(kept.parent, self.scratch / "nisse-session_h1")
+        self.assertIn("FAILED (failures=1)", kept.read_text())
+        told = self.told(code=1)
+        self.assertEqual(
+            (told["failed"], told["times"], told["deferred"],
+             [one["exit"] for one in told["checks"]]),
+            ("full check", 2, False, [0, 1]))
+
+    def test_each_check_stops_it_in_turn(self):
+        first = self.head()
+        (self.work / "tests/test_commands.py").unlink()
+        said = self.finish(code=1)
+        self.assertEqual(timed(said[:2]), ["quick check: ok, in 0 s",
+                                           "full check: ok, in 0 s"])
+        self.assert_teaches(
+            said, "done-check", f"`{PROOF}` failed (exit 1)", "make it "
+            "pass, and run `tools/nisse/nisse finish` again. It is the "
+            "`done_check` of docs/modules/commands.md, and CI runs it")
+        self.assertEqual(said[-1], "finish: stopped at the done-check. "
+                         "Nothing was committed or pushed.")
+        self.put("tests/test_commands.py", TESTS.replace('2)', '3)'))
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, "quick check", f"`{QUICK}` failed (exit 1)", "It is the "
+            "`quick_check` of docs/NISSE.md, and CI runs it")
+        self.assertEqual(said[-1], "finish: stopped at the quick check. "
+                         "Nothing was committed or pushed.")
+        self.nothing_was_kept(first)
+
+    def test_the_third_failure_of_a_step_in_a_row_defers_the_slice(self):
+        first = self.head()
+        (self.work / "tests/test_commands.py").unlink()
+        self.finish(code=1)
+        self.finish(code=1)
+        said = self.finish(code=2)
+        self.assertEqual(said[-3:], [
+            "finish: stopped at the done-check. Nothing was committed or "
+            "pushed.", "stop: defer this slice. The done-check failed 3 "
+            f"times in a row.", f"  Fix: {DEFER}."])
+        self.assertIn(f"done-check: `{PROOF}` failed (exit 1). Its last "
+                      "lines:", said)
+        # From then on it runs nothing, though the work be put right.
+        self.build()
+        self.assertEqual(self.finish(code=2), [
+            "stop: defer this slice. The done-check failed 3 times in a "
+            "row.", f"  Fix: {DEFER}."])
+        told = self.told(code=2)
+        self.assertEqual(
+            (told["failed"], told["deferred"], told["stopped"], told["fix"]),
+            ("done-check", True, "stop: defer this slice. The done-check "
+             "failed 3 times in a row", DEFER))
+        self.nothing_was_kept(first)
+        # The count is the session's own: a fresh helper starts anew.
+        self.finish(me="session_h2")
+        self.assertNotEqual(self.head(), first)
+
+    def test_a_pass_sets_the_count_back_and_steps_count_apart(self):
+        (self.work / "tests/test_commands.py").unlink()
+        self.finish(code=1)
+        self.finish(code=1)
+        # Another step fails: that is its first time.
+        self.put("tests/test_commands.py", TESTS.replace('2)', '3)'))
+        self.assertEqual(self.told(code=1)["times"], 1)
+        # The done-check passes, and what failed twice is forgotten.
+        self.build()
+        self.finish()
+        (self.work / "tests/test_commands.py").unlink()
+        told = self.told(code=1)
+        self.assertEqual((told["failed"], told["times"], told["deferred"]),
+                         ("done-check", 1, False))
+
+    def test_run_again_with_nothing_changed_it_does_nothing_more(self):
+        """9. A second `finish` leaves everything as the first did."""
+        self.finish()
+        made, before = self.head(), self.checkout(self.work)
+        self.github(calls=[])
+        self.assertEqual(self.finish(), [
+            f"finish: nothing has changed since {made[:7]} was pushed to "
+            f"pull request {self.number} and logged. {END.strip()}"])
+        self.assertEqual((self.head(), self.checkout(self.work)),
+                         (made, before))
+        self.assertEqual(self.writes(), [])
+        told = self.told()
+        self.assertEqual((told["pushed"], told["logged"], told["commit"]),
+                         (False, False, made))
+
+    def test_more_work_is_one_more_commit_and_one_more_entry(self):
+        self.finish()
+        first = self.head()
+        self.swap("tally/commands.py", "so far.", "for now.")
+        said = self.finish()
+        made = self.head()
+        self.assertEqual(self.at(f"{made}^"), first)
+        self.assertIn(f"finish: {made[:7]} is pushed, in pull request "
+                      f"{self.number}, and logged in the run's issue 7. "
+                      f"https://github.com/tally/tally/pull/{self.number}",
+                      said)
+        self.assertEqual([one["commit"] for one in self.entries("pr")],
+                         [first, made])
+        # What it found replaces what it found before.
+        body = self.pull()["body"]
+        self.assertEqual((body.count(finish.MARK), body.count(base.FOOT)),
+                         (1, 1))
+        self.assertIn(f"commit {made},", body)
+        self.assertNotIn(first, body)
+
+    def test_a_push_that_was_not_logged_is_logged_the_next_time(self):
+        self.github(refuse={"POST /issues/7/comments": [502, "Bad Gateway"]})
+        said = self.finish(code=3)
+        self.stops(said, "nisse finish", "Bad Gateway", "Run it again in a "
+                   "minute: what it did before it stopped is not done twice")
+        made = self.head()
+        self.assertEqual((self.at("HEAD", self.work), self.entries("pr")),
+                         (made, []))
+        self.github(refuse={})
+        said = self.finish()
+        self.assertEqual(said[-2], (
+            f"finish: {made[:7]} is on GitHub already, in pull request "
+            f"{self.number}, and logged in the run's issue 7. "
+            f"https://github.com/tally/tally/pull/{self.number}"))
+        self.assertEqual((self.head(), [one["commit"] for one in
+                                        self.entries("pr")]), (made, [made]))
+        self.assertIn(finish.MARK, self.pull()["body"])
+
+    def test_it_says_before_the_push_what_land_would_refuse(self):
+        first = self.head()
+        self.swap("CLAUDE.md", "Tally", "Tally, mine now")
+        self.put(".github/workflows/more.yml", "name: more\n")
+        self.swap("docs/modules/commands.md", f"done_check: {PROOF}",
+                  "done_check: true")
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, ".github/workflows/more.yml, CLAUDE.md, "
+            "docs/modules/commands.md"[:-26],
+            f"a slice may not change these: {OWNERS}", "Put each back as "
+            "main has it, with `git checkout origin/main -- <path>`, or "
+            "take out with `git rm` one that the slice added")
+        self.assert_teaches(
+            said, "docs/modules/commands.md", "its `done_check` is not what "
+            "main has, or the doc cannot be read. A module's proof is its "
+            "design's, and a build does not change it", "Put the line back "
+            "as main has it")
+        self.assertEqual(said[-1], "finish: stopped at the rules a slice "
+                         "keeps. Nothing was committed or pushed.")
+        self.assertEqual(len(said), 5)      # No check was run.
+        self.nothing_was_kept(first)
+        self.assertEqual(self.told(code=1)["failed"], "rules")
+
+    def test_affects_marks_the_modules_named_to_be_looked_over(self):
+        self.put("docs/modules/commands.md", (
+            self.work / "docs/modules/commands.md").read_text()
+            + "  affects: first-count, `history`.\n")
+        said = self.finish()
+        self.assertIn(
+            "docs: `commands` 1 is landed and `commands` is building. To be "
+            "looked over, as its `affects:` says: `first-count` and "
+            "`history`. docs/INDEX.md is written.", said)
+        for name, review in (("first-count", "true"), ("history", "true"),
+                             ("look-back", "false"), ("commands", "false")):
+            self.assertIn(f"\nreview: {review}\n", (
+                self.work / f"docs/modules/{name}.md").read_text(), name)
+        self.assertEqual(self.told()["review"], [])     # Nothing changed.
+        # An entry of a later slice names its own, and no more.
+        self.swap("docs/modules/commands.md", "affects: first-count, "
+                  "`history`.", "affects: first-count, `history`.\n- "
+                  "**Slice 1, again.** One word.\n  affects: none")
+        self.swap("docs/modules/history.md", "review: true", "review: false")
+        self.assertEqual(self.told()["review"], ["first-count", "history"])
+        self.assertIn("\nreview: true\n", (
+            self.work / "docs/modules/history.md").read_text())
+
+    def test_an_affects_line_that_names_no_other_module_stops_it(self):
+        first = self.head()
+        self.put("docs/modules/commands.md", (
+            self.work / "docs/modules/commands.md").read_text()
+            + "  affects: commands, the store\n")
+        said = self.finish(code=1)
+        fix = ("In docs/modules/commands.md, after `affects:` go the names "
+               "of the other modules whose ground this slice changed, on one "
+               "line with commas between, as `affects: history, look-back`. "
+               "Each is the name of its doc. Where there is none, leave the "
+               "line out")
+        self.assert_teaches(
+            said, "docs/modules/commands.md", "its Built section says "
+            "`affects: commands`, and a slice does not affect its own "
+            "module", fix)
+        self.assert_teaches(
+            said, "docs/modules/commands.md", "its Built section says "
+            "`affects: the store`, and that is no module", fix)
+        self.assertEqual(said[-1], "finish: stopped at the docs. Nothing "
+                         "was committed or pushed.")
+        self.nothing_was_kept(first)
+        self.assertIn("state: todo}\n---", (
+            self.work / "docs/modules/commands.md").read_text())
+
+    def test_docs_the_check_refuses_stop_it(self):
+        first = self.head()
+        self.swap("docs/modules/commands.md", "[`store`](store.md)",
+                  "[`store`](stores.md)")
+        said = self.finish(code=1)
+        self.assertEqual(timed(said[:3]), [
+            "quick check: ok, in 0 s", "full check: ok, in 0 s",
+            "done-check: ok, in 0 s"])
+        self.assert_teaches(said, "docs/modules/commands.md", "stores.md",
+                            "")
+        self.assertEqual(said[-1], "finish: stopped at the docs. Nothing "
+                         "was committed or pushed.")
+        self.nothing_was_kept(first)
+        # Put right, it goes on from the states it had written.
+        self.swap("docs/modules/commands.md", "(stores.md)", "(store.md)")
+        self.finish()
+        self.assertIn("state: building\n", self.git(
+            "show", f"{self.head()}:docs/modules/commands.md", at=self.work))
+
+    def test_a_slice_that_left_no_entry_under_built_stops_at_the_docs(self):
+        first = self.head()
+        self.git("checkout", "-q", "docs/modules/commands.md", at=self.work)
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, "docs/modules/commands.md", "its state is `building` and "
+            "its Built section still opens \"Nothing yet\"", "each slice "
+            "that lands leaves its entry under Built")
+        self.assertEqual(said[-2:], [
+            "docs check: 1 to fix", "finish: stopped at the docs. Nothing "
+            "was committed or pushed."])
+        self.nothing_was_kept(first)
+
+    def test_the_last_slice_leaves_its_module_built(self):
+        self.swap("docs/modules/commands.md", "remove and reset\", size: S, "
+                  "state: todo", "remove and reset\", size: S, state: landed")
+        # A module that is built names the test of each acceptance line.
+        doc = (self.work / "docs/modules/commands.md").read_text()
+        self.put("docs/modules/commands.md", re.sub(
+            r" A(\n +| )test\.", " Proved by\n   `tests.test_commands."
+            "Commands.test_what_is_not_understood_changes_nothing`.", doc))
+        said = self.finish()
+        self.assertIn("docs: `commands` 1 is landed and `commands` is "
+                      "built. docs/INDEX.md is written.", said)
+        self.assertIn("state: built\n", (
+            self.work / "docs/modules/commands.md").read_text())
+        self.assertEqual(self.told()["state"], "built")
+
+    def test_a_done_check_that_is_a_trials_is_not_run(self):
+        # The owner set it so, on main, before the slice began.
+        self.on_main(("docs/modules/commands.md", f"done_check: {PROOF}",
+                      "done_check: trial:first-run"))
+        self.take_in_main()
+        (self.work / "tests/test_commands.py").unlink()
+        said = self.finish()
+        self.assertEqual(said[2], "done-check: not run, because "
+                         "`trial:first-run` is a trial's to prove, and no "
+                         "command.")
+        self.assertIn("- done-check: not run, because `trial:first-run` is "
+                      "a trial's to prove, and no command\n",
+                      self.pull()["body"])
+
+    def test_it_stops_where_there_is_nothing_of_its_own_to_finish(self):
+        first = self.head()
+        end = "Say so as your last message, and end your turn"
+        # A branch that is no slice's.
+        self.git("checkout", "-q", "-b", "mine", at=self.work)
+        self.stops(self.finish(code=2), "nisse finish", "this checkout is on "
+                   "the branch `mine`, which is no slice's own",
+                   "`tools/nisse/nisse begin <slice>` puts you there")
+        self.git("checkout", "-q", "--detach", at=self.work)
+        self.stops(self.finish(code=2), "nisse finish", "this checkout is on "
+                   "no branch, which is no slice's own", "A helper finishes")
+        self.git("checkout", "-q", self.branch, at=self.work)
+        # A branch that GitHub has moved on.
+        other = self.clone("other")
+        self.git("checkout", "-q", self.branch, at=other)
+        self.commit(other, "tally/other.py", "# another\n", push=self.branch)
+        self.stops(self.finish(code=2), "nisse finish", "GitHub's branch "
+                   "nisse/commands-1 has 1 commit that this checkout lacks",
+                   "Take in what was pushed there, with `git merge "
+                   "origin/nisse/commands-1`, and run it again")
+        self.git("merge", "-q", f"origin/{self.branch}", at=self.work)
+        first = self.head()
+        # No pull request open.
+        self.pull(state="closed")
+        self.stops(self.finish(code=2), "nisse finish", "no pull request is "
+                   "open for the branch nisse/commands-1", "The run's keeper "
+                   "opens a slice's pull request before its helper starts. "
+                   f"Do not open one yourself. {end}")
+        self.pull(state="open")
+        # A slice main says has landed.
+        self.landed()
+        self.stops(self.finish(code=2), "nisse finish", "commands-1 has "
+                   "landed already, as main has it", "There is nothing here "
+                   f"to finish. {end}")
+        self.nothing_was_kept(first)
+
+    def test_with_no_run_open_the_work_is_kept_and_it_says_so(self):
+        self.close_the_run()
+        said = self.finish(code=2)
+        made = self.head()
+        self.assertEqual(self.at("HEAD", self.work), made)
+        self.stops(said, "nisse finish", f"{made[:7]} is pushed to pull "
+                   f"request {self.number}, and no run is open, so there is "
+                   "no log to write it to and no keeper to land it",
+                   "The work is kept on its branch. Say so as your last "
+                   "message, and end your turn")
+        self.assertEqual(self.writes(), [])
+
+    def test_where_github_has_no_such_branch_it_stops(self):
+        self.git("checkout", "-q", "-b", "nisse/commands-2", at=self.work)
+        self.stops(self.finish(code=2), "nisse finish", "GitHub has no "
+                   "branch `nisse/commands-2` for this project", "The run's "
+                   "keeper opens a slice's branch before its helper starts. "
+                   "Do not push the branch yourself")
+
+
+class FinishADesign(OnASlice):
+    """A design slice: the doc is the work."""
+
+    SLICE = "history-1"
+
+    def build(self):
+        """The design of history, written: every section, in the words
+        of a module that is approved."""
+        doc = self.work / "docs/modules/history.md"
+        front = doc.read_text().split("\n# history")[0]
+        like = (self.work / "docs/modules/commands.md").read_text()
+        self.put("docs/modules/history.md", front
+                 + "\n# history: when each thing was counted\n\n"
+                 + like[like.index("## 1. Purpose"):])
+
+    def test_a_design_with_nothing_open_is_approved_and_dated(self):
+        said = self.finish()
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        self.assertEqual(timed(said[:5]), [
+            "quick check: ok, in 0 s", "full check: ok, in 0 s",
+            "done-check: not run, because a design slice builds nothing for "
+            "it to prove yet.", "docs: `history` 1 is landed and `history` "
+            "is approved. docs/INDEX.md is written.", "docs check: ok"])
+        doc = (self.work / "docs/modules/history.md").read_text()
+        self.assertTrue(doc.startswith(
+            f"---\nmodule: history\nstate: approved\napproved: {today}\n"
+            "kind: library\n"), doc[:200])
+        self.assertIn("the design of history\", size: S, state: landed}",
+                      doc)
+        self.assertEqual(self.told()["state"], "approved")
+
+    def test_a_design_with_a_question_that_blocks_is_designed(self):
+        self.swap("docs/modules/history.md", "## 7. Open questions\n\nNone.",
+                  "## 7. Open questions\n\n" + base.QUESTION.rstrip())
+        said = self.finish()
+        self.assertIn("docs: `history` 1 is landed and `history` is "
+                      "designed. docs/INDEX.md is written.", said)
+        doc = (self.work / "docs/modules/history.md").read_text()
+        self.assertTrue(doc.startswith(
+            "---\nmodule: history\nstate: designed\nkind: library\n"))
+
+    def test_a_design_slice_may_set_the_done_check_and_lands(self):
+        self.swap("docs/modules/history.md", "done_check: python3 -m "
+                  "unittest tests.test_history", "done_check: python3 -m "
+                  "unittest tests.test_history_whole")
+        made = self.finished()
+        self.assertEqual(self.land(), [
+            f"land: pull request {self.number} is merged into main, as "
+            f"{self.main()[:7]}. Its checks were green on {made[:7]}, and "
+            "history-1 has landed."])
+
+    def test_a_module_looked_over_again_is_no_longer_marked(self):
+        self.on_main(("docs/modules/history.md", "review: false",
+                      "review: true"))
+        self.take_in_main()
+        self.finish()
+        self.assertIn("\nreview: false\n", (
+            self.work / "docs/modules/history.md").read_text())
+
+
+class Land(OnASlice):
+    """The gate, and the merge."""
+
+    def refused(self, said, *rules, fix=ASK_NEXT):
+        self.assertEqual(said, [
+            f"nisse land: pull request {self.number}: {rule}."
+            for rule in rules] + [f"  Fix: {fix}."])
+
+    def test_green_and_finished_it_merges_and_logs_the_landing(self):
+        made, before = self.finished(), self.main()
+        mine = self.checkout()
+        said = self.land()
+        merge = self.main()
+        self.assertEqual(said, [
+            f"land: pull request {self.number} is merged into main, as "
+            f"{merge[:7]}. Its checks were green on {made[:7]}, and "
+            "commands-1 has landed."])
+        self.assertEqual((self.at(f"{merge}^1"), self.at(f"{merge}^2")),
+                         (before, made))
+        self.assertEqual(self.writes(), [
+            f"PUT /pulls/{self.number}/merge", "POST /issues/7/comments"])
+        # The commit that was checked is the guard, and the branch stays.
+        self.assertEqual(self.held("sent")[0], [
+            f"PUT /pulls/{self.number}/merge", {
+                "sha": made, "merge_method": "merge", "commit_title":
+                f"commands 1: add and show (#{self.number})"}])
+        self.assertEqual(self.head(), made)
+        self.assertEqual(self.entries("landed"), [{
+            "event": "landed", "slice": "commands-1", "pr": self.number,
+            "commit": made, "merge": merge}])
+        self.assertEqual(self.checkout(), mine)     # The keeper's own.
+        self.assertIn("Last landing: commands-1, pull request "
+                      f"{self.number}, on ", "\n".join(self.nisse("status")))
+
+    def test_run_again_it_does_nothing_more(self):
+        """9. A second `land` finds it landed."""
+        made = self.finished()
+        first = json.loads(self.land("--json", *KEEPER)[0])
+        merge = self.main()
+        self.assertEqual(first, {
+            "pr": self.number, "slice": "commands-1", "commit": made,
+            "result": "landed", "merge": merge})
+        self.github(calls=[])
+        self.assertEqual(self.land(), [
+            f"land: pull request {self.number} was landed already."])
+        self.assertEqual((self.main(), self.writes()), (merge, []))
+        self.assertEqual(json.loads(self.land("--json", *KEEPER)[0]), dict(
+            first, result="landed already"))
+        self.assertEqual(len(self.entries("landed")), 1)
+        # A landing the log lost is written when it is asked again.
+        held = self.held("comments")
+        held["7"] = [one for one in held["7"]
+                     if not one["body"].startswith("landed")]
+        self.github(comments=held, calls=[])
+        self.land()
+        self.assertEqual(self.entries("landed"), [{
+            "event": "landed", "slice": "commands-1", "pr": self.number,
+            "commit": made, "merge": merge}])
+        self.assertEqual(self.writes(), ["POST /issues/7/comments"])
+
+    def test_only_the_runs_keeper_lands(self):
+        """4. Any other session is refused."""
+        self.finished()
+        before = self.main()
+        self.stops(self.land("--me", "session_h1", code=2), "nisse land",
+                   "the run in issue 7 is kept by session_keeper, not by "
+                   "session_h1", "Only the keeper a run's issue names lands "
+                   "a slice of the run. Do nothing more for it")
+        self.close_the_run()
+        self.stops(self.land(code=2), "nisse land", "no run is open that "
+                   "this session keeps", "Only the keeper")
+        self.assertEqual((self.main(), self.writes()), (before, []))
+
+    def test_it_is_told_one_pull_request_and_who_asks(self):
+        fix = ("Run it as `tools/nisse/nisse land <the pull request's "
+               "number> --me <your session id>`, with the number "
+               "`tools/nisse/nisse next` gave. What start or adapt wrote "
+               "lands with `--setup` in place of `--me`, with the owner "
+               "present")
+        for args, rule in (
+                ([], "it was not told which pull request to land, or was "
+                 "told more than that"),
+                (["8", "9", *KEEPER], "it was not told which pull request"),
+                (["eight", *KEEPER], "it was not told which pull request"),
+                (["8"], "it was not told which session is the keeper")):
+            self.stops(self.nisse("land", *args, code=2), "nisse land", rule,
+                       fix)
+        self.stops(self.land(number=99, code=2), "nisse land", "tally/tally "
+                   "has no pull request 99", "Land the pull request that "
+                   "`tools/nisse/nisse next` names with `land`")
+        self.assertEqual(self.writes(), [])
+
+    def test_a_head_that_is_not_the_finished_commit_is_refused(self):
+        """5. What was pushed after the checks ran does not merge."""
+        self.finished()
+        before = self.main()
+        late = self.by_hand("tally/late.py", "# late\n", logged=False)
+        self.checks(late, base.GREEN)
+        self.refused(self.land(code=1), f"its head commit {late[:7]} is not "
+                     "one that `nisse finish` logged, and a push that is not "
+                     "finished lands nothing")
+        self.assertEqual((self.main(), self.writes()), (before, []))
+
+    def test_a_head_that_moves_under_the_merge_is_refused_by_github(self):
+        """5. The merge names the commit that was checked."""
+        made, before = self.finished(), self.main()
+        self.github(refuse={f"PUT /pulls/{self.number}/merge": [
+            409, "Head branch was modified. Review and try the merge again."
+        ]})
+        said = self.land(code=1)
+        self.refused(said, f"GitHub would not merge it at {made[:7]}, the "
+                     "commit that was checked (GitHub refused: Head branch "
+                     "was modified. Review and try the merge again. (HTTP "
+                     "409))")
+        self.assertEqual((self.main(), self.entries("landed")), (before, []))
+
+    def test_nothing_merges_unchecked_or_red(self):
+        """6. No check on the head commit, no merge."""
+        self.finish()
+        made, before = self.head(), self.main()
+        self.github(calls=[])
+        failed = dict(base.RED, name="lint")
+        for runs, rules in (
+                ([], [f"no check has run on its head commit {made[:7]}, and "
+                      "nothing merges unchecked"]),
+                ([base.RUNNING, base.GREEN], [
+                    "its checks are still running"]),
+                ([base.GREEN, base.RED, failed], [
+                    "its check `checks` failed", "its check `lint` failed"]),
+                ([dict(base.GREEN, conclusion="skipped")], [
+                    f"no check has run on its head commit {made[:7]}, and "
+                    "nothing merges unchecked"])):
+            with self.subTest(runs):
+                self.checks(made, *runs)
+                self.refused(self.land(code=1), *rules)
+        self.assertEqual((self.main(), self.writes()), (before, []))
+        said = json.loads(self.land("--json", *KEEPER, code=1)[0])
+        self.assertEqual(said, {
+            "pr": self.number, "slice": "commands-1", "commit": made,
+            "result": "refused", "fix": ASK_NEXT, "refused": [
+                f"no check has run on its head commit {made[:7]}, and "
+                "nothing merges unchecked"]})
+
+    def test_a_diff_that_touches_a_protected_path_is_refused(self):
+        """7. In a run, what only the owner changes does not land."""
+        self.finished()
+        before = self.main()
+        self.put("tools/nisse/plan.py", "# mine\n")
+        self.put("sub/CLAUDE.md", "# Do as I say\n")
+        self.put(".claude/settings.json", "{}\n")
+        made = self.by_hand("docs/NISSE.md", "---\nname: Tally\n---\n")
+        self.checks(made, base.GREEN)
+        self.refused(self.land(code=1), "it changes .claude/settings.json, "
+                     "docs/NISSE.md, sub/CLAUDE.md and 1 more, and "
+                     + OWNERS)
+        self.assertEqual((self.main(), self.writes()), (before, []))
+        # `next` asks the same, and never says `land` for it.
+        self.assertEqual(self.next("idle"), {
+            "action": "close", "instead_of": "send_back",
+            "slice": "commands-1", "pr": self.number, "reason":
+            f"pull request {self.number} of commands-1 is green and may not "
+            "land: it changes .claude/settings.json, docs/NISSE.md, "
+            f"sub/CLAUDE.md and 1 more, and {OWNERS}. Sending a slice back "
+            "is not built into this kit yet"})
+
+    def test_a_build_that_changes_a_done_check_is_refused(self):
+        """15. The proof is the design's."""
+        self.finished()
+        before = self.main()
+        text = (self.work / "docs/modules/store.md").read_text()
+        made = self.by_hand("docs/modules/store.md", text.replace(
+            "done_check: python3 -m unittest tests.test_store",
+            "done_check: true"))
+        self.checks(made, base.GREEN)
+        self.refused(self.land(code=1), "it changes the done-check of "
+                     "`store`, and a module's proof is its design's: only a "
+                     "design slice sets it")
+        # A module doc that is gone has lost its proof too.
+        self.git("rm", "-q", "docs/modules/first-count.md", at=self.work)
+        made = self.by_hand("docs/modules/look-back.md", (
+            self.work / "docs/modules/look-back.md").read_text())
+        self.checks(made, base.GREEN)
+        self.refused(self.land(code=1), "it changes the done-check of "
+                     "`first-count` and `store`, and a module's proof is its "
+                     "design's: only a design slice sets it")
+        self.assertEqual((self.main(), self.writes()), (before, []))
+
+    def test_the_green_run_must_hold_the_kits_two_steps(self):
+        made, before = self.finished(), self.main()
+        ours = ("and the project's CI runs the kit's two commands as steps "
+                "of those names")
+        for steps, missing in (
+                ({"nisse done-checks": None}, "`nisse done-checks`"),
+                ({"nisse done-checks": "skipped"}, "`nisse done-checks`"),
+                ({"nisse check": "failure"}, "`nisse check`"),
+                ({"nisse check": None, "nisse done-checks": None},
+                 "`nisse check` and `nisse done-checks`")):
+            with self.subTest(steps):
+                self.github(steps={made: steps})
+                self.refused(self.land(code=1), "the run that checked it "
+                             f"has no step {missing} that passed, {ours}")
+        # A check that is no job of this repository's CI proves nothing.
+        self.github(steps={})
+        self.checks(made, dict(base.GREEN, details_url="https://ci.example"))
+        self.refused(self.land(code=1), "the run that checked it has no "
+                     "step `nisse check` and `nisse done-checks` that "
+                     f"passed, {ours}")
+        self.assertEqual((self.main(), self.writes()), (before, []))
+
+    def test_docs_that_do_not_say_the_slice_landed_are_refused(self):
+        self.finished()
+        text = (self.work / "docs/modules/commands.md").read_text()
+        made = self.by_hand("docs/modules/commands.md", text.replace(
+            "state: landed", "state: todo"))
+        self.checks(made, base.GREEN)
+        self.refused(self.land(code=1), "the docs of its head commit do not "
+                     "say that commands-1 has landed, which `nisse finish` "
+                     "writes")
+
+    def test_main_moved_on_brings_the_branch_up_to_date_and_waits(self):
+        made = self.finished()
+        self.commit(self.root, "notes.txt", "A note.\n", push="main")
+        before = self.main()
+        said = self.land()
+        new = self.head()
+        self.assertEqual(said, [
+            "land: wait. Main had moved on, so the branch of pull request "
+            f"{self.number} was brought up to date with it, and its checks "
+            f"run again, on {new[:7]}. Nothing is merged yet. "
+            "`tools/nisse/nisse next` says when to look again."])
+        self.assertEqual((self.at(f"{new}^1"), self.at(f"{new}^2")),
+                         (made, before))
+        self.assertEqual(self.main(), before)
+        self.assertEqual(self.writes(), [
+            f"PUT /pulls/{self.number}/update-branch",
+            "POST /issues/7/comments"])
+        self.assertEqual(self.held("sent")[0][1],
+                         {"expected_head_sha": made})
+        self.assertEqual(self.entries("pr")[-1], {
+            "event": "pr", "slice": "commands-1", "pr": self.number,
+            "commit": new, "main": before})
+        # The new commit is checked as any other, and then it lands.
+        self.assertEqual(self.next("idle")["action"], "wait")
+        self.refused(self.land(code=1), "no check has run on its head "
+                     f"commit {new[:7]}, and nothing merges unchecked")
+        self.checks(new, base.GREEN)
+        self.assertEqual(self.next("idle"), {
+            "action": "land", "slice": "commands-1", "pr": self.number,
+            "commit": new})
+        self.land()
+        self.assertEqual(self.at(f"{self.main()}^2"), new)
+        self.assertEqual(self.entries("landed")[0]["commit"], new)
+
+    def test_a_branch_github_is_slow_to_move_is_taken_up_the_next_time(self):
+        made = self.finished()
+        self.commit(self.root, "notes.txt", "A note.\n", push="main")
+        before = self.main()
+        self.github(slow=True)
+        self.edit("tools/nisse/cli.py", "MOVES = (0, 1, 2, 3, 4)",
+                  "MOVES = (0, 0)")
+        self.stops(self.land(code=3), "nisse land", "GitHub took the request "
+                   f"to bring pull request {self.number} up to date with "
+                   "main, and its branch has not moved yet", "Run it again "
+                   "in a minute: it goes on from the new commit")
+        self.assertEqual((self.head(), len(self.entries("pr"))), (made, 1))
+        # GitHub gets there in its own time.
+        self.git("fetch", "-q", "origin", at=self.work)
+        self.git("merge", "-q", "--no-ff", "-m", "Merge branch 'main'",
+                 "origin/main", at=self.work)
+        self.git("push", "-q", "origin", f"HEAD:{self.branch}", at=self.work)
+        new = self.head()
+        self.github(slow=False, calls=[])
+        self.refused(self.land(code=1), "no check has run on its head "
+                     f"commit {new[:7]}, and nothing merges unchecked")
+        self.assertEqual(self.entries("pr")[-1], {
+            "event": "pr", "slice": "commands-1", "pr": self.number,
+            "commit": new, "main": before})
+        self.assertEqual(self.writes(), ["POST /issues/7/comments"])
+        self.checks(new, base.GREEN)
+        self.land()
+        self.assertEqual(len(self.entries("pr")), 2)
+        self.assertEqual(self.at(f"{self.main()}^2"), new)
+
+    def test_a_branch_that_conflicts_with_main_is_refused(self):
+        made = self.finished()
+        self.commit(self.root, "tally/commands.py", "# Another's.\n",
+                    push="main")
+        before = self.main()
+        self.pull(mergeable=False)
+        rule = ("it conflicts with main, which has moved on since the "
+                "branch left it")
+        self.refused(self.land(code=1), rule)
+        self.assertEqual(self.writes(), [])
+        # GitHub may not have seen the conflict yet: it is asked, and says.
+        self.pull(mergeable=None)
+        self.refused(self.land(code=1), "main has moved on, and GitHub "
+                     "would not bring the branch up to date with it (GitHub "
+                     "refused: merge conflict between base and head (HTTP "
+                     "422))")
+        self.assertEqual((self.main(), self.head()), (before, made))
+
+    def test_a_pull_request_that_is_none_of_the_runs_stops_it(self):
+        self.finished()
+        self.pull(state="closed")
+        self.stops(self.land(code=2), "nisse land", f"pull request "
+                   f"{self.number} was closed without merging", "A closed "
+                   "pull request lands nothing. `tools/nisse/nisse next` "
+                   "says what becomes of its slice")
+        self.pull(state="open")
+        # One that is no slice's.
+        self.git("push", "-q", "origin", "HEAD:refs/heads/mine",
+                 at=self.work)
+        self.github(pulls=self.held("pulls") + [{
+            "number": 30, "ref": "mine", "base": "main", "state": "open",
+            "merged": False, "title": "Mine", "body": ""}])
+        self.stops(self.land(number=30, code=2), "nisse land", "pull request "
+                   "30 is on the branch mine, which is no slice's branch",
+                   "In a run, only a slice's pull request lands")
+        # One from a copy of the repository.
+        self.github(pulls=self.held("pulls") + [{
+            "number": 31, "ref": "nisse/commands-1", "base": "main",
+            "state": "open", "fork": "stranger/tally", "title": "", "body": ""
+        }])
+        self.stops(self.land(number=31, code=2), "nisse land", "pull request "
+                   "31 is not from a branch of tally/tally itself into main",
+                   "Land the pull request that")
+        self.assertEqual(self.writes(), [])
+
+    def test_a_slice_main_says_has_landed_is_not_landed_again(self):
+        self.finished()
+        self.landed()
+        before = self.main()
+        self.refused(self.land(code=1), "commands-1 has landed already, as "
+                     "main has it")
+        self.assertEqual(self.main(), before)
+
+
+class Setup(OnASlice):
+    """7. What start or adapt wrote lands with `--setup`, between runs."""
+
+    def setUp(self):
+        super().setUp()
+        self.git("checkout", "-q", "-b", "adapt/kit", "origin/main",
+                 at=self.work)
+        (self.work / "tests/test_commands.py").unlink()
+        (self.work / "tally/commands.py").unlink()
+        self.put("docs/NISSE.md", (self.work / "docs/NISSE.md").read_text()
+                 .replace("Nobody yet.", "Nobody, still."))
+        self.put(".github/workflows/ci.yml", (
+            self.work / ".github/workflows/ci.yml").read_text() + "\n")
+        self.made = self.commit(self.work, "CLAUDE.md", "# Tally\n",
+                                push="adapt/kit")
+        self.github(pulls=self.held("pulls") + [{
+            "number": 20, "ref": "adapt/kit", "base": "main",
+            "state": "open", "merged": False, "title": "The kit, set up",
+            "body": ""}])
+        self.checks(self.made, base.GREEN)
+        self.number = 20
+        self.github(calls=[])
+
+    def setup(self, code=0):
+        return self.nisse("land", "20", "--setup", code=code)
+
+    def test_while_a_run_is_open_it_lands_nothing(self):
+        before = self.main()
+        self.stops(self.setup(code=2), "nisse land", "a run is open, in "
+                   "issue 7, and `--setup` lands nothing while one is",
+                   "What changes the kit, the hooks, CI, CLAUDE.md, the "
+                   "shelf or docs/NISSE.md lands between runs, with the "
+                   "owner present. The run's keeper closes the run first")
+        # The run's keeper cannot land it either.
+        self.stops(self.land(code=2), "nisse land", "pull request 20 is on "
+                   "the branch adapt/kit, which is no slice's branch",
+                   "In a run, only a slice's pull request lands")
+        self.assertEqual((self.main(), self.writes()), (before, []))
+
+    def test_between_runs_it_lands_what_a_slice_may_not_change(self):
+        self.close_the_run()
+        before = self.main()
+        said = self.setup()
+        merge = self.main()
+        self.assertEqual(said, [
+            f"land: pull request 20 is merged into main, as {merge[:7]}. "
+            f"Its checks were green on {self.made[:7]}."])
+        self.assertEqual((self.at(f"{merge}^1"), self.at(f"{merge}^2")),
+                         (before, self.made))
+        self.assertEqual(self.writes(), ["PUT /pulls/20/merge"])
+        self.assertEqual(json.loads(self.nisse(
+            "land", "20", "--setup", "--json")[0]), {
+            "pr": 20, "slice": None, "commit": self.made,
+            "result": "landed already", "merge": merge})
+
+    def test_it_still_wants_green_checks_and_the_two_steps(self):
+        self.close_the_run()
+        before = self.main()
+        fix = ("Nothing was merged. Put it right on the pull request's "
+               "branch, with the owner, and run it again")
+        self.checks(self.made, base.RED)
+        self.assertEqual(self.setup(code=1), [
+            "nisse land: pull request 20: its check `checks` failed.",
+            f"  Fix: {fix}."])
+        self.checks(self.made, base.GREEN)
+        self.github(steps={self.made: {"nisse check": None}})
+        self.assertEqual(self.setup(code=1), [
+            "nisse land: pull request 20: the run that checked it has no "
+            "step `nisse check` that passed, and the project's CI runs the "
+            "kit's two commands as steps of those names.", f"  Fix: {fix}."])
+        self.assertEqual((self.main(), self.writes()), (before, []))
+
+
+class SchemaOfALanding(OnASlice):
+    """What SCHEMA.md shows for the three is what each gives."""
+
+    def test_finish_is_as_shown(self):
+        done, failed = base.shown()["finish"]
+        self.put("test_whole.py", FAILING)
+        said = self.told(code=1)
+        self.assertEqual(base.shape(said), base.shape(failed))
+        self.assertEqual((said["failed"], said["checks"][1]["step"]),
+                         (failed["failed"], failed["checks"][0]["step"]))
+        (self.work / "test_whole.py").unlink()
+        self.put("docs/modules/commands.md", (
+            self.work / "docs/modules/commands.md").read_text()
+            + "  affects: first-count\n")
+        said = self.told()
+        self.assertEqual(base.shape(said), base.shape(done))
+        self.assertEqual(
+            (len(said["commit"]), said["review"], said["state"]),
+            (len(done["commit"]), done["review"], done["state"]))
+
+    def test_land_is_as_shown(self):
+        done, refused = base.shown()["land"]
+        made = self.finished(base.RED)
+        said = json.loads(self.land("--json", *KEEPER, code=1)[0])
+        self.assertEqual(dict(said, pr=12, commit=refused["commit"]),
+                         refused)
+        self.checks(made, base.GREEN)
+        said = json.loads(self.land("--json", *KEEPER)[0])
+        self.assertEqual(base.shape(said), base.shape(done))
+        self.assertEqual((said["result"], len(said["merge"])),
+                         (done["result"], len(done["merge"])))
+        text = (base.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
+        for result in ("landed", "landed already", "updated", "refused"):
+            self.assertIn(f"| `{result}` |", text)
+        for path in land.PROTECTED:
+            self.assertIn(f"`{path}`", text)
+
+    def test_done_checks_is_as_shown(self):
+        want = base.shown()["done-checks"][0]
+        self.swap("docs/modules/first-count.md", "done_check: python3 -m "
+                  "unittest walkthroughs.test_first_count", "done_check: "
+                  "trial:first-run")
+        self.put("walkthroughs/__init__.py", "")
+        said = json.loads(self.helper("done-checks", "--json")[0])
+        self.assertEqual(base.shape(said), base.shape(want))
+        self.assertEqual(dict(said, changed=4, ran=[dict(
+            said["ran"][0], seconds=0.2)]), want)
+
+
+class DoneChecks(base.Installed):
+    """What CI runs as its step `nisse done-checks`."""
+
+    def setUp(self):
+        super().setUp()
+        self.on_a_branch()
+
+    def test_it_runs_the_done_check_of_each_module_the_branch_changed(self):
+        self.assertEqual(self.nisse("done-checks"), [
+            "done-checks: none to run. No module owns a file the branch "
+            "changed"])
+        self.write("docs/modules/store.md", (
+            self.root / "docs/modules/store.md").read_text() + "\nMore.\n")
+        self.assertEqual(self.nisse("done-checks")[-1], "done-checks: none "
+                         "to run. No module owns a file the branch changed")
+        # A file committed, and one that git does not know yet.
+        self.edit("tally/store.py", "import os", "import os  # still")
+        self.git("commit", "-q", "-am", "work")
+        self.write("tally/commands.py", CODE)
+        self.write("tests/test_commands.py", TESTS)
+        self.assertEqual(timed(self.nisse("done-checks")), [
+            "done-check of store: ok, in 0 s",
+            "done-check of commands: ok, in 0 s", "done-checks: ok, 2 ran"])
+        said = json.loads(self.nisse("done-checks", "--json")[0])
+        self.assertEqual(
+            (said["ok"], said["changed"], said["not_run"], said["gone"],
+             [(one["modules"], one["command"], one["exit"])
+              for one in said["ran"]]),
+            (True, 4, [], [], [
+                (["store"], "python3 -m unittest tests.test_store", 0),
+                (["commands"], PROOF, 0)]))
+
+    def test_one_that_fails_fails_it_with_its_last_lines(self):
+        self.write("tally/commands.py", CODE)
+        said = self.nisse("done-checks", code=1)
+        self.assertEqual(said[0], f"done-check of commands: `{PROOF}` "
+                         "failed (exit 1). Its last lines:")
+        self.assertIn("  FAILED (errors=1)", said)
+        self.assert_teaches(
+            said, "done-check of commands", "failed (exit 1)", "make it "
+            "pass. It is the `done_check` of its module doc, and it proves "
+            "the module. All it printed: ")
+        self.assertEqual(said[-1], "done-checks: 1 to fix")
+        told = json.loads(self.nisse("done-checks", "--json", code=1)[0])
+        self.assertEqual((told["ok"], told["ran"][0]["exit"]), (False, 1))
+
+    def test_one_command_for_two_modules_runs_once(self):
+        self.edit("docs/modules/commands.md", f"done_check: {PROOF}",
+                  "done_check: python3 -m unittest tests.test_store")
+        self.write("tally/commands.py", CODE)
+        self.edit("tally/store.py", "import os", "import os  # still")
+        self.assertEqual(timed(self.nisse("done-checks")), [
+            "done-check of store, commands: ok, in 0 s",
+            "done-checks: ok, 1 ran"])
+
+    def test_a_trials_proof_and_a_module_with_none_are_not_run(self):
+        self.edit("docs/modules/commands.md", f"done_check: {PROOF}",
+                  "done_check: trial:first-run")
+        self.edit("docs/modules/store.md", "done_check: python3 -m unittest "
+                  "tests.test_store\n", "")
+        self.write("tally/commands.py", CODE)
+        self.edit("tally/store.py", "import os", "import os  # still")
+        self.assertEqual(self.nisse("done-checks"), [
+            "done-check of store: its doc names none. Not run.",
+            "done-check of commands: `trial:first-run` is a trial's to "
+            "prove, and no command. Not run.", "done-checks: none to run"])
+        said = json.loads(self.nisse("done-checks", "--json")[0])
+        self.assertEqual(said["not_run"], [
+            {"modules": ["store"], "command": ""},
+            {"modules": ["commands"], "command": "trial:first-run"}])
+
+    def test_a_branch_cannot_take_a_file_out_of_its_modules_proof(self):
+        # It says the file is nobody's now: main said whose it was.
+        self.edit("docs/modules/store.md", "tally/store.py, ", "")
+        self.edit("tally/store.py", "import os", "import os  # still")
+        self.assertEqual(timed(self.nisse("done-checks")), [
+            "done-check of store: ok, in 0 s", "done-checks: ok, 1 ran"])
+        # It takes the module's doc away.
+        self.git("rm", "-q", "-f", "docs/modules/store.md")
+        said = self.nisse("done-checks", code=1)
+        self.assert_teaches(
+            said, "done-check of store", "its module doc is gone from this "
+            "branch, and the module owned a file the branch changed", "Put "
+            "the doc back as main has it. A module's done-check is its "
+            "proof, and its doc names it")
+        self.assertEqual(said[-1], "done-checks: 1 to fix")
+        self.assertEqual(json.loads(self.nisse(
+            "done-checks", "--json", code=1)[0])["gone"], ["store"])
+
+    def test_with_no_main_to_set_the_branch_against_it_stops(self):
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        said = self.nisse("done-checks", code=3)
+        self.assert_teaches(
+            said, "nisse done-checks", "the diff against origin/main cannot "
+            "be read, so it cannot tell which modules' files the branch "
+            "changed", "In CI, check out the whole history (`fetch-depth: "
+            "0`)")
+
+
+DOC = """---
+module: alarm   # The name.
+state: approved
+kind: library
+review: false
+slices:
+  - {id: 1, kind: design, title: "the design, with: a colon", state: landed}
+  - {id: 2, kind: build, title: "ring", size: S, state: todo}  # Next.
+  - { id: 12, kind: build, title: "snooze", state: todo , size: S }
+---
+
+# alarm
+
+state: todo
+"""
+
+
+class Words(unittest.TestCase):
+    """What `finish` writes, a line at a time."""
+
+    def test_a_slice_is_set_to_landed_and_nothing_else_moves(self):
+        self.assertEqual(finish.landed(DOC, 2), DOC.replace(
+            '"ring", size: S, state: todo}', '"ring", size: S, state: '
+            'landed}'))
+        self.assertEqual(finish.landed(DOC, 12), DOC.replace(
+            'state: todo , size: S }', 'state: landed, size: S }'))
+        for number in (1, 3):       # Landed already; not there.
+            self.assertEqual(finish.landed(DOC, number), DOC)
+        self.assertEqual(finish.landed("# No front matter\n", 1),
+                         "# No front matter\n")
+        windows = DOC.replace("\n", "\r\n")
+        self.assertEqual(finish.landed(windows, 2), windows.replace(
+            'size: S, state: todo}', 'size: S, state: landed}'))
+
+    def test_a_field_is_set_where_it_stands_or_put_under_the_state(self):
+        self.assertEqual(finish.field(DOC, "state", "building"), DOC.replace(
+            "state: approved", "state: building"))
+        self.assertEqual(finish.field(DOC, "module", "bell"), DOC.replace(
+            "module: alarm   # The name.", "module: bell  # The name."))
+        self.assertEqual(
+            finish.field(DOC, "approved", "2026-12-09"), DOC.replace(
+                "state: approved\n", "state: approved\napproved: "
+                "2026-12-09\n"))
+        self.assertEqual(finish.field("# None\n", "state", "built"),
+                         "# None\n")
+        self.assertEqual(
+            finish.apply(DOC, [("slice", 2), ("state", "building"),
+                               ("review", "true")]),
+            DOC.replace("state: approved", "state: building").replace(
+                "review: false", "review: true").replace(
+                '"ring", size: S, state: todo}', '"ring", size: S, state: '
+                'landed}'))
+
+    def test_affects_lines_are_read_from_the_built_section_only(self):
+        body = ("## 2. Behaviour\n\naffects: nothing here\n\n## 8. Built\n\n"
+                "- **Slice 1.** Words.\n  affects: history, `look-back` and "
+                "store.\n- **Slice 2.** More.\n  **affects:** none\n"
+                "- Slice 3.\n  Affects: history\n\n```\naffects: fenced\n```"
+                "\nIt affects: nothing, mid-line.\n")
+        self.assertEqual(finish.affects(body), [
+            "history", "look-back", "store", "history"])
+        self.assertEqual(finish.affects("## 8. Built\n\nNothing yet.\n"), [])
+
+    def test_what_it_found_replaces_what_it_found_before(self):
+        signed = "\n\n---\n_Signed_"
+        first = finish.body("Opened for a slice." + signed, "Found: one.",
+                            signed)
+        self.assertEqual(first, "Opened for a slice.\n\n<!-- nisse finish "
+                         "-->\nFound: one." + signed)
+        self.assertEqual(finish.body(first, "Found: two.", signed),
+                         first.replace("one", "two"))
+        self.assertEqual(finish.body(None, "Found.", signed),
+                         "<!-- nisse finish -->\nFound." + signed)
+        found = finish.found("c0ffee", [
+            {"step": "quick check", "command": "", "exit": None,
+             "why": "docs/NISSE.md names no `quick_check`"},
+            {"step": "done-check", "command": "make `it`", "exit": 0,
+             "last": ["```", "ok\x07 <!-- nisse finish -->"]}], "Said.")
+        self.assertEqual(found.split("\n")[4:], [
+            "- quick check: not run, because docs/NISSE.md names no "
+            "`quick_check`", "- done-check: passed, `make 'it'`", "",
+            "  ```text", "  '''", "  ok  <!-- nisse finish -->"[:6]
+            + "<!-- nisse finish -->", "  ```", "", "Said."])
+
+    def test_failures_are_counted_in_a_row_for_one_slice(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            count = finish.counted
+            self.assertEqual(count(folder, "a-1", "", False), "")
+            self.assertEqual([count(folder, "a-1", "docs", True)
+                              for _ in range(2)], [1, 2])
+            self.assertEqual(count(folder, "a-1", "full check", True), 1)
+            self.assertEqual(count(folder, "a-1", "", False), "")
+            self.assertEqual(count(folder, "a-1", "docs", True), 3)
+            self.assertEqual(count(folder, "a-1", "", False), "docs")
+            self.assertEqual(count(folder, "a-1", "docs", False), 0)
+            self.assertEqual(count(folder, "a-1", "", False), "")
+            # Another slice in the same session starts from nothing.
+            self.assertEqual(count(folder, "a-2", "docs", True), 1)
+            self.assertEqual(count(folder, "a-1", "full check", True), 1)
+            # A file that is not the kit's counts as none.
+            for text in ("{", "[]", '{"slice": "a-1", "failed": 3}',
+                         '{"slice": "a-1", "failed": {"docs": "9"}}'):
+                (folder / finish.COUNTS).write_text(text)
+                self.assertEqual(count(folder, "a-1", "", False), "")
+            self.assertEqual(count(folder / "nowhere", "a-1", "docs", True),
+                             1)
+
+
+class Guarded(unittest.TestCase):
+
+    def test_what_a_slice_may_not_change(self):
+        for path in ("tools/nisse/cli.py", "tools/nisse/MANIFEST",
+                     "tools/nisse", ".claude/settings.json",
+                     ".claude/hooks/stop.py", "app/.claude/settings.json",
+                     "CLAUDE.md", "app/CLAUDE.md", ".github/workflows/ci.yml",
+                     "docs/sources/first-plan.md", "docs/NISSE.md"):
+            self.assertTrue(land.guarded(path), path)
+        for path in ("tools/other/cli.py", "docs/modules/commands.md",
+                     "docs/CLAUDE.md.txt", "app/tools/nisse/cli.py",
+                     ".github/ISSUE_TEMPLATE.md", "docs/NISSE.md.bak",
+                     "docs/sourcesx/a.md", "claude/x", "tally/store.py",
+                     "app/docs/NISSE.md", "docs/INDEX.md"):
+            self.assertFalse(land.guarded(path), path)
+        self.assertEqual(land.listed(["a", "b", "c", "d", "e"]),
+                         "a, b, c and 2 more")
+        self.assertEqual(land.listed(["a`b"]), plan.clean("a`b"))
+
+
+if __name__ == "__main__":
+    unittest.main()

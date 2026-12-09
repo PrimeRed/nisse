@@ -21,10 +21,10 @@ EVENTS = ["opened", "started", "pr", "flagged", "sent_back", "rerun",
           "landed", "deferred", "parked", "blocked", "recovered", "taken",
           "stop", "closed"]
 # The entries that only their own subcommand writes.
-OWN = {"opened": "run open", "taken": "run take", "closed": "run close"}
+OWN = {"opened": "run open", "pr": "finish", "taken": "run take",
+       "closed": "run close"}
 # What an entry must name. The rest of the list is fixed as it is built.
-NEEDS = {"started": ["slice", "session", "title"],
-         "pr": ["slice", "pr", "commit"], "landed": ["slice"]}
+NEEDS = {"started": ["slice", "session", "title"], "landed": ["slice"]}
 FIELD = "Give each field once, as `name=value`, in quotes when the value " \
         "has a space"
 FENCE = re.compile(r"^```json[ \t]*\n(.*?)\n```[ \t]*$", re.M | re.S)

@@ -1,9 +1,11 @@
 """The project's git repository, as a run uses it.
 
 Every git command a run needs is run here: what `origin/main` holds,
-a slice's branch with its empty first commit, and a helper's checkout
-of that branch. Only `checkout` changes the files of a working tree,
-and only `nisse begin` asks for it.
+a slice's branch with its empty first commit, a helper's checkout of
+that branch, the commit and the push that finish a slice, and what a
+branch changed. Only `checkout` changes the files of a working tree,
+for `nisse begin`, and only `commit` and `push` add to a branch, for
+`nisse finish`.
 """
 
 import os
@@ -148,7 +150,60 @@ def checkout(root, branch):
                                       f"HEAD..origin/{branch}"))
         if behind and not ahead:
             git(root, "merge", "--quiet", "--ff-only", f"origin/{branch}")
-    base = git(root, "merge-base", "HEAD", f"origin/{MAIN}",
-               ok=(0, 1)).strip()
+    base = fork(root)
     count = git(root, "rev-list", "--count", f"{base}..HEAD") if base else ""
     return sha(root, "HEAD"), max(0, int(count) - 1) if base else None
+
+
+def branch(root):
+    """The branch the working tree is on, or nothing where it is on
+    none."""
+    return git(root, "symbolic-ref", "--quiet", "--short", "HEAD",
+               ok=(0, 1, 128)).strip()
+
+
+def lacks(root, commit, other):
+    """How many commits of `other` the commit `commit` does not have."""
+    return int(git(root, "rev-list", "--count", f"{commit}..{other}"))
+
+
+def parents(root, commit):
+    """The commits a commit was made on, in their order."""
+    return git(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
+
+
+def fork(root, head="HEAD", base=f"origin/{MAIN}"):
+    """The commit where a branch left main, or nothing where this
+    clone's history does not reach it."""
+    return git(root, "merge-base", base, head, ok=(0, 1)).strip()
+
+
+def changed(root, head):
+    """Where a commit left main, and every path it has changed since: a
+    path added, changed or removed, and a file that was moved under
+    both of its names."""
+    left = fork(root, head)
+    if not left:
+        raise Failed("this clone's history is too short to tell what the "
+                     "branch changed: `git fetch --unshallow origin` brings "
+                     "the rest")
+    names = git(root, "diff", "--name-only", "--no-renames", "-z", left,
+                head)
+    return left, sorted(set(names.split("\0")) - {""})
+
+
+def commit(root, message):
+    """Commit everything the working tree holds that git does not
+    ignore. Gives the commit the branch is at, and whether one was
+    made."""
+    git(root, "add", "-A")
+    made = bool(git(root, "status", "--porcelain").strip())
+    if made:
+        git(root, "commit", "--quiet", "-m", message)
+    return sha(root, "HEAD"), made
+
+
+def push(root, branch):
+    """Push the working tree's branch to its branch on GitHub. Nothing
+    there is overwritten: git refuses a push that would."""
+    git(root, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")

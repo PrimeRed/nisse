@@ -263,7 +263,7 @@ class Wake:
                        if entry["event"] == "pr"), {})
         commit = plan.word(logged.get("commit"))
         if len(commit) >= 7 and pull["head"].startswith(commit):
-            return self.checked(pull, logged, about)
+            return self.checked(pull, logged, about, one)
         if self.helper == "working":
             return self.wait(f"the helper of {name} is working", CHECK_IN,
                              **about)
@@ -276,9 +276,9 @@ class Wake:
             f"{GONE[self.helper]} and left no finished push, and "
             f"recovering a slice {NOT_YET}"), instead_of="recover", **about)
 
-    def checked(self, pull, logged, about):
+    def checked(self, pull, logged, about, one):
         """The head of the pull request is the commit `finish` logged:
-        its checks decide."""
+        its checks decide, and then the rules `nisse land` keeps."""
         number, name = pull["number"], about["slice"]
         checks = self.github.checks(pull)
         if checks["conflicts"]:
@@ -292,6 +292,12 @@ class Wake:
             return self.wait("GitHub has not said yet whether pull request "
                              f"{number} can be merged", 1, **about)
         if said == "green":
+            refused = self.github.refused(pull, one, checks["runs"])
+            if refused:
+                return self.close(
+                    f"pull request {number} of {name} is green and may not "
+                    f"land: {refused[0]}. Sending a slice back {NOT_YET}",
+                    instead_of="send_back", **about)
             return {"action": "land", **about, "commit": pull["head"]}
         if said == "red":
             return self.close(
@@ -346,8 +352,9 @@ def decide(project, settings, entries, helper, reset, now, github):
 
     `helper` is what the keeper sees of the helper's session, `reset`
     the time a usage limit lifts or None, and `github` answers `pull`
-    for a slice's name and `checks` for its pull request. A `wait`
-    always gives its wake time.
+    for a slice's name, `checks` for its pull request, and `refused`
+    with the rules of `nisse land` that a green one does not keep. A
+    `wait` always gives its wake time.
     """
     return Wake(project, settings, entries, helper, reset, now,
                 github).action()

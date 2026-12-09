@@ -6,11 +6,16 @@ counts: nobody outside can push one there, so a stranger's pull
 request from a copy of the repository is never taken for a slice's.
 """
 
+import re
+
 import github
 import plan
 import repo
 
 PAGES = 10      # The most calls for one commit's check runs.
+# Where GitHub Actions keeps a check run: a job of one workflow run.
+JOB = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/actions/runs/(\d+)"
+                 r"/job/\d+")
 
 
 def shaped(one, name, branch):
@@ -56,26 +61,118 @@ def create(name, branch, title, body):
         "head": "", "branch": branch, "state": "open"}
 
 
+def conflicts(about):
+    """Whether GitHub says a pull request conflicts with main: yes, no,
+    or nothing while GitHub has not worked it out."""
+    can = about.get("mergeable")
+    return (not can) if isinstance(can, bool) else None
+
+
+def read(name, number):
+    """A pull request by its number, with what a listing leaves out:
+    its title, its body, whether it conflicts with main, and the
+    commit that merged it. With it, or in its place, why it is none of
+    the kit's to land."""
+    try:
+        about = github.call(name, "GET", f"/pulls/{number}")
+    except github.Refused as error:
+        if error.status != 404:
+            raise
+        return None, f"{name} has no pull request {number}"
+    head = about.get("head")
+    one = shaped(about, name, head.get("ref") if isinstance(head, dict)
+                 else None)
+    if not one or one["number"] != number:
+        return None, (f"pull request {number} is not from a branch of "
+                      f"{name} itself into {repo.MAIN}")
+    return dict(one, title=plan.clean(plan.word(about.get("title"))),
+                body=plan.word(about.get("body")),
+                conflicts=conflicts(about),
+                merge=plan.word(about.get("merge_commit_sha"))
+                if one["state"] == "merged" else ""), ""
+
+
+def runs(name, commit):
+    """The check runs of a commit. One that GitHub Actions made names
+    the workflow run it is a job of, where that run is this
+    repository's."""
+    found = []
+    for page in range(1, PAGES + 1):    # A hundred to a call.
+        said = github.call(name, "GET", f"/commits/{commit}/check-runs",
+                           per_page=100, page=page)
+        got, total = said.get("check_runs"), said.get("total_count")
+        got = got if isinstance(got, list) else []
+        found += [run for run in got if isinstance(run, dict)]
+        if not got or type(total) is not int or len(found) >= total:
+            break
+    shaped = []
+    for run in found:
+        app = run.get("app") if isinstance(run.get("app"), dict) else {}
+        job = JOB.fullmatch(plan.word(run.get("details_url")))
+        ours = job and app.get("slug") == "github-actions" \
+            and job[1].lower() == name.lower()
+        shaped.append({"name": plan.clean(plan.word(run.get("name"))),
+                       "status": run.get("status"),
+                       "conclusion": run.get("conclusion"),
+                       "id": run.get("id"),
+                       "run": int(job[2]) if ours else None})
+    return shaped
+
+
 def checks(name, pull):
     """What the checks on a pull request's head commit say, and
     whether GitHub says it conflicts with main: yes, no, or nothing
     while GitHub has not worked it out."""
     about = github.call(name, "GET", f"/pulls/{pull['number']}")
-    can = about.get("mergeable")
-    runs = []
-    for page in range(1, PAGES + 1):    # A hundred to a call.
-        said = github.call(name, "GET",
-                           f"/commits/{pull['head']}/check-runs",
-                           per_page=100, page=page)
-        got, total = said.get("check_runs"), said.get("total_count")
-        got = got if isinstance(got, list) else []
-        runs += [run for run in got if isinstance(run, dict)]
-        if not got or type(total) is not int or len(runs) >= total:
-            break
-    return {"conflicts": (not can) if isinstance(can, bool) else None,
-            "runs": [{"name": plan.clean(plan.word(run.get("name"))),
-                      "status": run.get("status"),
-                      "conclusion": run.get("conclusion")} for run in runs]}
+    return {"conflicts": conflicts(about), "runs": runs(name, pull["head"])}
+
+
+def steps(name, commit, checked):
+    """The steps of the jobs that checked a commit, each with how it
+    ended. Only a job that is one of the commit's own check runs is
+    read, by way of the workflow run it belongs to."""
+    ids = {run["id"] for run in checked}
+    found = []
+    for run in sorted({run["run"] for run in checked if run["run"]}):
+        for job in github.call(name, "GET", f"/actions/runs/{run}/jobs",
+                               per_page=100).get("jobs") or []:
+            if not isinstance(job, dict) or job.get("id") not in ids \
+                    or job.get("head_sha") != commit:
+                continue
+            found += [(plan.word(step.get("name")), step.get("conclusion"))
+                      for step in job.get("steps") or []
+                      if isinstance(step, dict)]
+    return found
+
+
+def merge(name, pull, title):
+    """Merge a pull request whose head is still the commit that was
+    checked: GitHub refuses any other. Gives the commit main has for
+    it, or nothing with GitHub's reason."""
+    try:
+        said = github.call(name, "PUT", f"/pulls/{pull['number']}/merge", {
+            "sha": pull["head"], "merge_method": "merge",
+            "commit_title": title})
+    except github.Refused as error:
+        if error.status not in (405, 409, 422):
+            raise
+        return "", str(error)
+    return plan.word(said.get("sha")), ""
+
+
+def update(name, pull):
+    """Ask GitHub to bring a pull request's branch up to date with
+    main, while its head is still the commit that was checked."""
+    github.call(name, "PUT", f"/pulls/{pull['number']}/update-branch",
+                {"expected_head_sha": pull["head"]})
+
+
+def describe(name, pull, body):
+    """Write a pull request's body, where it is not that already."""
+    if body == pull.get("body"):
+        return False
+    github.call(name, "PATCH", f"/pulls/{pull['number']}", {"body": body})
+    return True
 
 
 class Seen:

@@ -1,13 +1,15 @@
 # The plan to build the nisse
 
 Status: approved by the owner on 7 December 2026. Phase 0 was run
-on 8 December 2026. Phase 1 is being built: its first six slices
-landed by 9 December 2026.
+on 8 December 2026. Phase 1's seven slices landed by 9 December
+2026, and its walkthrough runs with no model involved.
 
-**The one next step:** Phase 1, its seventh slice: `toolkit` 4:
-finish, land and done-checks, on GitHub's REST API. When it has
-landed, replace this line with the next slice in the order given in
-§7.
+**The one next step:** close Phase 1, as §5 and §7 say it ends: a
+`docs/NISSE.md` here with the `limits` the owner has raised, a
+`docs/INDEX.md` written by `nisse index`, `nisse check` on these
+docs in this repository's CI, and the Phase 1 trial entered in
+`trials`. When that has landed, replace this line with Phase 2's
+first slice, `helper` 1, and go on in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at

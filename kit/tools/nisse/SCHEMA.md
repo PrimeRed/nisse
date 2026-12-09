@@ -93,8 +93,9 @@ right.
 `run` is the open run, and null when none is open. Its `settings`
 are null when the issue's body is not what `nisse run open` wrote.
 `stop` is true once the run has been told to stop. `landed` is the
-newest `landed` entry with the time GitHub gave it, and null before
-the first landing. `others` numbers any further run issue that is
+newest landing with the time GitHub gave it, and null before the
+first: what `nisse land` wrote of it, and the cost once the keeper
+has added it. `others` numbers any further run issue that is
 open: the oldest is the run.
 
 `last_run` is null while a run is open. With none open it is the
@@ -155,7 +156,8 @@ are under "The run issue" below.
 ```
 
 `written` is false when the same entry is the newest one already,
-and for a `stop` when the run has been told to stop before.
+and for a `stop` when the run has been told to stop before. A `pr`
+entry is `nisse finish`'s to write: `nisse log pr` is refused.
 
 ## `nisse next --json`
 
@@ -190,7 +192,9 @@ helper may use: those the module's `connectors` name, or none.
 
 `commit` is the head of the pull request. It is the commit `finish`
 logged, and its checks are green: every one has ended, none failed,
-and one at least passed.
+and one at least passed. The gate of `nisse land` has been asked
+about it too, apart from whether main has moved on: a green pull
+request that `land` would refuse is never answered with `land`.
 
 ```json
 {"action": "wait", "why": "the checks of pull request 12 are running",
@@ -217,7 +221,9 @@ is found.
 `pr` are given when the run closes over a slice in flight.
 `instead_of` is given where a complete kit would have answered
 `send_back`, `rerun`, `recover` or `review`, and names which: until
-those are built the run closes there. A close for nothing being
+those are built the run closes there. A green pull request that
+`nisse land` would refuse is one for `send_back`, and its reason
+gives the first rule that says no. A close for nothing being
 ready adds `held`, as `[{"module": "history", "why": "it is
 parked"}]`, with every module that waits. A close for a run whose
 issue is closed already adds `closed`: true when its reason was
@@ -273,10 +279,150 @@ is every line under the module doc's Acceptance heading, as written:
 the lines for a person leave them out, and say where they are, when
 there are more than 30.
 
+## `nisse finish --json`
+
+`nisse finish`, for a helper on its slice's branch, once the slice
+is built. In turn, and stopping at the first that fails: what
+`nisse land` would refuse in the slice's diff, the project's quick
+check, its full check, the module's done-check, and the docs. For
+the docs it writes the slice as `landed` and the module's new state,
+sets `review: true` on each module that the slice's entry under
+Built names on an `affects:` line, writes the index and runs the
+docs check. Then it commits everything, pushes the branch, writes
+what it found into the pull request's body, and writes the `pr`
+entry.
+
+```json
+{"slice": "commands-1", "branch": "nisse/commands-1", "pr": 12,
+ "url": "https://github.com/owner/tally/pull/12",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "pushed": true, "logged": true, "state": "building",
+ "review": ["first-count"],
+ "checks": [{"step": "quick check",
+             "command": "python3 -m unittest discover -s tests -t .",
+             "exit": 0, "seconds": 0.4, "output": ""}]}
+```
+
+`state` is the module's, as the docs now say. `review` names the
+modules this call marked to be looked over. `checks` holds the quick
+check, the full check and the done-check, in that order. `exit` is
+null for one that was not run: the project names none, the
+done-check is a trial's (`trial:<name>`), or the slice is a design
+slice, which builds nothing for a done-check to prove. `pushed` is
+false when GitHub had the commit already, and `logged` is false when
+its `pr` entry was written before. Run again with nothing changed,
+it runs no check: both are false and `checks` is empty. With no run
+open the work is pushed all the same; then the exit code is 2,
+`logged` is false, and `stopped` and `fix` are added.
+
+```json
+{"slice": "commands-1", "branch": "nisse/commands-1", "pr": 12,
+ "url": "https://github.com/owner/tally/pull/12",
+ "failed": "full check", "times": 2, "deferred": false,
+ "checks": [{"step": "full check",
+             "command": "python3 -m unittest discover", "exit": 1,
+             "seconds": 0.4,
+             "output": "/tmp/nisse-session_02/full-check.txt"}]}
+```
+
+A step that fails gives this, with exit code 1, and nothing is
+committed or pushed. `failed` is `rules`, `quick check`,
+`full check`, `done-check` or `docs`. `checks` holds the checks that
+were run, the failed one last. `times` counts that step's failures
+in a row, for this slice in this session: a pass sets it back. At
+the third the exit code is 2, `deferred` is true, and `stopped` and
+`fix` say to defer the slice. From then on `finish` runs nothing in
+that session and gives `slice`, `branch`, `failed`, `deferred`,
+`stopped` and `fix`.
+
+The pull request's body keeps what `nisse open` wrote. Under the
+line `<!-- nisse finish -->` stands what the newest `finish` found:
+the commit, each check with its command, the last lines the
+done-check printed, and what the docs now say.
+
+An `affects:` line stands in the slice's entry under Built, as
+`affects: history, look-back`. It names the other modules whose
+ground the slice changed, each by the name of its doc. A name that
+is no other module is a failure of the docs step.
+
+## `nisse land --json`
+
+`nisse land <pr> --me <session>`, for the run's keeper, once
+`nisse next` has said `land`. It asks, in turn: that the pull
+request's head is the commit `finish` logged; that its checks are
+green; that its diff touches no protected path and, outside a design
+slice, changes no module's `done_check`; that the docs of its head
+say the slice has landed; that the run which checked it holds the
+steps `nisse check` and `nisse done-checks`, both passed; and that
+main has not moved on. Then it merges, with the head commit as the
+guard, and writes the `landed` entry. The keeper's own checkout is
+not touched.
+
+`nisse land <pr> --setup` lands what start or adapt wrote, with the
+owner present. It stops while a run is open. It asks only for the
+green checks, the two steps and a branch up to date with main.
+
+```json
+{"pr": 12, "slice": "commands-1",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "result": "landed",
+ "merge": "abc0123abc0123abc0123abc0123abc0123abc01"}
+```
+
+`commit` is the head that was checked, and `merge` the commit main
+has for it. `slice` is null with `--setup`.
+
+| `result` | Exit code | Means |
+|---|---|---|
+| `landed` | 0 | merged now |
+| `landed already` | 0 | merged before. The `landed` entry is written where the log lacks it |
+| `updated` | 0 | main had moved on, so GitHub was asked to bring the branch up to date. `commit` is its new head, there is no `merge`, and nothing is merged: the checks run again, and `nisse next` says when to look |
+| `refused` | 1 | the gate said no, and nothing is merged |
+
+```json
+{"pr": 12, "slice": "commands-1",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "result": "refused",
+ "refused": ["its check `checks` failed"],
+ "fix": "Do not merge it by hand. Run `tools/nisse/nisse next` again, and do what it prints"}
+```
+
+`refused` holds each rule that said no. The protected paths are
+`tools/nisse/`, `.github/workflows/`, `docs/sources/` and
+`docs/NISSE.md` in the project's own folder, and `.claude/` and
+`CLAUDE.md` in every folder. The head that GitHub makes when it
+brings a branch up to date is taken for the finished commit when it
+is a merge of that commit with main, and of nothing else.
+
+## `nisse done-checks --json`
+
+`nisse done-checks`, for CI, as the step of that name. It runs the
+done-check of every module that owns a path the branch has changed
+since it left `origin/main`. A path counts for the module that owns
+it as the branch's docs say, and for the one that owned it where the
+branch left main. It needs the history back to there: in CI, a
+checkout with `fetch-depth: 0`.
+
+```json
+{"ok": true, "changed": 4,
+ "ran": [{"command": "python3 -m unittest tests.test_commands",
+          "exit": 0, "seconds": 0.2, "output": "",
+          "modules": ["commands"]}],
+ "not_run": [{"modules": ["first-count"],
+              "command": "trial:first-run"}],
+ "gone": []}
+```
+
+`changed` counts the paths the branch changed. A command that
+several modules share is run once. `not_run` holds a done-check that
+is a trial's or is not named. `gone` names a module that owned a
+changed path and whose doc the branch no longer has. That fails it,
+as a done-check that fails does, with exit code 1.
+
 ## `nisse manifest --json`
 
 ```json
-{"file": "tools/nisse/MANIFEST", "written": false, "files": 12}
+{"file": "tools/nisse/MANIFEST", "written": false, "files": 14}
 ```
 
 ## `tools/nisse/MANIFEST`
@@ -351,11 +497,11 @@ fields: they are when GitHub got the entry, and who wrote it.
 |---|---|---|
 | `opened` | `nisse run open`, and nothing else | `keeper` |
 | `started` | the keeper, with `nisse log`, once the helper's session is started | `slice`, `session`, `title` |
-| `pr` | `nisse finish`, for each finished push | `slice`, `pr`, `commit`: the commit pushed, whole or its first seven characters at least |
+| `pr` | `nisse finish`, for each finished push. `nisse land` too, for the head GitHub made when it brought a branch up to date with main | `slice`, `pr`, `commit`: the commit pushed, whole. From `land`, `main` as well: the commit of main that was merged in |
 | `flagged` | fixed when it is built | |
 | `sent_back` | fixed when it is built | |
 | `rerun` | fixed when it is built | |
-| `landed` | `nisse log` | `slice`, and what is known of `pr`, `commit` and `cost` |
+| `landed` | `nisse land`, once for a slice. The keeper adds the cost in an entry of its own, with `nisse log landed` | `slice`. From `land`: `pr`, `commit`, the head that was checked, and `merge`, the commit main has for it. From the keeper: `cost` |
 | `deferred` | fixed when it is built | |
 | `parked` | fixed when it is built | |
 | `blocked` | fixed when it is built | |

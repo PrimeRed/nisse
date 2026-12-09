@@ -115,9 +115,11 @@ class Module:
         self.phase = whole(fields.get("phase"))
         self.order = whole(fields.get("order"))
         self.depends = words(fields.get("depends"))
+        self.files = words(fields.get("files"))
         self.sources = words(fields.get("sources"))
         self.connectors = words(fields.get("connectors"))
         self.done_check = word(fields.get("done_check"))
+        self.approved = word(fields.get("approved"))
         self.review = fields.get("review") == "true"
         rows = fields.get("slices")
         rows = rows if isinstance(rows, list) else []
@@ -157,8 +159,9 @@ class Module:
             return "has a deferred slice"
         return ""
 
-    def questions(self):
-        """The open questions that have no `Decided:` line yet."""
+    def undecided(self):
+        """Each open question that has no `Decided:` line yet: its title
+        and the lines under it."""
         part = re.search(r"^## (?:\d+\. )?Open questions$(.*?)(?=^## |\Z)",
                          self.body, re.M | re.S)
         found = []
@@ -166,8 +169,32 @@ class Module:
                               flags=re.M)[1:]:
             title, _, rest = block.partition("\n")
             if not re.search(r"^Decided:", rest, re.M):
-                found.append(title.strip())
+                found.append((title.strip(), rest))
         return found
+
+    def questions(self):
+        """The open questions that have no `Decided:` line yet."""
+        return [title for title, _ in self.undecided()]
+
+    def blocking(self):
+        """The open questions that block the build."""
+        return [title for title, rest in self.undecided() if re.search(
+            r"^- Blocks the build:\s*yes\s*$", rest, re.M | re.I)]
+
+    def after(self, landed, blocked=False):
+        """Its state once `landed` has landed: `built` when every slice
+        has, and `building` once a build slice has. Before that a design
+        slice leaves it `approved`, or `designed` while a question
+        blocks the build, and any other slice leaves it as it is."""
+        done = [one for one in self.slices
+                if one.state == "landed" or one.id == landed.id]
+        if len(done) == len(self.slices):
+            return "built"
+        if any(one.kind == "build" for one in done):
+            return "building"
+        if landed.kind == "design":
+            return "designed" if blocked else "approved"
+        return self.state
 
     def landing(self, landed):
         """A copy as it stands once `landed` has landed with no question
@@ -175,12 +202,9 @@ class Module:
         after = copy.copy(self)
         after.slices = [one._replace(state="landed") if one == landed
                         else one for one in self.slices]
-        if all(one.state == "landed" for one in after.slices):
-            after.state = "built"
-        elif landed.kind == "design":
-            after.state, after.review = "approved", False
-        else:
-            after.state = "building"
+        after.state = self.after(landed)
+        if landed.kind == "design":
+            after.review = False
         return after
 
 
