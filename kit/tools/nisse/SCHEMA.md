@@ -401,7 +401,8 @@ takes no such mark off that main still has; and a slice adds no
 module doc. A design slice that names an account its module did not
 have must leave the module `designed`, with a question that blocks
 the build open for the owner, and no slice takes its module out of
-`designed`. `nisse finish` asks these of a helper's work before it
+`designed`. Of its own module's `slices` a slice changes only its
+own state. `nisse finish` asks these of a helper's work before it
 is pushed, as its `rules` step, apart from the mark, which it sets
 itself.
 

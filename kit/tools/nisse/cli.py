@@ -949,6 +949,13 @@ def finish_(root):
             module.file, f"this slice would leave the module `{left}`, and "
             f"main has it `designed`: {land.ANSWER}", "Leave its state, and "
             "the questions that block its build, as main has them")
+    if land.recut(before, now, mine):
+        said += told(
+            module.file, "its list of slices is not what main has, beyond "
+            f"this slice's own state. {land.LIST[0].upper()}{land.LIST[1:]}",
+            "Put the lines under `slices:` back as main has them. `finish` "
+            "sets this slice to `landed` itself. Where the list is wrong, "
+            "say so under Open questions")
     if said:
         return failed("rules", said)
     finish.counted(folder, asked, "rules", False)

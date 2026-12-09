@@ -126,6 +126,25 @@ ANSWER = ("only the owner's answer to its open questions takes a module on "
           "from there, written by `nisse answer`")
 
 
+LIST = ("of that list a slice sets only its own state, to `landed`: start "
+        "or adapt writes the list, with the owner present")
+
+
+def recut(before, after, one):
+    """True when a slice changed its own module's list of slices: a
+    slice added, taken out, or given another kind, title, size, phase
+    or state. Its own state is its own, and nothing else there (D37)."""
+    def rows(module):
+        rows = module.fields.get("slices")
+        return [{key: value for key, value in row.items() if not (
+            key == "state" and plan.whole(row.get("id"), -1) == one.id)}
+            if isinstance(row, dict) else row for row in rows] \
+            if isinstance(rows, list) else rows
+
+    was, now = before.named.get(one.module), after.named.get(one.module)
+    return bool(was and now and rows(was) != rows(now))
+
+
 def unasked(before, after, one):
     """The accounts a design slice names and does not leave to the
     owner: its module is not `designed`, or no question blocks its
@@ -171,6 +190,8 @@ def diff(root, head, one):
                      f"not leave it to the owner, and {WAITS}")
     if answered(before, after, one):
         rules.append(f"it takes `{name}` out of `designed`, and {ANSWER}")
+    if recut(before, after, one):
+        rules.append(f"it changes the list of slices of `{name}`, and {LIST}")
     return rules, paths
 
 

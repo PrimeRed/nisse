@@ -226,6 +226,8 @@ landing (D36).
    an account its module did not have lands as `designed`, behind a
    question that blocks the build: the owner gives that leave (D33).
    No slice takes a module on from `designed`. `nisse answer` does.
+   Of its own module's list of slices a diff may set only its own
+   slice's state (D37).
 5. **The done-check ran.** CI runs the kit's two commands as steps
    named `nisse check` and `nisse done-checks`. The second runs the
    done-check of every module whose files the diff touches. `land`
@@ -374,6 +376,9 @@ when the last slice lands.
     question that blocks the build, or a diff takes its module out
     of `designed`, `nisse land` SHALL refuse. Proved by
     `tests.test_landing.FinishADesign`.
+21. WHEN a slice's diff changes its own module's list of slices
+    beyond that slice's own state, `nisse land` SHALL refuse. Proved
+    by `tests.test_landing.Land` and `tests.test_landing.NotItsOwn`.
 
 Each is proved by unit tests against a fixture repository and
 recorded API responses. No model is needed to test the toolkit.
@@ -504,9 +509,9 @@ None.
     answer it is given, never on a `Decided:` line it finds, and
     takes the account out again when the answer is no.
   - A module doc that is a link counts as a doc that cannot be read.
-  - Still its own to change: a slice's own module's list of slices.
-    A build could write in a design slice for a later helper, which
-    may then set the done-check.
+  - A slice changes nothing in its module's list of slices but its
+    own state (D37). Left for slices 5 and 7: what `park`, `blocked`
+    and `revert` write there lands by rules of their own.
   - `next` asks the gate before it says `land`. A green pull request
     that the gate refuses closes the run, until `send_back` is
     built.
@@ -538,7 +543,7 @@ None.
     diff removed, in step 8 of `land`. The three serve D24, an
     extra (D26).
 
-  Sized M: about 1,260 lines of code, 2,090 of tests.
+  Sized M: about 1,290 lines of code, 2,170 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

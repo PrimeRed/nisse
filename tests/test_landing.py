@@ -479,13 +479,29 @@ class Finish(OnASlice):
             f"{ADDED}", "Take the file out of the slice")
         self.assertEqual(len(said), 9)      # No check was run.
         self.nothing_was_kept(first)
-        # A mark put on by hand is no rule broken: `finish` sets each,
-        # and this slice names no module under `affects:`.
         for file in ("docs/modules/commands.md", "docs/modules/history.md"):
             self.git("checkout", "-q", file, at=self.work)
         for file in (".mcp.json", "sub/CLAUDE.local.md",
                      "docs/modules/more.md"):
             (self.work / file).unlink()
+        self.build()
+        # Nor is the slice's own module's list of slices its own (D37).
+        self.swap("docs/modules/commands.md", "slices:\n", "slices:\n  - {id"
+                  ": 3, kind: design, title: \"again\", size: S, state: "
+                  "todo}\n")
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, "docs/modules/commands.md", "its list of slices is not "
+            "what main has, beyond this slice's own state. Of that list a "
+            "slice sets only its own state, to `landed`: start or adapt "
+            "writes the list, with the owner present", "Put the lines under "
+            "`slices:` back as main has them. `finish` sets this slice to "
+            "`landed` itself. Where the list is wrong, say so under Open "
+            "questions")
+        self.assertEqual((len(said), self.head()), (3, first))
+        # A mark put on by hand is no rule broken: `finish` sets each,
+        # and this slice names no module under `affects:`.
+        self.git("checkout", "-q", "docs/modules/commands.md", at=self.work)
         self.build()
         self.swap("docs/modules/history.md", "review: false", "review: true")
         self.finish()
@@ -581,8 +597,10 @@ class Finish(OnASlice):
             ["??", "tally/commands.py", "??", "tests/test_commands.py"])
 
     def test_the_last_slice_leaves_its_module_built(self):
-        self.swap("docs/modules/commands.md", "remove and reset\", size: S, "
-                  "state: todo", "remove and reset\", size: S, state: landed")
+        self.on_main(("docs/modules/commands.md", "remove and reset\", size: "
+                      "S, state: todo", "remove and reset\", size: S, state: "
+                      "landed"))
+        self.take_in_main()
         # A module that is built names the test of each acceptance line.
         doc = (self.work / "docs/modules/commands.md").read_text()
         self.put("docs/modules/commands.md", re.sub(
@@ -1141,6 +1159,29 @@ class Land(OnASlice):
                      + OWNERS, *rules)
         self.assertEqual((self.main(), self.writes()), (before, []))
         self.assertEqual(self.next("idle")["instead_of"], "send_back")
+
+    def test_a_slice_that_rewrites_its_modules_list_of_slices_is_refused(
+            self):
+        """21. D37: a slice written in for a later helper does not land."""
+        self.finished()
+        before = self.main()
+        text = (self.work / "docs/modules/commands.md").read_text()
+        rule = ("it changes the list of slices of `commands`, and of that "
+                "list a slice sets only its own state, to `landed`: start or "
+                "adapt writes the list, with the owner present")
+        for old, new in (
+                ("slices:\n", "slices:\n  - {id: 3, kind: design, title: "
+                 "\"the design, again\", size: S, state: todo}\n"),
+                ('title: "remove and reset", size: S, state: todo}',
+                 'title: "remove and reset", size: S, state: landed}'),
+                ('kind: build, title: "add and show"',
+                 'kind: garden, title: "add and show"')):
+            self.assertIn(old, text)
+            made = self.by_hand("docs/modules/commands.md",
+                                text.replace(old, new))
+            self.checks(made, base.GREEN)
+            self.refused(self.land(code=1), rule)
+        self.assertEqual((self.main(), self.writes()), (before, []))
 
     def test_another_module_may_be_marked_to_be_looked_over_and_lands(self):
         """D35: the one thing a slice sets in another module's front
@@ -1799,6 +1840,37 @@ class NotItsOwn(unittest.TestCase):
         after.named["alarm"].state = "approved"
         self.assertEqual(land.unasked(before, after, self.DESIGN), ["mail"])
         self.assertEqual(land.unasked(before, before, self.DESIGN), [])
+
+    def test_of_its_own_list_of_slices_a_slice_sets_its_own_state(self):
+        """D37."""
+        def rows(*rows):
+            return self.plan(alarm={"slices": [
+                {"id": str(at), "kind": kind, "title": "t", "state": state}
+                for at, (kind, state) in enumerate(rows, 1)]})
+
+        before = rows(("design", "landed"), ("build", "todo"),
+                      ("build", "todo"))
+        self.assertFalse(land.recut(before, before, self.BUILD))
+        self.assertFalse(land.recut(before, rows(
+            ("design", "landed"), ("build", "landed"), ("build", "todo")),
+            self.BUILD))
+        for after in (
+                rows(("design", "landed"), ("build", "todo"),
+                     ("build", "landed")),               # Another's state.
+                rows(("design", "todo"), ("build", "todo"),
+                     ("build", "todo")),
+                rows(("design", "landed"), ("garden", "todo"),
+                     ("build", "todo")),                 # Its own kind.
+                rows(("design", "landed"), ("build", "todo")),
+                rows(("design", "landed"), ("build", "todo"),
+                     ("build", "todo"), ("design", "todo")),
+                self.plan(alarm={"slices": "none"}),
+                self.plan(alarm={})):
+            self.assertTrue(land.recut(before, after, self.BUILD),
+                            after.named["alarm"].fields)
+        # A module that is gone, or new, is told of by other rules.
+        self.assertFalse(land.recut(before, self.plan(time={}), self.BUILD))
+        self.assertFalse(land.recut(self.plan(time={}), before, self.BUILD))
 
     def test_designed_is_left_by_the_owners_answer_only(self):
         waits = self.plan(alarm={"state": "designed"})
