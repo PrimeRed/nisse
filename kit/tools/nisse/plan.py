@@ -197,6 +197,13 @@ class Module:
             return "designed" if blocked else "approved"
         return self.state
 
+    def deferring(self, deferred):
+        """A copy with each of those slices that is its own set aside."""
+        after = copy.copy(self)
+        after.slices = [one._replace(state="deferred") if one in deferred
+                        else one for one in self.slices]
+        return after
+
     def landing(self, landed):
         """A copy as it stands once `landed` has landed with no question
         left open."""

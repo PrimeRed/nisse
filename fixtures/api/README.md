@@ -33,6 +33,7 @@ seen while recording is in
 | `pull-files.json` | `GET /pulls/{n}/files` | the files a pull request changes |
 | `pulls-list-open.json` | `GET /pulls?state=open` | none open: an empty list |
 | `pulls-list-closed.json` | `GET /pulls?state=closed&per_page=1` | the list form of a pull request |
+| `ref-get.json` | `GET /git/ref/heads/main` | the commit a branch is at, here `main` (recorded 9 December) |
 | `repo-get.json` | `GET` on `/repos/{owner}/{repo}` itself | the repository, with `delete_branch_on_merge` off |
 | `rerun-failed-jobs.json` | `POST /actions/runs/{id}/rerun-failed-jobs` | an empty object |
 | `run-after-rerun.json` | `GET /actions/runs/{id}` | the run after its rerun: attempt 2, green |

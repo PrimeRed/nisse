@@ -28,6 +28,7 @@ import kit
 import land
 import plan
 import pulls
+import questions
 import repo
 import run as runs
 
@@ -109,6 +110,11 @@ def write(root, file, data, fix):
 
 
 # nisse check
+
+BY_INDEX = "Run `tools/nisse/nisse index`"
+LATER = ("Leave it. On a slice's branch `tools/nisse/nisse finish` writes "
+         "it, with the slice's states, before it commits")
+
 
 def check_kit(root):
     """The kit that is running, held to its checksums."""
@@ -197,9 +203,23 @@ def check_quick(root):
     return result, lines
 
 
+def own(root):
+    """The branch the checkout is on, and the slice whose branch that
+    is, as `commands-1`, or nothing."""
+    try:
+        on = repo.branch(root)
+    except repo.Failed:
+        on = ""
+    return on, on[len(repo.BRANCHES):] if on.startswith(repo.BRANCHES) else ""
+
+
 def check(root):
     """The docs check, the kit's checksums, then the quick check."""
     found = docs_check.check(root, index=plan.index)
+    if own(root)[1]:
+        # On a slice's branch the index is `finish`'s to write.
+        found = [one._replace(fix=LATER, warning=True) if one.file == INDEX
+                 and one.fix.startswith(BY_INDEX) else one for one in found]
     lines, code = docs_check.report(found, most=20)
     broken = check_kit(root)
     cut = len(broken) > 5 or any(line.startswith("... and ")
@@ -447,7 +467,11 @@ def run_open(root, args):
                                      "issue": issue.get("number")}))
     it = runs.Run(issue)
     if not any(one["event"] == "opened" for one in seen.entries(it.number)):
-        runs.write(repo, it.number, {"event": "opened", "keeper": me})
+        # Where main is now: `next` closes the run when main takes on
+        # anything since that is no landing of the run's (D38).
+        main = pulls.tip(repo)
+        runs.write(repo, it.number, {"event": "opened", "keeper": me,
+                                     **({"main": main} if main else {})})
     remind = runs.reminder(repo, about)
     lines = [f"run: {'opened' if opened else 'open already'}, as issue "
              f"{it.number}, kept by {me}. {it.url}"]
@@ -505,6 +529,50 @@ def run_close(root, args):
         "reason": said}
 
 
+def run_take(root, args):
+    """Write this session in as the keeper of the open run."""
+    step = "nisse run take"
+    given, rest = options(args, "me")
+    me, repo = given.get("me"), github.repository(root)
+    if not me or rest:
+        return stop(step, [(
+            "it was not told which session takes the run over, or was told "
+            "more than that", "Run it as `tools/nisse/nisse run take --me "
+            "<your session id>`, on the owner's word")])
+    if not repo:
+        return stop(step, NO_ORIGIN, 3)
+    seen = runs.Issues(repo, known(repo))
+    issue = seen.open()[0]
+    it = runs.Run(issue) if issue else None
+    if not it or not it.settings:
+        return stop(step, [(
+            f"the run in issue {it.number} cannot be read: its body is not "
+            "what `nisse run open` wrote" if it else
+            "no run is open, so there is none to take over",
+            "The owner closes that issue by hand, and a new run is opened "
+            "with `tools/nisse/nisse run open`" if it else
+            "A run is opened with `tools/nisse/nisse run open`, on the "
+            "owner's word")])
+    took = it.keeper != me
+    if took:
+        github.call(repo, "PATCH", f"/issues/{it.number}",
+                    {"body": runs.handed(issue.get("body"), me)})
+    # The entry is written last, and by a second call where the first
+    # was cut short before it.
+    last = next((plan.word(one.get("keeper")) for one in reversed(
+        seen.entries(it.number)) if one["event"] in ("opened", "taken")), "")
+    if last != me:
+        runs.write(repo, it.number, {"event": "taken", "keeper": me,
+                                     "from": it.keeper if took else last})
+    was = it.keeper if took else last if last != me else ""
+    return 0, [f"run: issue {it.number} is kept by {me}"
+               + (f" now, and by {was} no longer. That session's `next` "
+                  "and `land` are refused from here on." if took else
+                  " already.") + f" {it.url}"], {
+        "issue": it.number, "url": it.url, "keeper": me, "taken": took,
+        "from": was, "settings": it.settings}
+
+
 def log(root, args):
     """Append one entry to the open run's issue."""
     entry, problems = runs.entry(args[0] if args else "", args[1:],
@@ -549,6 +617,18 @@ PULL = ("The slice `{module}` {id} of {project}: {what} ({kind}). Its "
         "helper pushes the work to this branch, and the run's keeper lands "
         "it once its checks are green. The run's log is #{run}.")
 ROOM = 30       # The most lines of a module's acceptance a brief prints.
+# What a helper does with a choice about what the user sees, by the
+# run's `choices` setting.
+CHOICES = {
+    "park": "this run parks a choice about what the user sees. Park each "
+            "one, with `tools/nisse/nisse park`",
+    "decide": "this run decides choices about what the user sees. One "
+              "that can be undone later is yours to decide and log",
+    "": "no run's settings can be read here, so park a choice about what "
+        "the user sees"}
+NO_PROOF = ("none is run for a design slice, which builds nothing for it "
+            "to prove yet. `finish` runs the docs check, the quick check "
+            "and the full check")
 DONE = {"landed": "has landed already", "deferred": "was deferred"}
 
 
@@ -572,6 +652,18 @@ def the_slice(step, args, whose):
         "it was not told which slice, or was told more than that",
         f"Run it as `tools/nisse/nisse {step.split()[1]} <slice>`, with the "
         f"slice {whose} names, as `commands-1`")]
+
+
+def choices(root):
+    """The open run's `choices` setting, or nothing where no run's
+    settings can be read. A brief is printed all the same."""
+    name = github.repository(root)
+    try:
+        issue = runs.Issues(name, known(name)).open()[0] if name else None
+    except github.Failed:
+        return ""
+    held = (runs.Run(issue).settings or {}) if issue else {}
+    return held.get("choices", "")
 
 
 def next_(root, args):
@@ -655,10 +747,15 @@ def open_(root, args):
     branch = repo.BRANCHES + asked
     title = plan.clean(f"{one.module} {one.id}: {one.title}")
     head = repo.remote(root, branch)
+    pull = next(iter(pulls.of(name, branch, "open")), None) if head else None
+    if head and not pull:
+        # A branch that an earlier pull request left behind, with all of
+        # it in main already, starts again from main.
+        repo.fetch(root, branch)
+        head = head * bool(repo.lacks(root, f"origin/{repo.MAIN}", head))
     made = not head
     if made:
         head = repo.start(root, branch, FIRST.format(title=title))
-    pull = None if made else next(iter(pulls.of(name, branch, "open")), None)
     opened = not pull
     if opened:
         body = PULL.format(
@@ -716,6 +813,7 @@ def begin(root, args):
     sources = module.sources if one.kind == "design" else []
     accept = dict(docs_check.sections(module.body)).get("Acceptance", "")
     accept = accept.split("\n") if accept else []
+    choose = choices(root)
     lines = [
         f"begin: on the branch {branch}" + (
             "." if built is None else ", with nothing built on it yet."
@@ -723,7 +821,9 @@ def begin(root, args):
             f", with {built} commit{'s' * (built > 1)} of work on it "
             "already."),
         f"Slice: {plan.line(one)}",
-        f"Done-check: {plan.clean(module.done_check) or 'none is named'}",
+        "Done-check: " + (NO_PROOF if one.kind == "design" else plan.clean(
+            module.done_check) or "none is named"),
+        f"Choices: {CHOICES[choose]}.",
         "Must-read:", *(f"  {file}" for file in must)]
     if sources:
         lines += ["Sources, on the shelf:",
@@ -738,7 +838,8 @@ def begin(root, args):
         "slice": asked, "module": one.module, "kind": one.kind,
         "title": one.title, "size": one.size, "branch": branch,
         "commit": head, "commits": built, "done_check": module.done_check,
-        "must_read": must, "sources": sources, "acceptance": accept}
+        "choices": choose, "must_read": must, "sources": sources,
+        "acceptance": accept}
 
 
 # nisse done-checks
@@ -797,10 +898,10 @@ def done_checks(root):
 END = ("End your turn now. Send nothing to anyone: the run's keeper sees "
        "the pull request's checks by itself")
 SAY = "Say so as your last message, and end your turn"
-DEFER = ("Do not try again, and do not work around it. Commit what you "
-         "have and push it to the slice's branch with `git push origin "
-         "HEAD`, so that it is kept. Then say as your last message which "
-         "step failed and what it printed, and end your turn")
+DEFER = ("Do not try again, and do not work around it. Run `tools/nisse/"
+         "nisse blocked \"<which step failed, and what it printed>\"`: it "
+         "keeps your work on the slice's branch and tells the run. Then end "
+         "your turn")
 THE = {"rules": "the rules a slice keeps", "quick check": "the quick check",
        "full check": "the full check", "done-check": "the done-check",
        "docs": "the docs"}
@@ -808,21 +909,29 @@ COMMIT = ("{title}\n\nFinished with `tools/nisse/nisse finish`: the checks "
           "passed on this work.")
 
 
+def helping(step, root, does):
+    """The slice a helper's subcommand is run for: the branch the
+    checkout is on, the slice's name, the plan as the checkout has it,
+    and the slice. Or, last, what stops it: the branch is no slice's."""
+    on, asked = own(root)
+    now = plan.read(root)
+    one = now.slice(asked)
+    return on, asked, now, one, None if one else stop(step, [(
+        (f"this checkout is on the branch `{plan.clean(on)}`" if on else
+         "this checkout is on no branch") + ", which is no slice's own",
+        f"A helper {does} its slice on the slice's branch. "
+        "`tools/nisse/nisse begin <slice>` puts you there, with the "
+        "slice your first message names")])
+
+
 def finish_(root):
     """Finish a helper's slice: the checks, the states in the docs, the
     commit, the push, and what was found, for the pull request."""
     step = "nisse finish"
-    on = repo.branch(root)
-    asked = on[len(repo.BRANCHES):] if on.startswith(repo.BRANCHES) else ""
-    now = plan.read(root)
-    one, name = now.slice(asked), github.repository(root)
-    if not one:
-        return stop(step, [(
-            (f"this checkout is on the branch `{plan.clean(on)}`" if on else
-             "this checkout is on no branch") + ", which is no slice's own",
-            "A helper finishes its slice on the slice's branch. "
-            "`tools/nisse/nisse begin <slice>` puts you there, with the "
-            "slice your first message names")])
+    on, asked, now, one, stopped = helping(step, root, "finishes")
+    name = github.repository(root)
+    if stopped:
+        return stopped
     if not name:
         return stop(step, NO_ORIGIN, 3)
     module, folder = now.named[one.module], scratch()
@@ -931,14 +1040,17 @@ def finish_(root):
                                  f"the doc of {other}"), rule, fix)
     new, left = land.asked(before, now, mine), module.after(
         mine, bool(module.blocking()))
-    if new and left != "designed":
+    new = new if left != "designed" else land.unnamed(module, new)
+    if new:
         it = "it" if len(new) == 1 else "them"
         said += told(
-            module.file, f"its design names {land.accounts(new)}, and "
-            f"nothing in it waits for the owner's yes. {land.WAITS[0].upper()}"
+            module.file, f"its design names {land.accounts(new)}, and no "
+            f"open question asks the owner for {it}. {land.WAITS[0].upper()}"
             f"{land.WAITS[1:]}",
-            f"Ask the owner for {it} under Open questions, with `Blocks the "
-            "build: yes`" if module.after(mine, True) == "designed" else
+            f"Ask the owner for {it} under Open questions: a question for "
+            "each account, with the account's name in backticks in its "
+            "heading, as `gmail`, and `Blocks the build: yes`"
+            if module.after(mine, True) == "designed" else
             f"Take {it} out of `connectors`, and say under Open questions "
             f"that the design wants {it}. This slice leaves the module "
             f"`{left}`, which cannot wait for an answer, so it takes an "
@@ -1144,20 +1256,31 @@ def land_(root, args):
             "which is no slice's branch", "In a run, only a slice's pull "
             "request lands. " + LAND.partition(". ")[2])])
 
+    # The helper's last word on the slice: a finished push, or a parking.
+    word = next((entry for entry in reversed(entries)
+                 if entry["event"] in ("pr", "parked")
+                 and entry.get("slice") == asked
+                 and not entry.get("merge")), {}) if one else {}
+    parks = word.get("event") == "parked"
+    event = "parked" if parks else "landed"
+
     def logged_landing(merge):
-        """The landing in the run's log, written once."""
-        if not it or any(entry["event"] == "landed" and entry.get("slice")
-                         == asked for entry in entries):
+        """The landing in the run's log, written once. A parking that
+        landed is told apart from the helper's own entry by its merge."""
+        if not it or any(entry["event"] == event and entry.get("slice")
+                         == asked and (entry.get("merge") or not parks)
+                         for entry in entries):
             return False
         runs.write(name, it.number, {
-            "event": "landed", "slice": asked, "pr": number,
+            "event": event, "slice": asked, "pr": number,
             "commit": pull["head"], **({"merge": merge} if merge else {})})
         return True
 
     if pull["state"] == "merged":
         logged_landing(pull["merge"])
         return 0, [f"land: pull request {number} was landed already."], dict(
-            about, result="landed already", merge=pull["merge"])
+            about, result="parked already" if parks else "landed already",
+            merge=pull["merge"])
     if pull["state"] != "open":
         return stop(step, [(
             f"pull request {number} was closed without merging",
@@ -1177,20 +1300,18 @@ def land_(root, args):
         if one.state != "todo":
             return refused(number, [
                 f"{asked} {not_todo(one)}, as main has it"], fix, about)
-        commit = next((plan.word(entry.get("commit")) for entry in reversed(
-            entries) if entry["event"] == "pr"
-            and entry.get("slice") == asked), "")
+        commit = plan.word(word.get("commit"))
         if not (len(commit) >= 7 and there.startswith(commit)):
             if not land.brought(root, there, commit):
                 return refused(number, [
                     f"its head commit {there[:7]} is not one that `nisse "
-                    "finish` logged, and a push that is not finished lands "
-                    "nothing"], fix, about)
-            # The commit `finish` logged, as an earlier `land` had
+                    f"{'park' if parks else 'finish'}` logged, and a push "
+                    "that is not finished lands nothing"], fix, about)
+            # The commit that was logged, as an earlier `land` had
             # GitHub bring it up to date with main.
             runs.write(name, it.number, {
-                "event": "pr", "slice": asked, "pr": number, "commit": there,
-                "main": repo.parents(root, there)[1]})
+                "event": word["event"], "slice": asked, "pr": number,
+                "commit": there, "main": repo.parents(root, there)[1]})
     checked_ = pulls.runs(name, there)
     said, red = decide.verdict(checked_)
     if said != "green":
@@ -1202,7 +1323,7 @@ def land_(root, args):
             [f"no check has run on its head commit {there[:7]}, and "
              "nothing merges unchecked"]), fix, about)
     rules = land.refusals(root, name, there, None if setup else one,
-                          checked_)
+                          checked_, parks)
     if rules:
         return refused(number, rules, fix, about)
     behind = repo.lacks(root, there, f"origin/{repo.MAIN}")
@@ -1228,8 +1349,8 @@ def land_(root, args):
         repo.fetch(root, pull["branch"])
         if it and land.brought(root, new, there):
             runs.write(name, it.number, {
-                "event": "pr", "slice": asked, "pr": number, "commit": new,
-                "main": repo.parents(root, new)[1]})
+                "event": word["event"], "slice": asked, "pr": number,
+                "commit": new, "main": repo.parents(root, new)[1]})
         return 0, [f"land: wait. Main had moved on, so the branch of pull "
                    f"request {number} was brought up to date with it, and "
                    f"its checks run again, on {new[:7]}. Nothing is merged "
@@ -1258,8 +1379,395 @@ def land_(root, args):
     logged_landing(merge)
     return 0, [f"land: pull request {number} is merged into main, as "
                f"{merge[:7]}. Its checks were green on {there[:7]}"
-               + (f", and {asked} has landed." if it else ".")], dict(
-        about, result="landed", merge=merge)
+               + (f". It parks `{one.module}`: {asked} has not landed, and "
+                  "waits for the owner's answer." if parks else
+                  f", and {asked} has landed." if it else ".")], dict(
+        about, result=event if parks else "landed", merge=merge)
+
+
+# nisse park, nisse blocked
+
+PARK = ("Run it as `tools/nisse/nisse park \"<the question>\" \"<the answer "
+        "you recommend>: <why>\" \"<another answer>: <why>\" undo=<yes|no>`"
+        ". Two to four answers, each in its own quotes, and `undo` for "
+        "whether the choice can be undone later")
+BLOCKED = ("Run it as `tools/nisse/nisse blocked \"<what is broken, and what "
+           "showed it>\"`")
+KEPT = ("Work in hand on {slice}\n\nKept by `tools/nisse/nisse {by}` as it "
+        "stood. It is not finished.")
+PARKING = ("{title}\n\nParked with `tools/nisse/nisse park`: the module "
+           "waits for the owner's answer to a question. Nothing of the "
+           "slice's work is in this commit.")
+ASKED = ("## Parked by `nisse park`\n\nThe module `{module}` is parked. It "
+         "waits for the owner's answer to this question, which is in its "
+         "doc under Open questions:\n\n{asked}\n\nThis pull request holds "
+         "the question and the module's state, and nothing of the slice's "
+         "work.")
+NO_BRANCH = ("The run's keeper opens a slice's branch before its helper "
+             "starts. Do not push the branch yourself")
+SAID = 2000     # The most characters of a helper's own words in an entry.
+
+
+def last_word(entries, asked):
+    """The newest entry a helper's own subcommand wrote for a slice."""
+    return next((entry for entry in reversed(entries)
+                 if entry["event"] in decide.WORDS
+                 and entry.get("slice") == asked
+                 and not entry.get("merge")), {})
+
+
+def park(root, args):
+    """Park a helper's slice behind a question for the owner: the
+    module's state and the question, pushed to the slice's pull request
+    with nothing of the slice's work."""
+    step = "nisse park"
+    undo = [arg[5:].strip().lower() for arg in args
+            if arg.startswith("undo=")]
+    words = [questions.one_line(arg) for arg in args
+             if not arg.startswith("undo=")]
+    question, answers = "".join(words[:1]), words[1:]
+    rules = questions.wrong(question, answers,
+                            undo[0] if len(undo) == 1 else "")
+    if rules:
+        return stop(step, [(rule, PARK) for rule in rules])
+    on, asked, now, one, stopped = helping(step, root, "parks")
+    name = github.repository(root)
+    if stopped:
+        return stopped
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    main = repo.fetch(root)
+    try:
+        there = repo.fetch(root, on)
+    except repo.Missing as error:
+        return stop(step, [(str(error), f"{NO_BRANCH}. {SAY}")])
+    base = plan.read(repo.At(root, main))
+    was, module = base.slice(asked), base.named.get(one.module)
+    nothing = f"There is nothing here to park. {SAY}"
+    if not was or was.state != "todo" or module.state == "parked":
+        return stop(step, [(
+            f"the docs on main have no slice {asked}" if not was else
+            f"{asked} {not_todo(was)}, as main has it" if was.state != "todo"
+            else f"the module `{one.module}` is parked already, as main "
+            "has it", nothing)])
+    behind = repo.lacks(root, "HEAD", f"origin/{on}")
+    if behind:
+        return stop(step, [(
+            f"GitHub's branch {on} has {behind} "
+            f"commit{'s' * (behind > 1)} that this checkout lacks",
+            f"Take in what was pushed there, with `git merge origin/{on}`, "
+            "and run it again")])
+    pull = next(iter(pulls.of(name, on, "open")), None)
+    if not pull:
+        return stop(step, [(
+            f"no pull request is open for the branch {on}",
+            "The run's keeper opens a slice's pull request before its "
+            f"helper starts. Do not open one yourself. {SAY}")])
+    about = {"slice": asked, "branch": on, "module": one.module,
+             "question": question, "pr": pull["number"], "url": pull["url"]}
+    title = plan.clean(f"{one.module} {one.id}: {one.title}")
+    block = questions.block(question, answers, undo[0])
+    mine = now.named[one.module]
+    if mine.state == "parked":
+        # This branch holds a parking already: a `park` cut short goes
+        # on from it, and nothing else is added to it.
+        if question not in mine.questions() \
+                or repo.git(root, "status", "--porcelain").strip():
+            return stop(step, [(
+                f"this branch parks `{one.module}` already, behind the "
+                "question \"" + plan.clean("; ".join(mine.questions()))
+                + "\"", "One question parks a slice, and nothing is added "
+                f"to its branch after it. {SAY}")])
+        commit = repo.sha(root, "HEAD")
+    else:
+        if question in [each["title"] for each in questions.asked(
+                module.body)]:
+            return stop(step, [(
+                f"{module.file} has a question of that name already",
+                "Word the question so that it is told apart from those the "
+                "doc holds, and run it again")])
+        head, _ = repo.commit(root, KEPT.format(slice=asked, by="park"))
+        with repo.aside(root, main) as folder:
+            path = folder / module.file
+            text = questions.added(finish.field(path.read_bytes().decode(
+                "utf-8", "surrogateescape"), "state", "parked"), block)
+            if text is None:
+                return stop(step, [(
+                    f"{module.file} has no section Open questions to write "
+                    "the question into", "A module doc has one. Run "
+                    "`tools/nisse/nisse blocked` and say that this one "
+                    "does not")])
+            path.write_bytes(text.encode("utf-8", "surrogateescape"))
+            (folder / INDEX).write_bytes(plan.index(folder).encode("utf-8"))
+            report, code = docs_check.report(
+                docs_check.check(folder, index=plan.index), most=20)
+            tree = "" if code else repo.tree(folder)
+        if code:
+            return 1, report + [
+                "park: stopped at the docs, as the parking would leave "
+                "them. Nothing was pushed. Word the question so that the "
+                "docs check passes, and run it again."], dict(
+                about, failed="docs")
+        commit = repo.made(
+            root, tree, [head] + [main] * bool(repo.lacks(root, head, main)),
+            PARKING.format(title=title))
+        repo.forward(root, commit)
+    kept = repo.parents(root, commit)[0]
+    try:
+        work = bool(repo.changed(root, kept)[1])
+    except repo.Failed:
+        work = True
+    pushed = commit != there
+    if pushed:
+        repo.push(root, on)
+    about.update(commit=commit, pushed=pushed, kept=kept if work else "")
+    lines = [f"  Your work in hand is kept in the branch's history, as "
+             f"{kept[:7]}. None of it is in what lands."] * work
+    seen = runs.Issues(name, known(name))
+    issue = seen.open()[0]
+    if not issue:
+        rule = (f"{commit[:7]} is pushed to pull request {pull['number']}, "
+                f"and parks `{one.module}`, and no run is open, so there is "
+                "no log to write it to and no keeper to land it")
+        fix = f"The parking is kept on its branch. {SAY}"
+        return 2, [f"{step}: {rule}.", *lines, f"  Fix: {fix}."], dict(
+            about, logged=False, stopped=rule, fix=fix)
+    # The entry is written last: it tells the keeper that the push is
+    # finished, and a `park` cut short before it runs again.
+    whole = pulls.read(name, pull["number"])[0] or pull
+    pulls.describe(name, whole, finish.body(
+        whole.get("body"), ASKED.format(module=one.module, asked=block),
+        runs.SIGNED))
+    logs = not decide.names(last_word(seen.entries(issue["number"]), asked),
+                            commit)
+    if logs:
+        runs.write(name, issue["number"], {
+            "event": "parked", "slice": asked, "pr": pull["number"],
+            "commit": commit, "question": question,
+            **({"kept": kept} if work else {})})
+    return 0, [
+        f"park: `{one.module}` is parked behind your question, as "
+        f"{commit[:7]}, in pull request {pull['number']}, and "
+        + ("logged" if logs else "was logged before") + " in the run's "
+        f"issue {issue['number']}. {pull['url']}", *lines, f"  {END}."], dict(
+        about, logged=logs)
+
+
+def blocked(root, args):
+    """Tell the run that a helper's task or its environment is broken,
+    with the work in hand kept on the slice's branch."""
+    step = "nisse blocked"
+    what = questions.one_line(" ".join(args))[:SAID]
+    if not what:
+        return stop(step, [("it was not told what is broken", BLOCKED)])
+    on, asked, _, one, stopped = helping(step, root, "reports on")
+    name = github.repository(root)
+    if stopped:
+        return stopped
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    head, _ = repo.commit(root, KEPT.format(slice=asked, by="blocked"))
+    # A broken environment may not take a push: the report is what counts.
+    try:
+        there = repo.fetch(root, on)
+        if there != head and not repo.lacks(root, "HEAD", f"origin/{on}"):
+            repo.push(root, on)
+            there = head
+    except repo.Failed:
+        there = ""
+    kept = ("Your work in hand is " + (
+        f"on the slice's branch on GitHub, as {head[:7]}" if there == head
+        else f"committed in this checkout, as {head[:7]}, and could not be "
+        "pushed") + ".")
+    spent = finish.counted(scratch(), asked, "", False)
+    about = {"slice": asked, "branch": on, "what": what, "commit": head,
+             "pushed": there == head, "step": spent}
+    seen = runs.Issues(name, known(name))
+    issue = seen.open()[0]
+    if not issue:
+        rule = "no run is open, so there is no log to write it to"
+        fix = f"{kept} {SAY}"
+        return 2, [f"{step}: {rule}.", f"  Fix: {fix}."], dict(
+            about, logged=False, stopped=rule, fix=fix)
+    pull = next(iter(pulls.of(name, on, "open")), None)
+    entry = {"event": "blocked", "slice": asked,
+             **({"pr": pull["number"]} if pull else {}), "what": what,
+             "commit": head, **({"step": THE[spent]} if spent else {})}
+    logs = entry != runs.bare(last_word(seen.entries(issue["number"]),
+                                        asked))
+    if logs:
+        runs.write(name, issue["number"], entry)
+    return 0, [
+        "blocked: the run " + ("is told" if logs else "was told before")
+        + f", in its issue {issue['number']}: {what}", f"  {kept}",
+        f"  {END}."], dict(about, logged=logs,
+                           **({"pr": pull["number"]} if pull else {}))
+
+
+# nisse answer
+
+ANSWERS = repo.BRANCHES + "answers"     # The branch the answers wait on.
+ANSWER = ("Run it as `tools/nisse/nisse answer <module> \"<the question>\" "
+          "<choice>`: the question by its heading in the module's doc, and "
+          "the choice as the number of the answer the owner tapped, from 1, "
+          "or the owner's own words in quotes")
+WRITTEN = ("The owner's answer for {module}\n\n{question}\n{answer}\n\n"
+           "Written with `tools/nisse/nisse answer`.")
+ANSWERED = ("The owner's answers to open questions",
+            "The owner's answers to open questions of the module docs, each "
+            "written with `tools/nisse/nisse answer`, with the owner "
+            "present. It lands between runs, with `tools/nisse/nisse land "
+            "<this pull request's number> --setup`.")
+
+
+def answer_(root, args):
+    """Write the owner's answer under an open question of a module doc,
+    and take the module on when no question blocks its build any more.
+    It works on a branch of its own, and touches nothing in the
+    checkout."""
+    step = "nisse answer"
+    given = [questions.one_line(arg) for arg in args]
+    if len(given) != 3 or not all(given):
+        return stop(step, [("it was not told the module, the question and "
+                            "the owner's choice, and those only", ANSWER)])
+    wanted, title, choice = given
+    name = github.repository(root)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    going = runs.Issues(name, known(name)).open()[0]
+    if going:
+        return stop(step, [(
+            f"a run is open, in issue {going['number']}, and an answer is "
+            "written between runs", "What `answer` writes lands with "
+            "`tools/nisse/nisse land --setup`, which lands nothing while a "
+            "run is open. The run's keeper closes the run first")])
+    main, there = repo.fetch(root), repo.remote(root, ANSWERS)
+    if there:
+        repo.fetch(root, ANSWERS)
+    # Answers that wait to land are built on. Once they have landed,
+    # the next start from main.
+    waiting = bool(there) and repo.lacks(root, main, there) > 0
+    base = there if waiting else main
+    module = plan.read(repo.At(root, base)).named.get(wanted)
+    if not module:
+        return stop(step, [(
+            f"`{wanted}` is no module of this project", "Name the module "
+            "by its doc, as `history`. `tools/nisse/nisse status` says "
+            "which modules are parked, and behind what")])
+    about = {"module": wanted, "file": module.file}
+    with repo.aside(root, base) as folder:
+        path = folder / module.file
+        text = path.read_bytes().decode("utf-8", "surrogateescape")
+        held = questions.asked(text)
+        found = questions.named(held, title)
+        if len(found) != 1:
+            return stop(step, [(
+                f"{module.file} has " + ("more than one question" if found
+                                         else "no question") + f" \"{title}\"",
+                "Give the question by its heading. " + (
+                    "Its questions are: " + "; ".join(
+                        f"\"{one['title']}\"" for one in held)
+                    if held else "That doc has none"))])
+        question = found[0]
+        answer, wrong = questions.chosen(question["rest"], choice)
+        if wrong:
+            return stop(step, [(wrong, ANSWER)])
+        accounts = questions.accounts(question["title"], module.connectors)
+        said = questions.YES_NO.match(answer)
+        if accounts and not said:
+            return stop(step, [(
+                f"the question asks for {land.accounts(accounts)}, and the "
+                f"answer `{answer}` does not begin with Yes or No",
+                "Give the owner's yes or no first, as `Yes` or `\"No, not "
+                "yet\"`. A No takes the account out of the module's "
+                "`connectors`")])
+        about.update(question=question["title"], answer=answer)
+        before = questions.decided(question["rest"])
+        if before and not before.startswith(f"{answer}, by "):
+            return stop(step, [(
+                f"that question is decided already: Decided: {before}",
+                "An answer is written once. To change one, the owner says "
+                "so, and the line in the module's doc is edited with the "
+                "owner present")])
+        state, dropped, commit = module.state, [], base
+        if not before:
+            today = datetime.now(timezone.utc)
+            text = questions.answered(text, question, answer, (
+                f"{today.day} {today:%B} {today.year}"))
+            after = plan.Module(module.name, module.file, *plan.parse(text))
+            # Approved on the answer it is given, never on a `Decided:`
+            # line it finds.
+            if questions.blocks(question["rest"]) and not after.blocking():
+                state = {"designed": "approved",
+                         "parked": questions.unparked(after)}.get(state, state)
+            if said and said[1].lower() == "no":
+                dropped = accounts
+            left = [one for one in module.connectors if one not in dropped]
+            if dropped:
+                text = finish.field(text, "connectors",
+                                    "[" + ", ".join(left) + "]")
+            if state != module.state:
+                text = finish.field(text, "state", state)
+            if state in docs_check.APPROVED and (
+                    module.state == "designed"
+                    or not finish.DATED.fullmatch(module.approved)):
+                text = finish.field(text, "approved",
+                                    today.strftime("%Y-%m-%d"))
+            after = plan.Module(module.name, module.file, *plan.parse(text))
+            if after.state != state or after.connectors != left:
+                return stop(step, [(
+                    f"the front matter of {module.file} is not written so "
+                    "that its `state` and its `connectors` can be set, each "
+                    "on a line of its own", "Write `connectors` on one "
+                    "line, as `connectors: [gmail]`, with the owner "
+                    "present, and run it again")])
+            path.write_bytes(text.encode("utf-8", "surrogateescape"))
+            (folder / INDEX).write_bytes(plan.index(folder).encode("utf-8"))
+            report, code = docs_check.report(
+                docs_check.check(folder, index=plan.index), most=20)
+            if code:
+                return 1, report + [
+                    "answer: stopped at the docs, as the answer would leave "
+                    "them. Nothing was written."], dict(about, failed="docs")
+            commit = repo.made(root, repo.tree(folder), [base], WRITTEN.format(
+                module=wanted, question=question["title"],
+                answer=questions.decided(questions.named(questions.asked(
+                    text), question["title"])[0]["rest"])))
+            repo.send(root, commit, ANSWERS)
+    about.update(state=state, written=not before, commit=commit,
+                 connectors_removed=dropped)
+    lines = ["answer: " + ("written" if not before else "it was written "
+                            "before") + f" under \"{question['title']}\" in "
+             f"{module.file}: {answer}."]
+    if state != module.state:
+        lines.append(f"  `{wanted}` goes from `{module.state}` to `{state}`.")
+    elif not before and state in ("designed", "parked"):
+        lines.append(f"  `{wanted}` stays `{state}`: " + (
+            "a question still blocks its build."
+            if after.blocking() else "this question did not block its "
+            "build."))
+    if dropped:
+        lines.append(f"  Taken out of its `connectors`: "
+                     f"{docs_check.listed(dropped)}.")
+    if before and not waiting:
+        return 0, lines + ["  It is in the docs on main already."], dict(
+            about, pr=None)
+    pull = next(iter(pulls.of(name, ANSWERS, "open")), None)
+    opened = not pull
+    if opened:
+        try:
+            pull = pulls.create(name, ANSWERS, ANSWERED[0],
+                                ANSWERED[1] + runs.SIGNED)
+        except github.Refused as error:     # Opened in the meantime.
+            pull = next(iter(pulls.of(name, ANSWERS, "open")), None)
+            if error.status != 422 or not pull:
+                raise
+    return 0, lines + [
+        f"  It waits in pull request {pull['number']}, on the branch "
+        f"{ANSWERS}, with any other answer given since the last landing. "
+        f"Land it with `tools/nisse/nisse land {pull['number']} --setup` "
+        f"once its checks are green. {pull['url']}"], dict(
+        about, pr=pull["number"], url=pull["url"], opened=opened)
 
 
 COMMANDS = {
@@ -1275,6 +1783,8 @@ COMMANDS = {
                  "`name=value`"),
     "run close": (run_close, "closes the run, for its keeper. Takes `--me "
                   "<session>` and the reason, in quotes"),
+    "run take": (run_take, "hands the open run to another keeper, on the "
+                 "owner's word. Takes `--me <session>`"),
     "log": (log, "appends one entry to the run issue. Takes the event and "
             "its fields, each as `name=value`"),
     "next": (next_, "decides the keeper's next action and prints it as "
@@ -1289,11 +1799,20 @@ COMMANDS = {
     "land": (land_, "proves a pull request safe to merge and merges it, "
              "for the keeper. Takes its number and `--me <session>`, or "
              "`--setup` between runs"),
+    "park": (park, "parks a helper's slice behind a question for the "
+             "owner. Takes the question, two to four answers and "
+             "`undo=<yes|no>`"),
+    "blocked": (blocked, "tells the run that a helper's task or "
+                "environment is broken. Takes what is broken, in quotes"),
+    "answer": (answer_, "writes the owner's answer to an open question "
+               "into a module doc, between runs. Takes the module, the "
+               "question and the choice"),
     "done-checks": (done_checks, "runs the done-check of every module "
                     "whose files the branch changed. For CI"),
 }
 # These take arguments.
-TAKES = ("run open", "run close", "log", "next", "open", "begin", "land")
+TAKES = ("run open", "run close", "run take", "log", "next", "open", "begin",
+         "land", "park", "blocked", "answer")
 
 
 def run(args):
