@@ -285,10 +285,12 @@ def started(entries):
     return found
 
 
-def figures(path, full_check="", lines=0):
+def figures(path, full_check="", lines=None):
     """The slice's figures, from the record at `path` and its
     subagents' records. `full_check` is the project's full check, as
-    docs/NISSE.md names it, and `lines` the lines the slice changed."""
+    docs/NISSE.md names it, and `lines` the lines the slice changed,
+    None where they cannot be read. With no line known, the cost of
+    one is unknown too, and is held to no ceiling."""
     entries = read(path)
     main = requests(entries, sidechain=False)
     linked = started(entries)
@@ -327,7 +329,7 @@ def figures(path, full_check="", lines=0):
         "cold": cold(main),
         "review": {"runs": len(review), "cost": review_cost},
         "subagents": len(agents),
-        "lines": lines, "per_line": round(cost / max(lines, 1))}
+        "lines": lines, "per_line": round(cost / lines) if lines else None}
 
 
 def median(values):
@@ -354,7 +356,8 @@ def over(found, size, kept):
         ceilings["per_line"] = TWICE * median(same)
     return [{"counter": name, "value": values[name],
              "ceiling": ceilings[name]}
-            for name in CEILINGS if values[name] > ceilings[name]]
+            for name in CEILINGS if values[name] is not None
+            and values[name] > ceilings[name]]
 
 
 def carried(before, found):
@@ -406,6 +409,14 @@ def changed_lines(root, base="origin/main"):
                for word in line.split("\t")[:2] if word.isdigit())
 
 
+def changed(found):
+    """The lines changed, and the cost of each, in words."""
+    if found["lines"] is None:
+        return "unknown, as the diff could not be read"
+    return f"{found['lines']:,}" + (
+        f", so {found['per_line']:,} a line" if found["per_line"] else "")
+
+
 def table(found, flagged=()):
     """The figures as a table, for a pull request."""
     tokens_ = found["tokens"]
@@ -415,8 +426,7 @@ def table(found, flagged=()):
                    f"cached, {tokens_['written']:,} written, "
                    f"{tokens_['output']:,} output"),
         ("Cost, in fresh input tokens", f"{found['cost']:,}"),
-        ("Lines changed", f"{found['lines']:,}, so "
-                          f"{found['per_line']:,} a line"),
+        ("Lines changed", changed(found)),
         ("Peak context", f"{found['peak']:,} tokens"),
         ("Files read more than once", f"{found['rereads']}" + (
             ": " + ", ".join(f"`{name}`" for name in found["reread"])

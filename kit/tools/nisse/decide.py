@@ -564,15 +564,18 @@ class Wake:
         if not one:
             return self.close(reason, **({"held": held} if held else {}))
         name = plan.slug(one)
-        if any(entry["event"] == "landed" and entry.get("slice") == name
-               for entry in entries):
+        told = [entry.get("slice") for entry in entries
+                if entry["event"] == "landed"]
+        # A look or a fix is due again once a later landing has marked
+        # its module, or queued its line, anew.
+        if name in (told[-1:] if plan.virtual(one) else told):
             return self.close(f"the log says {name} landed, and the docs "
                               "on main do not", slice=name)
+        if self.reset:
+            return self.wait("usage is at a limit")
         looked = self.looked()
         if looked:
             return looked
-        if self.reset:
-            return self.wait("usage is at a limit")
         title = self.title()
         return {"action": "start", "slice": name, "module": one.module,
                 "kind": one.kind, "title": title, "model": self.model(one),

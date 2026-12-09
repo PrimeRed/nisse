@@ -199,7 +199,7 @@ class Figures(unittest.TestCase):
         found = self.figures()
         self.assertEqual((found["steps"], found["cost"], found["peak"],
                           found["largest"], found["per_line"]),
-                         (0, 0, 0, [], 0))
+                         (0, 0, 0, [], None))
 
     def test_the_record_is_found_by_the_sessions_id(self):
         path = self.record.write()
@@ -242,6 +242,18 @@ class Over(unittest.TestCase):
         self.assertEqual(measure.over(found, "S", kept), [
             {"counter": "per_line", "value": 2500, "ceiling": 2000}])
         self.assertEqual(measure.over(found, "L", kept), [])
+
+    def test_with_no_line_known_to_have_changed_no_cost_is_flagged(self):
+        # A diff that could not be read is no reason for a why.
+        for lines in (None, 0):
+            found = dict(figures(), lines=lines, per_line=None)
+            self.assertEqual(measure.over(found, "S", {}), [])
+        self.assertEqual(measure.changed(found), "0")
+        self.assertEqual(measure.changed(dict(found, lines=None)),
+                         "unknown, as the diff could not be read")
+        self.assertEqual(measure.changed(dict(found, lines=40,
+                                              per_line=2500)),
+                         "40, so 2,500 a line")
 
     def test_the_figures_carried_keep_the_newest_of_each_size(self):
         kept = measure.carried({"S": list(range(30)), "M": "no"},
@@ -293,7 +305,8 @@ class Measure(base.Installed):
         said = self.nisse("measure")
         self.assertEqual(said, [
             "measure: this session: 1 step, cost 100 in fresh input "
-            "tokens, 0 lines changed, so 100 a line.",
+            "tokens; lines changed: unknown, as the diff could not be "
+            "read.",
             "  No figure is over its ceiling."])
         kept = json.loads((self.scratch / "nisse-session_test"
                            / "measure.json").read_text())
@@ -403,6 +416,31 @@ class Flagged(landing.OnASlice):
         body = self.pull()["body"]
         self.assertIn("Flagged: steps 81, over 80.", body)
         self.assertIn(f"Why, in the helper's words:\n\n> {why}", body)
+        # Run again with nothing changed, it does nothing more, though
+        # its record has grown and is still flagged.
+        self.record.request(read=100, written=0, output=0, parts=1).write()
+        self.github(calls=[])
+        self.assertTrue(self.finish()[-1].startswith(
+            f"finish: nothing has changed since {self.head()[:7]} was "
+            "pushed"))
+        self.assertEqual(self.writes(), [])
+
+    def test_a_parking_and_a_report_of_what_is_broken_carry_them(self):
+        self.record.request().write()
+        self.helper("park", "Should `add` print the new count?",
+                    "Yes (recommended): a person sees it took",
+                    "No: the shell's habit", "undo=yes")
+        self.assertEqual(self.entries("parked")[-1]["figures"]["steps"], 1)
+
+    def test_blocked_carries_them_and_run_again_writes_nothing_more(self):
+        self.record.request().write()
+        self.helper("blocked", "CI will not start")
+        self.assertEqual(self.entries("blocked")[-1]["figures"]["steps"], 1)
+        # The record grows as it is run: that is nothing new to tell.
+        self.record.request().write()
+        self.assertIn("was told before",
+                      self.helper("blocked", "CI will not start")[0])
+        self.assertEqual(len(self.entries("blocked")), 1)
 
     def test_the_figures_are_as_schema_md_shows(self):
         big = "x" * 50001
@@ -444,10 +482,6 @@ class Flagged(landing.OnASlice):
             self.assertEqual(said[1], "  Fix: Run it as `tools/nisse/nisse "
                              "finish`, or as `tools/nisse/nisse finish --why "
                              "\"<at most five lines>\"` where it asked why.")
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 def carried(cost, lines, cold=0, review=(0, 0)):
@@ -619,3 +653,7 @@ class Medians(base.InARun):
         self.git("pull", "-q", "origin", "main")
         self.assertEqual(plan.read(self.root).slice("history-1").state,
                          "deferred")
+
+
+if __name__ == "__main__":
+    unittest.main()

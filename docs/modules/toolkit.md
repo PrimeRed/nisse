@@ -259,12 +259,12 @@ short thinking pass over these figures, which the keeper calls (see
 
 - **`nisse measure`** reads the helper's own conversation record in
   its container and writes a fixed table of figures, the ones
-  `SCHEMA.md` lists, into the pull request and the run issue.
-- **A slice is flagged** when a counter passes its ceiling, or when
-  its cost per changed line passes twice the project's median, once
-  five slices of that size exist. The medians are read from the run
-  issue's body. Until then the kit's starting ceilings stand in.
-  They are guesses, replaced by the Phase 2 trial's figures.
+  `SCHEMA.md` lists, into the pull request. `finish`, `park` and
+  `blocked` put them in their entries in the run issue.
+- **A slice is flagged** when a figure passes its ceiling. The cost
+  per changed line is held to the project's own medians, carried
+  from run to run; `SCHEMA.md` gives the rule and the ceilings, which
+  are guesses until the Phase 2 trial's figures replace them.
 - **A flagged helper explains itself** before it ends, while its
   context is still warm and the answer is nearly free: five lines in
   the pull request on what cost most and which missing fact would
@@ -444,8 +444,7 @@ None.
   Sized M: about 830 lines of code, 1,100 of tests.
 - **Slice 2, 8 December 2026.** `run open`, `run close`, `log`, and
   the run in `status`. `SCHEMA.md` holds what the build settled.
-  The run is read by its number: a listing lags. Left: `run take`,
-  deferred states (5), medians (6).
+  The run is read by its number: a listing lags.
 
   Sized S: about 810 lines of code, 1,280 of tests.
 - **Slice 3, 9 December 2026.** `next`, `open` and `begin`, for the
@@ -557,34 +556,34 @@ None.
   - From the first landing: the brief gives `choices`, a design
     slice no done-check, and `check` on a slice's branch only notes
     a stale index.
-  - Left for slice 6: fix slices, the look, deferred states at the
-    close, the helper in flight in `status`, the cost of slices that
-    did not land, and a parking a closed run left open. Whether a
-    limit spends a try waits for S8.
 
   Sized M: about 1,290 lines of code, 1,390 of tests.
 - **Slice 6, 9 December 2026.** `measure`, the flag, `review`,
-  `report` and the medians, and all slice 5 left. `SCHEMA.md` holds
-  every subcommand, and the ceilings. The build settled:
+  `report` and the medians; fixes, looks, and the helper in flight
+  in `status`. `SCHEMA.md` holds every subcommand, and the ceilings.
+  The build settled:
   - The record is the session's own file in Claude Code's folder,
     its subagents' beside it. Cost is in fresh input tokens, by the
     API's price ratios.
   - A flag stops `finish`, uncounted, until the helper gives
     `--why`. It writes `flagged` before `pr`. Figures go into `pr`,
     `parked` and `blocked` entries.
-  - `review` carries both slices' figures and why. The analyst's
-    brief is `skills/nisse/analyst.md`, beside the keeper's new row.
+  - `review` carries both slices' figures and why, and waits out a
+    usage limit. The analyst's brief is `skills/nisse/analyst.md`;
+    it answers carry on or close.
   - A fix is `<module>-fix-<mark>`, landed once its line leaves the
-    queue; a look is `<module>-look`, landed once the mark is off.
-    The run's queue comes first.
+    queue; a look is `<module>-look`, landed once the mark is off,
+    and due again once a later landing marks it. The run's queue
+    comes first. A diff that cannot be read flags no cost.
   - `run close` keeps 25 landings a size, and writes deferred
     states in one pull request, landed with `--setup`. `open` puts
     back the work of a parking whose run closed first.
   - The keeper gives a helper's cost on `deferred` and `recovered`
     too. A parking's helper has none: its tokens alone count.
   - Left for `helper` 2: the Stop hook's `measure` and the steps
-    above. Left for `keeper` 2 and 3: the analyst at the close and
-    for a helper that died, and landing the close pull request.
+    above. Left for `keeper` 2 and 3: the analyst's proposals, at a
+    review as at the close, its pass for a helper that died, and
+    landing the close pull request.
     Whether a limit spends a try waits for S8.
 
   Sized M: about 1,230 lines of code, 1,000 of tests.

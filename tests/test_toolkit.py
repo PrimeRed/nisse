@@ -2227,6 +2227,9 @@ class Ready(unittest.TestCase):
         self.assertEqual(self.waits("a"), "it is of phase 3, and designs "
                          "are written one phase ahead")
         self.assertEqual(self.ready(module(
+            "a", "built", review=True, phase=3, slices=("build+",)),
+            module("b", "built", order=2, slices=("build+",))), ["a look"])
+        self.assertEqual(self.ready(module(
             "a", "stub", review=True, slices=("build",))), [])
         self.assertEqual(self.waits("a"), "its design is looked over first "
                          "(`review: true`)")
@@ -3843,6 +3846,26 @@ class Decide(unittest.TestCase):
                    module("c", "approved", order=3))
         self.assertEqual(self.decide(modules, once + landing("b-2", 14),
                                      modules=4)["slices"], ["b-1", "b-2"])
+        # At a usage limit, the analyst waits with the rest.
+        lifts = NOON + timedelta(hours=3)
+        self.assertEqual(self.decide(modules, once + landing("b-2", 14),
+                                     reset=lifts, modules=4)["action"],
+                         "wait")
+
+    def test_a_look_is_due_again_once_a_later_landing_marks_its_module(
+            self):
+        looked = [did("started", "a-look"), did("landed", "a-look", pr=11)]
+        marked = (module("a", "built", review=True, slices=("build+",)),
+                  module("b", "built", order=2, slices=("build+",)))
+        self.assertEqual(self.decide(marked, looked), {
+            "action": "close", "slice": "a-look", "reason": "the log says "
+            "a-look landed, and the docs on main do not"})
+        again = looked + [did("started", "b-1"), did("landed", "b-1", pr=12)]
+        said = self.decide(marked, again)
+        self.assertEqual((said["action"], said["slice"]), ("start", "a-look"))
+        self.assertEqual(self.decide(self.TWO, again + [
+            did("started", "a-1"), did("landed", "a-1")])["reason"],
+            "the log says a-1 landed, and the docs on main do not")
 
     def test_a_reason_is_one_line_that_a_shell_can_quote(self):
         modules = (module("a", "approved", depends=['b`c"$d\\']),)

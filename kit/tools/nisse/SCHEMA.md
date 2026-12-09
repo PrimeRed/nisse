@@ -101,10 +101,10 @@ are null when the issue's body is not what `nisse run open` wrote.
 `stop` is true once the run has been told to stop. `landed` is the
 newest landing with the time GitHub gave it, and null before the
 first: what `nisse land` wrote of it, and the cost once the keeper
-has added it. `flight` is the slice in flight, as `nisse next` sees
-it, with the session and the title of its newest helper, and null
-when none is. `others` numbers any further run issue that is open:
-the oldest is the run.
+has added it. `flight` is the slice in flight, read as `nisse next`
+reads it but from the docs of this checkout, with the session and
+the title of its newest helper, and null when none is. `others`
+numbers any further run issue that is open: the oldest is the run.
 
 `last_run` is null while a run is open. With none open it is the
 newest closed run, as `{"issue": 9, "closed": "2026-12-08T17:20:57Z",
@@ -156,9 +156,8 @@ written. Then `reason` is the one written the first time.
 `medians` gives, by size, the median cost per changed line of the
 project's newest landings, this run's among them, and how many it
 stands on. The closing entry keeps them, with the figures under
-them, and the next `nisse run open` copies those into its body. The
-flag holds a slice to twice its size's median once five slices of
-that size stand under it (see `nisse measure`).
+them, and the next `nisse run open` copies those into its body, for
+the flag (see `nisse measure`).
 
 `pr` is the pull request that writes the states of the slices this
 run deferred: each one's row in its module's doc says `deferred`,
@@ -229,6 +228,10 @@ rule:
   left, once it is `designed` or further on. It is ready as a design
   slice is. It has landed once the mark is off, which `nisse finish`
   takes off.
+
+A look whose module a later landing marks again, or a fix whose line
+comes back to the queue, is due again: a landing in the log counts
+for it only while it is the newest.
 
 ```json
 {"action": "land", "slice": "commands-1", "pr": 12,
@@ -312,10 +315,11 @@ The last two slices that landed were both flagged since the analyst
 last looked. `flagged` has one item for each, in their order: the
 pull request, the counters over their ceilings, the helper's own
 lines on why, and its figures as its newest `pr` entry gives them,
-or null. Nothing starts until the analyst's look is logged as
-`reviewed`. Its `answer=close` closes the run, with the analyst's
-`why` in the reason; `answer=carry_on` goes on, and a flag before the
-look does not count again.
+or null. It waits out a usage limit, as a start does. Nothing starts
+until the analyst's look is logged as `reviewed`. Its `answer=close`
+closes the run, with the analyst's `why` in the reason;
+`answer=carry_on` goes on, and a flag before the look does not count
+again.
 
 ```json
 {"action": "wait", "why": "the checks of pull request 12 are running",
@@ -529,7 +533,7 @@ the subagents it called lie beside it, under `subagents/`.
 
 ```json
 {"slice": "commands-1", "record": "/root/.claude/projects/-home-user-tally/0b5e4c1a.jsonl",
- "figures": {"steps": 22,
+ "figures": {"steps": 95,
              "tokens": {"fresh": 40, "cached": 1500000, "written": 120000,
                         "output": 21000},
              "cost": 495040, "peak": 112000,
@@ -557,7 +561,7 @@ the subagents it called lie beside it, under `subagents/`.
 | `cold` | how often its whole context was cached anew: a request that read from the cache less than half of what the one before held. A cache that lapsed, or a context compacted |
 | `review` | the runs of the kit's reviewer, `nisse-reviewer`, and their cost, inside `cost` |
 | `subagents` | the subagents it called, the reviewer among them |
-| `lines`, `per_line` | the lines the branch changed since it left main, added and taken out, work in hand and new files counted; and `cost` for each |
+| `lines`, `per_line` | the lines the branch changed since it left main, added and taken out, work in hand and new files counted; and `cost` for each. `lines` is null where the diff cannot be read, and `per_line` wherever no line is known to have changed: it is then held to no ceiling |
 
 `flagged` names each figure past its ceiling. The kit's starting
 ceilings are guesses, to be replaced by the Phase 2 trial's figures:

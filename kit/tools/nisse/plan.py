@@ -321,7 +321,8 @@ class Plan:
             if module.state != "stub" and not module.review:
                 return (f"its state is `{module.state}`, and a design slice "
                         "is for a stub")
-            if first.phase > self.phase + 1:
+            # Once every slice has landed, only a look is left to come.
+            if self.phase is not None and first.phase > self.phase + 1:
                 return (f"it is of phase {first.phase}, and designs are "
                         "written one phase ahead")
             for name, other in others:

@@ -1384,7 +1384,7 @@ def figured(root, one, run, path):
         return None, []
     full = plan.word(plan.front(root / "docs" / "NISSE.md")[0].get(
         "full_check"))
-    found = measure.figures(path, full, measure.changed_lines(root) or 0)
+    found = measure.figures(path, full, measure.changed_lines(root))
     return found, measure.over(found, one.size if one else "",
                                run.per_line if run else {})
 
@@ -1486,8 +1486,7 @@ def measure_(root, args):
     lines = [plan.clean(
         f"measure: {asked or 'this session'}: {steps} step"
         f"{'s' * (steps != 1)}, cost {found['cost']:,} in fresh input "
-        f"tokens, {found['lines']:,} lines changed, so "
-        f"{found['per_line']:,} a line.")]
+        f"tokens; lines changed: {measure.changed(found)}.")]
     lines.append(f"  Over a ceiling: {flags(over)}." if over else
                  "  No figure is over its ceiling.")
     if written:
@@ -1828,7 +1827,10 @@ def park(root, args):
              "question": question, "pr": pull["number"], "url": pull["url"]}
     title = plan.clean(f"{one.module} {one.id}: {one.title}")
     block = questions.block(question, answers, undo[0])
-    figures = figured(root, one, None, record())[0]
+    try:
+        figures = figured(root, one, None, record())[0]
+    except Exception:       # The parking counts, whatever the figures do.
+        figures = None
     mine = now.named[one.module]
     if mine.state == "parked":
         # This branch holds a parking already: a `park` cut short goes
