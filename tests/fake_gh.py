@@ -21,7 +21,7 @@ START = {
     "repo": "tally/tally", "delete_branch_on_merge": True,
     "has_issues": True, "push": True, "labels": [], "issues": [],
     "comments": {}, "branches": [], "pulls": [], "permissions": {},
-    "checks": {}, "steps": {}, "git": "", "slow": False,
+    "checks": {}, "steps": {}, "git": "", "slow": False, "racing": False,
     "lag": 0, "down": "", "refuse": {}, "calls": [], "sent": [], "ticks": 0}
 LONGEST = 65536     # The most characters GitHub takes in a body.
 
@@ -68,6 +68,8 @@ def head(state, one):
     commit of its branch, where the test gave GitHub a repository of
     git's to hold the branches. Once closed it is the commit the test
     names, or the branch's where it names none."""
+    if one.get("says"):         # A moment behind its own branch.
+        return one["says"]
     if state["git"] and (one.get("state") == "open" or not one.get("sha")):
         run = subprocess.run(
             ["git", "--git-dir", state["git"], "rev-parse", "--verify",
@@ -252,6 +254,13 @@ def answer(state, method, path, query, sent):
                 return 405, {"message": "Pull Request is not mergeable"}
             if sent.get("sha") != head(state, one):
                 return 409, recorded("merge-stale-sha")
+            if state["racing"]:     # Main moves on under the merge.
+                main = f"refs/heads/{one.get('base', 'main')}"
+                git(state, "update-ref", main, git(
+                    state, "commit-tree", f"{main}^{{tree}}", "-p", main,
+                    "-m", "Another landing"))
+                return 405, {"message": "Base branch was modified. Review "
+                             "and try the merge again."}
             made = merged(state, one.get("base", "main"), one["ref"],
                           sent.get("commit_title", "Merge"))
             if not made:

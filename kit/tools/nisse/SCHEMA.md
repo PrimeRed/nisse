@@ -326,8 +326,9 @@ open the work is pushed all the same; then the exit code is 2,
 ```
 
 A step that fails gives this, with exit code 1, and nothing is
-committed or pushed. `failed` is `rules`, `quick check`,
-`full check`, `done-check` or `docs`. `checks` holds the checks that
+committed or pushed. Docs that fail their check are put back as they
+were. `failed` is `rules`, `quick check`, `full check`, `done-check`
+or `docs`. `checks` holds the checks that
 were run, the failed one last. `times` counts that step's failures
 in a row, for this slice in this session: a pass sets it back. At
 the third the exit code is 2, `deferred` is true, and `stopped` and
@@ -350,8 +351,9 @@ is no other module is a failure of the docs step.
 `nisse land <pr> --me <session>`, for the run's keeper, once
 `nisse next` has said `land`. It asks, in turn: that the pull
 request's head is the commit `finish` logged; that its checks are
-green; that its diff touches no protected path and, outside a design
-slice, changes no module's `done_check`; that the docs of its head
+green; that its diff touches no protected path and changes no
+module's `done_check`, apart from a design slice's own module's;
+that the docs of its head
 say the slice has landed; that the run which checked it holds the
 steps `nisse check` and `nisse done-checks`, both passed; and that
 main has not moved on. Then it merges, with the head commit as the
@@ -377,7 +379,7 @@ has for it. `slice` is null with `--setup`.
 | `landed` | 0 | merged now |
 | `landed already` | 0 | merged before. The `landed` entry is written where the log lacks it |
 | `updated` | 0 | main had moved on, so GitHub was asked to bring the branch up to date. `commit` is its new head, there is no `merge`, and nothing is merged: the checks run again, and `nisse next` says when to look |
-| `refused` | 1 | the gate said no, and nothing is merged |
+| `refused` | 1 | the gate said no, or something moved under the merge, and nothing is merged |
 
 ```json
 {"pr": 12, "slice": "commands-1",
@@ -392,7 +394,13 @@ has for it. `slice` is null with `--setup`.
 `docs/NISSE.md` in the project's own folder, and `.claude/` and
 `CLAUDE.md` in every folder. The head that GitHub makes when it
 brings a branch up to date is taken for the finished commit when it
-is a merge of that commit with main, and of nothing else.
+is a merge of that commit with main that holds just what git's own
+merge of the two gives.
+
+Where GitHub will not merge though nothing has moved, as with merge
+commits switched off or a rule on main, `land` stops with exit code
+3, and `stopped` and `fix`: asked again it would get the same
+answer.
 
 ## `nisse done-checks --json`
 

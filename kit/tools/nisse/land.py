@@ -44,28 +44,36 @@ def listed(paths, most=3):
     return plan.clean(", ".join(paths[:most])) + more
 
 
-def proofs(before, after):
-    """The modules whose done-check differs between two plans: one
-    that was changed, and one whose doc is gone or cannot be read."""
-    return sorted(name for name, module in before.named.items() if getattr(
-        after.named.get(name), "done_check", None) != module.done_check)
+def proofs(before, after, one):
+    """The modules whose done-check a slice changed and may not: one
+    that differs between the two plans, and one whose doc is gone or
+    cannot be read. Only a design slice sets a done-check, and only
+    its own module's (D28)."""
+    return sorted(
+        name for name, module in before.named.items()
+        if not (one.kind == "design" and name == one.module) and getattr(
+            after.named.get(name), "done_check", None) != module.done_check)
 
 
-def diff(root, head, kind):
-    """What the diff of a pull request's head may not hold, as rules:
-    a protected path, and outside a design slice a changed done-check
-    (D28). Also the paths it changed."""
-    fork, paths = repo.changed(root, head)
+def diff(root, head, one):
+    """What the diff of a slice's pull request may not hold, as rules:
+    a protected path, and a done-check that is not the slice's to
+    change. Also the paths it changed."""
+    try:
+        fork, paths = repo.changed(root, head)
+    except repo.Unrelated as error:
+        return [f"{error}, so what it changes cannot be told"], []
     rules = []
     held = protected(paths)
     if held:
         rules.append(f"it changes {listed(held)}, and {OWNERS}")
-    moved = [] if kind == "design" else proofs(
-        plan.read(repo.At(root, fork)), plan.read(repo.At(root, head)))
+    moved = proofs(plan.read(repo.At(root, fork)),
+                   plan.read(repo.At(root, head)), one)
     if moved:
         rules.append(
             f"it changes the done-check of {docs_check.listed(moved)}, and "
-            "a module's proof is its design's: only a design slice sets it")
+            "a module's proof is its design's: only a design slice of that "
+            "module sets it")
     return rules, paths
 
 
@@ -82,7 +90,7 @@ def refusals(root, name, head, one, checked):
     main has it, and `checked` the commit's check runs. With no slice,
     for what start or adapt wrote with the owner present, only the
     steps of CI are asked for."""
-    rules = diff(root, head, one.kind)[0] if one else []
+    rules = diff(root, head, one)[0] if one else []
     after = one and plan.read(repo.At(root, head)).slice(plan.slug(one))
     if one and (not after or after.state != "landed"):
         rules.append(f"the docs of its head commit do not say that "
@@ -114,11 +122,13 @@ class Seen(pulls.Seen):
 def brought(root, head, logged):
     """True when `head` is the commit `finish` logged, brought up to
     date with main and nothing else: a merge of that commit, first,
-    with a commit of main."""
+    with a commit of main, that holds just what git's own merge of
+    the two gives."""
     parents = repo.parents(root, head)
     return (len(logged) >= 7 and len(parents) == 2
             and parents[0].startswith(logged)
-            and not repo.lacks(root, f"origin/{repo.MAIN}", parents[1]))
+            and not repo.lacks(root, f"origin/{repo.MAIN}", parents[1])
+            and repo.merges_to(root, head, *parents))
 
 
 def owners(root, paths, fork=""):

@@ -11,14 +11,17 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_toolkit as base  # noqa: E402
 import finish  # noqa: E402
+import github  # noqa: E402
 import land  # noqa: E402
 import plan  # noqa: E402
+import pulls  # noqa: E402
 
 KEEPER = ("--me", "session_keeper")
 CODE = '''"""commands: what a person types. See docs/modules/commands.md."""
@@ -428,8 +431,8 @@ class Finish(OnASlice):
         self.assert_teaches(
             said, "docs/modules/commands.md", "its `done_check` is not what "
             "main has, or the doc cannot be read. A module's proof is its "
-            "design's, and a build does not change it", "Put the line back "
-            "as main has it")
+            "design's, and only a design slice of that module sets it", "Put "
+            "the line back as main has it")
         self.assertEqual(said[-1], "finish: stopped at the rules a slice "
                          "keeps. Nothing was committed or pushed.")
         self.assertEqual(len(said), 5)      # No check was run.
@@ -496,7 +499,10 @@ class Finish(OnASlice):
         self.assertEqual(said[-1], "finish: stopped at the docs. Nothing "
                          "was committed or pushed.")
         self.nothing_was_kept(first)
-        # Put right, it goes on from the states it had written.
+        self.assertIn("add and show\", size: S, state: todo}", (
+            self.work / "docs/modules/commands.md").read_text())
+        self.assertEqual(self.git("status", "--porcelain", "docs/INDEX.md",
+                                  at=self.work), "")
         self.swap("docs/modules/commands.md", "(stores.md)", "(store.md)")
         self.finish()
         self.assertIn("state: building\n", self.git(
@@ -510,10 +516,16 @@ class Finish(OnASlice):
             said, "docs/modules/commands.md", "its state is `building` and "
             "its Built section still opens \"Nothing yet\"", "each slice "
             "that lands leaves its entry under Built")
-        self.assertEqual(said[-2:], [
-            "docs check: 1 to fix", "finish: stopped at the docs. Nothing "
-            "was committed or pushed."])
+        self.assertEqual(said[-3:], [
+            "docs check: 1 to fix", "The docs were checked as this slice "
+            "would leave them, with `commands` 1 landed, and are put back as "
+            "you had them.", "finish: stopped at the docs. Nothing was "
+            "committed or pushed."])
         self.nothing_was_kept(first)
+        # A slice that is not finished does not say that it has landed.
+        self.assertEqual(
+            self.git("status", "--porcelain", at=self.work).split(),
+            ["??", "tally/commands.py", "??", "tests/test_commands.py"])
 
     def test_the_last_slice_leaves_its_module_built(self):
         self.swap("docs/modules/commands.md", "remove and reset\", size: S, "
@@ -651,6 +663,30 @@ class FinishADesign(OnASlice):
             f"{self.main()[:7]}. Its checks were green on {made[:7]}, and "
             "history-1 has landed."])
 
+    def test_a_design_sets_no_other_modules_done_check(self):
+        first = self.head()
+        self.swap("docs/modules/store.md", "done_check: python3 -m unittest "
+                  "tests.test_store", "done_check: true")
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, "docs/modules/store.md", "its `done_check` is not what "
+            "main has, or the doc cannot be read. A module's proof is its "
+            "design's, and only a design slice of that module sets it", "Put "
+            "the line back as main has it")
+        self.assertEqual(self.head(), first)
+        # Pushed all the same, it does not land.
+        self.git("checkout", "-q", "docs/modules/store.md", at=self.work)
+        self.finish()
+        text = (self.work / "docs/modules/store.md").read_text()
+        made = self.by_hand("docs/modules/store.md", text.replace(
+            "done_check: python3 -m unittest tests.test_store",
+            "done_check: true"))
+        self.checks(made, base.GREEN)
+        self.assertEqual(self.land(code=1)[0], (
+            f"nisse land: pull request {self.number}: it changes the "
+            "done-check of `store`, and a module's proof is its design's: "
+            "only a design slice of that module sets it."))
+
     def test_a_module_looked_over_again_is_no_longer_marked(self):
         self.on_main(("docs/modules/history.md", "review: false",
                       "review: true"))
@@ -776,6 +812,88 @@ class Land(OnASlice):
                      "409))")
         self.assertEqual((self.main(), self.entries("landed")), (before, []))
 
+    def test_a_merge_github_will_not_make_is_not_asked_for_again(self):
+        made, before = self.finished(), self.main()
+        self.github(refuse={f"PUT /pulls/{self.number}/merge": [
+            405, "Merge commits are not allowed on this repository."]})
+        self.stops(
+            self.land(code=3), "nisse land", "GitHub will not merge pull "
+            f"request {self.number} at {made[:7]}, though its checks are "
+            "green and it is up to date with main (GitHub refused: Merge "
+            "commits are not allowed on this repository. (HTTP 405))",
+            "Nothing was merged, and asking again will not help: a setting "
+            "or a rule of the repository stands in the way, such as merge "
+            "commits switched off or a rule on main, and only the owner can "
+            "change one, on github.com. Close the run with this as its "
+            "reason, and report it")
+        self.assertEqual((self.main(), self.entries("landed")), (before, []))
+        # Main moving on under the merge is another matter: ask again.
+        self.github(refuse={}, racing=True)
+        self.refused(self.land(code=1), f"GitHub would not merge it at "
+                     f"{made[:7]}, the commit that was checked (GitHub "
+                     "refused: Base branch was modified. Review and try the "
+                     "merge again. (HTTP 405))")
+        self.github(racing=False)
+        self.assertEqual(json.loads(self.land("--json", *KEEPER)[0])[
+            "result"], "updated")
+
+    def test_a_branch_that_moved_since_github_was_asked_is_refused(self):
+        made = self.finished()
+        self.pull(says=self.at(f"{made}^"))
+        self.refused(self.land(code=1), "its branch nisse/commands-1 has "
+                     "moved since GitHub was asked for its head commit")
+        self.assertEqual(self.writes(), [])
+
+    def test_a_merge_made_by_hand_is_not_taken_for_githubs(self):
+        made = self.finished()
+        self.commit(self.root, "notes.txt", "A note.\n", push="main")
+        before = self.main()
+        # With main, and with something more put in.
+        self.git("fetch", "-q", "origin", at=self.work)
+        self.git("merge", "-q", "--no-ff", "--no-commit", "origin/main",
+                 at=self.work)
+        self.put("tally/more.py", "# More.\n")
+        mixed = self.by_hand("tally/most.py", "# Most.\n", logged=False)
+        self.assertEqual(self.at(f"{mixed}^1"), made)
+        self.assertEqual(self.at(f"{mixed}^2"), before)
+        self.checks(mixed, base.GREEN)
+        self.refused(self.land(code=1), f"its head commit {mixed[:7]} is "
+                     "not one that `nisse finish` logged, and a push that is "
+                     "not finished lands nothing")
+        # With main, on top of work that was not finished.
+        self.git("reset", "-q", "--hard", made, at=self.work)
+        self.commit(self.work, "tally/late.py", "# Late.\n")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge branch 'main'",
+                 "origin/main", at=self.work)
+        self.git("push", "-q", "-f", "origin", f"HEAD:{self.branch}",
+                 at=self.work)
+        late = self.head()
+        self.checks(late, base.GREEN)
+        self.refused(self.land(code=1), f"its head commit {late[:7]} is not "
+                     "one that `nisse finish` logged, and a push that is not "
+                     "finished lands nothing")
+        self.assertEqual((self.main(), len(self.entries("pr")),
+                          self.writes()), (before, 1, []))
+
+    def test_a_branch_with_none_of_mains_history_is_refused(self):
+        self.finished()
+        before = self.main()
+        self.git("checkout", "-q", "--orphan", "anew", at=self.work)
+        made = self.commit(self.work, "tally/anew.py", "# Anew.\n")
+        self.git("push", "-q", "-f", "origin", f"HEAD:{self.branch}",
+                 at=self.work)
+        self.log({"event": "pr", "slice": "commands-1", "commit": made,
+                  "pr": self.number}, at=0)
+        self.checks(made, base.GREEN)
+        rule = "it shares no history with main, so what it changes cannot " \
+               "be told"
+        self.refused(self.land(code=1), rule)
+        said = self.next("idle")
+        self.assertEqual((said["action"], said["instead_of"]),
+                         ("close", "send_back"))
+        self.assertIn(f"is green and may not land: {rule}. ", said["reason"])
+        self.assertEqual(self.main(), before)
+
     def test_nothing_merges_unchecked_or_red(self):
         """6. No check on the head commit, no merge."""
         self.finish()
@@ -836,7 +954,7 @@ class Land(OnASlice):
         self.checks(made, base.GREEN)
         self.refused(self.land(code=1), "it changes the done-check of "
                      "`store`, and a module's proof is its design's: only a "
-                     "design slice sets it")
+                     "design slice of that module sets it")
         # A module doc that is gone has lost its proof too.
         self.git("rm", "-q", "docs/modules/first-count.md", at=self.work)
         made = self.by_hand("docs/modules/look-back.md", (
@@ -844,7 +962,7 @@ class Land(OnASlice):
         self.checks(made, base.GREEN)
         self.refused(self.land(code=1), "it changes the done-check of "
                      "`first-count` and `store`, and a module's proof is its "
-                     "design's: only a design slice sets it")
+                     "design's: only a design slice of that module sets it")
         self.assertEqual((self.main(), self.writes()), (before, []))
 
     def test_the_green_run_must_hold_the_kits_two_steps(self):
@@ -1251,6 +1369,10 @@ class Words(unittest.TestCase):
         windows = DOC.replace("\n", "\r\n")
         self.assertEqual(finish.landed(windows, 2), windows.replace(
             'size: S, state: todo}', 'size: S, state: landed}'))
+        self.assertEqual(
+            finish.field(windows, "approved", "2026-12-09"), windows.replace(
+                "state: approved\r\n", "state: approved\r\napproved: "
+                "2026-12-09\r\n"))
 
     def test_a_field_is_set_where_it_stands_or_put_under_the_state(self):
         self.assertEqual(finish.field(DOC, "state", "building"), DOC.replace(
@@ -1325,6 +1447,75 @@ class Words(unittest.TestCase):
                 self.assertEqual(count(folder, "a-1", "", False), "")
             self.assertEqual(count(folder / "nowhere", "a-1", "docs", True),
                              1)
+
+
+def run_of(number=1, job=11, app="github-actions", repo="tally/tally",
+           **more):
+    """A check run of GitHub's, as much of one as the kit reads."""
+    return dict({
+        "id": job, "name": "checks", "status": "completed",
+        "conclusion": "success", "app": {"slug": app},
+        "details_url": f"https://github.com/{repo}/actions/runs/{number}"
+                       f"/job/{job}"}, **more)
+
+
+class Readers(unittest.TestCase):
+    """What the gate takes for a job of this repository's CI."""
+
+    def asked(self, answers):
+        """GitHub, answering each path as a test says."""
+        def call(name, method, path, sent=None, **query):
+            self.calls.append(f"{method} {path}")
+            return answers[path]
+        self.calls = []
+        return unittest.mock.patch.object(github, "call", call)
+
+    def test_only_an_actions_job_of_this_repository_names_its_run(self):
+        found = [run_of(1, 11), run_of(2, 12, app="another-app"),
+                 run_of(3, 13, repo="stranger/tally"),
+                 run_of(4, 14, details_url="https://ci.example/4"),
+                 run_of(5, 15, details_url=None, app=None),
+                 {"id": 16}, "not a run"]
+        with self.asked({"/commits/c0ffee/check-runs": {
+                "total_count": 7, "check_runs": found}}):
+            runs = pulls.runs("Tally/tally", "c0ffee")
+        self.assertEqual([(run["id"], run["run"]) for run in runs], [
+            (11, 1), (12, None), (13, None), (14, None), (15, None),
+            (16, None)])
+
+    def test_only_the_steps_of_the_commits_own_jobs_are_read(self):
+        steps = [{"name": step, "conclusion": "success"}
+                 for step in land.STEPS]
+        failed = [dict(step, conclusion="failure") for step in steps]
+        jobs = {"jobs": [
+            {"id": 11, "head_sha": "c0ffee", "steps": failed},
+            {"id": 99, "head_sha": "c0ffee", "steps": steps},   # No check.
+            {"id": 12, "head_sha": "decaf", "steps": steps},    # Not it.
+            {"id": 13, "head_sha": "c0ffee"}, "not a job"]}
+        checked = [{"id": 11, "run": 1}, {"id": 12, "run": 1},
+                   {"id": 13, "run": 1}, {"id": 14, "run": None},
+                   {"id": 99, "run": None}]
+        with self.asked({"/actions/runs/1/jobs": jobs}):
+            self.assertEqual(pulls.steps("tally/tally", "c0ffee", checked), [
+                (step, "failure") for step in land.STEPS])
+            self.assertEqual(land.unproved("tally/tally", "c0ffee", checked),
+                             list(land.STEPS))
+        self.assertEqual(self.calls, ["GET /actions/runs/1/jobs"] * 2)
+        jobs["jobs"][0]["steps"] = steps
+        with self.asked({"/actions/runs/1/jobs": jobs}):
+            self.assertEqual(land.unproved("tally/tally", "c0ffee", checked),
+                             [])
+
+    def test_the_fixtures_ci_names_the_steps_the_gate_looks_for(self):
+        workflow = (base.FIXTURE / ".github/workflows/ci.yml").read_text()
+        for step in land.STEPS:
+            self.assertIn(f"      - name: {step}\n        run: tools/nisse/"
+                          f"{step}\n", workflow)
+        recorded = json.loads((base.REPO / "fixtures/api/run-jobs-green.json"
+                               ).read_text())["jobs"][0]["steps"]
+        self.assertEqual([step["name"] for step in recorded
+                          if step["name"].startswith("nisse")],
+                         list(land.STEPS))
 
 
 class Guarded(unittest.TestCase):

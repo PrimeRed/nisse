@@ -96,14 +96,15 @@ def runs(name, commit):
     """The check runs of a commit. One that GitHub Actions made names
     the workflow run it is a job of, where that run is this
     repository's."""
-    found = []
+    found, given = [], 0
     for page in range(1, PAGES + 1):    # A hundred to a call.
         said = github.call(name, "GET", f"/commits/{commit}/check-runs",
                            per_page=100, page=page)
         got, total = said.get("check_runs"), said.get("total_count")
         got = got if isinstance(got, list) else []
         found += [run for run in got if isinstance(run, dict)]
-        if not got or type(total) is not int or len(found) >= total:
+        given += len(got)
+        if not got or type(total) is not int or given >= total:
             break
     shaped = []
     for run in found:
@@ -130,10 +131,10 @@ def checks(name, pull):
 def steps(name, commit, checked):
     """The steps of the jobs that checked a commit, each with how it
     ended. Only a job that is one of the commit's own check runs is
-    read, by way of the workflow run it belongs to."""
-    ids = {run["id"] for run in checked}
+    read, by way of the workflow run that check run names."""
     found = []
     for run in sorted({run["run"] for run in checked if run["run"]}):
+        ids = {one["id"] for one in checked if one["run"] == run}
         for job in github.call(name, "GET", f"/actions/runs/{run}/jobs",
                                per_page=100).get("jobs") or []:
             if not isinstance(job, dict) or job.get("id") not in ids \
@@ -148,7 +149,8 @@ def steps(name, commit, checked):
 def merge(name, pull, title):
     """Merge a pull request whose head is still the commit that was
     checked: GitHub refuses any other. Gives the commit main has for
-    it, or nothing with GitHub's reason."""
+    it, or nothing with GitHub's reason and the status it answered:
+    409 for a head that has moved."""
     try:
         said = github.call(name, "PUT", f"/pulls/{pull['number']}/merge", {
             "sha": pull["head"], "merge_method": "merge",
@@ -156,8 +158,8 @@ def merge(name, pull, title):
     except github.Refused as error:
         if error.status not in (405, 409, 422):
             raise
-        return "", str(error)
-    return plan.word(said.get("sha")), ""
+        return "", str(error), error.status
+    return plan.word(said.get("sha")), "", 200
 
 
 def update(name, pull):

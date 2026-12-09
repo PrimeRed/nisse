@@ -56,7 +56,7 @@ def field(text, name, value):
     if end:
         lines.insert(next((at + 1 for at in range(1, end)
                            if lines[at].startswith("state:")), end),
-                     f"{name}: {value}")
+                     f"{name}: {value}" + "\r" * lines[0].endswith("\r"))
     return "\n".join(lines)
 
 

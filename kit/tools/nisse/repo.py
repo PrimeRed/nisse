@@ -28,6 +28,10 @@ class Missing(Failed):
     """A branch that GitHub does not have."""
 
 
+class Unrelated(Failed):
+    """A commit that shares no history with main."""
+
+
 def git(root, *args, ok=(0,)):
     """What one git command prints. It fails in git's own words."""
     try:
@@ -183,6 +187,9 @@ def changed(root, head):
     path added, changed or removed, and a file that was moved under
     both of its names."""
     left = fork(root, head)
+    if not left and git(root, "rev-parse", "--is-shallow-repository"
+                        ).strip() != "true":
+        raise Unrelated("it shares no history with main")
     if not left:
         raise Failed("this clone's history is too short to tell what the "
                      "branch changed: `git fetch --unshallow origin` brings "
@@ -190,6 +197,19 @@ def changed(root, head):
     names = git(root, "diff", "--name-only", "--no-renames", "-z", left,
                 head)
     return left, sorted(set(names.split("\0")) - {""})
+
+
+def merges_to(root, head, one, other):
+    """True when a commit holds just what git's own merge of two
+    commits gives: nothing was put in by hand. False too where they
+    conflict, and where this git cannot say."""
+    try:
+        made = git(root, "merge-tree", "--write-tree", one, other,
+                   ok=(0, 1)).split("\n")[0].strip()
+    except Failed:
+        return False
+    return bool(made) and made == git(
+        root, "rev-parse", f"{head}^{{tree}}").strip()
 
 
 def commit(root, message):

@@ -901,8 +901,8 @@ def finish_(root):
     # What `nisse land` would refuse is said here, while it can be put right.
     held = land.protected(docs_check.changed_files(root) or [])
     fork = repo.fork(root)
-    moved = [] if one.kind == "design" else land.proofs(
-        plan.read(repo.At(root, fork)) if fork else base, now)
+    moved = land.proofs(plan.read(repo.At(root, fork)) if fork else base,
+                        now, one)
     said = told(land.listed(held), "a slice may not change "
                 f"{'it' if len(held) == 1 else 'these'}: {land.OWNERS}",
                 "Put each back as main has it, with `git checkout "
@@ -912,8 +912,9 @@ def finish_(root):
         said += told(
             getattr(now.named.get(other), "file", f"the doc of {other}"),
             "its `done_check` is not what main has, or the doc cannot be "
-            "read. A module's proof is its design's, and a build does not "
-            "change it", "Put the line back as main has it")
+            "read. A module's proof is its design's, and only a design "
+            "slice of that module sets it", "Put the line back as main has "
+            "it")
     if said:
         return failed("rules", said)
     finish.counted(folder, asked, "rules", False)
@@ -952,9 +953,13 @@ def finish_(root):
         now, base, one, datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     said = [line for rule, fix in wrong
             for line in told(module.file, rule, fix)]
+    kept = {}       # Each file as the helper had it, or nothing for none.
+    for file in [] if said else [*changes, INDEX]:
+        kept[file] = (root / file).read_bytes() \
+            if (root / file).is_file() else None
     for file, change in {} if said else changes.items():
-        text = (root / file).read_bytes().decode("utf-8", "surrogateescape")
-        said += write(root, file, finish.apply(text, change).encode(
+        said += write(root, file, finish.apply(kept[file].decode(
+            "utf-8", "surrogateescape"), change).encode(
             "utf-8", "surrogateescape"), "Make the file one that can be "
             "written, and run it again")[1]
     if not said:
@@ -965,7 +970,19 @@ def finish_(root):
         report, code = docs_check.report(found, most=20)
         said = report if code else []
     if said:
-        return failed("docs", said)
+        # A slice that is not finished does not say that it has landed.
+        for file, data in kept.items():
+            try:
+                if data is None:
+                    (root / file).unlink(missing_ok=True)
+                elif (root / file).read_bytes() != data:
+                    (root / file).write_bytes(data)
+            except OSError:
+                pass
+        return failed("docs", said + [plan.clean(
+            "The docs were checked as this slice would leave them, with "
+            f"`{one.module}` {one.id} landed, and are put back as you had "
+            "them.")] * bool(kept))
     finish.counted(folder, asked, "docs", False)
     docs = (f"`{one.module}` {one.id} is landed and `{one.module}` is "
             f"{state}" + (". To be looked over, as its `affects:` says: "
@@ -1179,8 +1196,20 @@ def land_(root, args):
                              "again." if it else " Run it again once they "
                              "are green.")], dict(
             about, result="updated", commit=new)
-    merge, why = pulls.merge(name, pull, plan.clean(
+    merge, why, status = pulls.merge(name, pull, plan.clean(
         f"{pull['title']} (#{number})"))
+    if not merge and status != 409 and not repo.lacks(
+            root, there, repo.fetch(root)):
+        # Nothing has moved, so asking again would get the same answer.
+        return stop(step, [(
+            f"GitHub will not merge pull request {number} at {there[:7]}, "
+            f"though its checks are green and it is up to date with main "
+            f"({why})", "Nothing was merged, and asking again will not help: "
+            "a setting or a rule of the repository stands in the way, such "
+            "as merge commits switched off or a rule on main, and only the "
+            "owner can change one, on github.com. " + (
+                "Put it to the owner" if setup else
+                "Close the run with this as its reason, and report it"))], 3)
     if not merge:
         return refused(number, [f"GitHub would not merge it at {there[:7]}, "
                                 f"the commit that was checked ({why})"],

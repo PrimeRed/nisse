@@ -199,6 +199,12 @@ The keeper runs it from its own checkout of `main`, so a helper
 cannot change the gate it passes through. It lands only the commit
 `finish` logged, with docs that say the slice has landed.
 
+The gate judges what a helper pushed. It cannot stop a helper that
+runs `land`, or GitHub's own merge, itself: every session has the
+same GitHub access. A helper's first message and the platform's
+check on it stand in the way of that (F18), tried for a push and not
+for a merge.
+
 1. Finds the check runs on the pull request's head commit. Not all
    green: it prints the failures, one line each, and stops.
 2. No run at all after 20 minutes: `next` closes the run as
@@ -209,10 +215,10 @@ cannot change the gate it passes through. It lands only the commit
    folder. Those change only with the owner present, through start
    or adapt, which land with `nisse land --setup`. That form refuses
    to work while a run is open.
-4. **The proof is the design's** (D28). Outside a design slice, the
-   diff may not change a module's `done_check`. A builder who finds
-   the command wrong parks the module with the change as the
-   question.
+4. **The proof is the design's** (D28). A design slice may set its
+   own module's `done_check`. No other diff may change one. A
+   builder who finds the command wrong parks the module with the
+   change as the question.
 5. **The done-check ran.** CI runs the kit's two commands as steps
    named `nisse check` and `nisse done-checks`. The second runs the
    done-check of every module whose files the diff touches. `land`
@@ -393,13 +399,26 @@ recorded API responses. No model is needed to test the toolkit.
 
 ## 7. Open questions
 
-### May a build slice change which accounts its module's helpers use?
+### What more may a slice's diff not change?
 
-- No, `land` refuses it (recommended): `connectors:` is the owner's
-  leave, given in the design, as the done-check is the design's
-  (D28).
-- Yes, as now: the next helper of the module is told it may use
-  whatever the field then names.
+- All three (recommended): a module's `connectors:`, outside its
+  own design slice, since it is the owner's leave to use an account;
+  another module's front matter, apart from the `review` mark that
+  `finish` sets; and `.mcp.json` and `CLAUDE.local.md`, which Claude
+  Code is documented to read from a project as it does `.claude/`.
+- `connectors:` only: the one that reaches the owner's accounts.
+- None: the gate's list stays as D28 left it.
+- Blocks the build: no
+- Can be undone: yes
+- Decides: the owner
+
+### Is a helper that merges by itself to be tried, as a spike?
+
+- Yes, before the first unattended landing (recommended): what
+  stops such a helper is outside the kit (see `nisse land`), and
+  nobody has seen it work for a merge.
+- No: the first landing goes ahead as planned, and the limit stays
+  written under `nisse land`.
 - Blocks the build: no
 - Can be undone: yes
 - Decides: the owner
@@ -475,13 +494,24 @@ recorded API responses. No model is needed to test the toolkit.
     writes the `landed` entry, and the keeper adds the cost to it
     with `nisse log landed`.
   - `land` reads the diff with git, from the head commit back to
-    where the branch left main.
+    where the branch left main. A design slice sets its own
+    module's done-check and no other's.
   - `next` asks the gate before it says `land`. A green pull request
     that the gate refuses closes the run, until `send_back` is
     built.
   - When main has moved, the commit GitHub makes is a merge of the
-    finished commit with main, and `land` takes no other for it.
-    The checks run again on it before it lands.
+    finished commit with main that holds just what git's own merge
+    gives, and `land` takes no other for it. The checks run again on
+    it before it lands.
+  - A merge that GitHub refuses with nothing moved stops `land` as a
+    broken environment: asked again it would answer the same.
+  - Docs that fail their check are put back as the helper had them,
+    so a slice that is not finished never says `landed`.
+  - Of a green run `land` asks its app, its repository, its job and
+    its commit. It does not ask which workflow, event or pull
+    request the run was for, so a helper that opens a second pull
+    request of its own could put the two step names on the commit.
+    That is part of the second open question.
   - Whether a session loads `CLAUDE.md` or `.claude/` from a folder
     further down has not been tried. They are protected there too.
   - A changed path counts for the module that owns it on the branch
@@ -496,7 +526,7 @@ recorded API responses. No model is needed to test the toolkit.
     diff removed, in step 8 of `land`. The three serve D24, an
     extra (D26).
 
-  Sized M: about 1,090 lines of code, 1,610 of tests.
+  Sized M: about 1,150 lines of code, 1,810 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).
