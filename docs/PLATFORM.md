@@ -102,4 +102,4 @@ is run. A fact above whose spike says yes changes from "to try" to
 | S14 | no | 8 Dec 2026 | The fallback: the conversation the owner assigns the run in is the keeper, on the model it was opened with |
 | S15 | from the documentation only | 8 Dec 2026 | The owner uploads a ZIP in claude.ai; a session cannot install or update a skill. From a phone: not known, to be tried at the first install |
 | S16 | not confirmed | 8 Dec 2026 | The fallback for now: no notification. Tried once more at the first run's close, when the owner is away |
-| S17 | not run (Phase 2, before the first landing) | | |
+| S17 | not run, and not to be | 9 Dec 2026 | The platform's safety check stopped the session that was preparing it, before anything was changed, and the try was not repeated. So neither question has an answer. The owner chose two guards in its place, in before antikron: a rule on main, and the keeper's check that main changed only by its landings (D38) |

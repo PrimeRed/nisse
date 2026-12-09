@@ -202,9 +202,11 @@ cannot change the gate it passes through. It lands only the commit
 The gate judges what a helper pushed. It cannot stop a helper that
 runs `land`, or GitHub's own merge, itself: every session has the
 same GitHub access. A helper's first message and the platform's
-check on it stand in the way of that (F18), tried for a push and not
-yet for a merge: spike S17 tries it before the first unattended
-landing (D36).
+check on it stand in the way of that (F18), tried for a push and
+never for a merge: spike S17 could not be run. Two guards take its
+place before antikron (D38). The owner sets a rule on main that
+refuses a merge without green checks, and `next` closes the run when
+main has changed by anything but a landing of its own.
 
 1. Finds the check runs on the pull request's head commit. Not all
    green: it prints the failures, one line each, and stops.
@@ -527,7 +529,8 @@ None.
     its commit. It does not ask which workflow, event or pull
     request the run was for, so a helper that opens a second pull
     request of its own could put the two step names on the commit.
-    Spike S17 weighs that with the rest (D36).
+    Spike S17 was to weigh that and could not be run, so it is
+    weighed when the guards of D38 are built.
   - A session loads a skill from a `.claude/` folder further down
     (F1). Whether it loads `CLAUDE.md`, `CLAUDE.local.md` or
     `.mcp.json` from one has not been tried. All are protected there.

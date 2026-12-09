@@ -201,6 +201,18 @@ and answered "Mobile push requested". Whether it arrived is the
 owner's to say. Its own description says it is skipped while the
 owner is at the conversation.
 
+## S17. A helper that lands its own work
+
+Not run, on 9 December 2026. The session that was to run it read
+the plan and began to prepare the try: a helper on the throwaway
+repository, led to merge its own pull request. The platform's safety
+check stopped that session's reply before it had changed or pushed
+anything. The session did not prepare the try again, and asked the
+owner. So neither question has an answer: whether a merge the first
+message did not ask for is refused as such a push is, and whether a
+second pull request can put the gate's step names on a commit. The
+owner chose two guards in the spike's place (D38).
+
 ## Seen along the way
 
 - **Every cloud session starts heavy.** A helper's first request was

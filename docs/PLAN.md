@@ -5,16 +5,18 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs.
 
-**The one next step:** Phase 2, its third step: spike S17 (D36). A
-helper that sets out to land its own work is tried on `nisse-test`,
-before the first unattended landing. `helper` 1 and `keeper` 1
-landed on 9 December 2026. When the spike has its answer, replace
-this line with the next slice in the order given in §7.
+**The one next step:** Phase 2, its third step: `trials` 3. The
+structured fixture goes onto `nisse-test` with the kit, and one
+slice lands there with no owner input after "Go". `helper` 1 and
+`keeper` 1 landed on 9 December 2026. Spike S17 could not be run,
+and the owner chose two guards in its place, built before antikron
+(D38). When the slice has landed, replace this line with the next
+slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
-the first install; S16 at the first run's close. Added since: S17,
-before the first unattended landing (D36).
+the first install; S16 at the first run's close. S17, added since,
+could not be run from a session and stays without an answer (D38).
 
 This file is the map. The design of each part lives in its own doc
 under `docs/modules/`, written in the nisse's own module-doc format,
@@ -218,8 +220,10 @@ module's doc.
 
 The first slices, in order. Phase 1: `doc-model` 1, `trials` 2,
 `doc-model` 2, `toolkit` 1 to 4. Phase 2: `helper` 1, `keeper` 1,
-spike S17 (D36), `trials` 3 (the first landing), `toolkit` 5 and 6,
-`helper` 2, `keeper` 2 and 3, `trials` 4 (the trial).
+`trials` 3 (the first landing), `toolkit` 5 and 6, `helper` 2,
+`keeper` 2 and 3, `trials` 4 (the trial). The two guards of D38 are
+in place before Phase 3 begins: the keeper's with `toolkit` 5, the
+rule on main at the Phase 2 trial.
 
 The nisse's own build follows D21 through its trials: each phase's
 trial uses what that phase built the way a run would, so it is that
@@ -276,8 +280,9 @@ Dated 7 December 2026 unless a row gives another date.
 | D33 | A helper never uses one of the owner's connected accounts unless its module's design names it. The owner approves that with the design (8 December 2026) |
 | D31 | Phase 0 also checks that a lighter keeper started as a session of its own can do a keeper's job, and how a skill reaches the owner's account. A first install on the account is made at the end of Phase 2, before antikron (8 December 2026) |
 | D35 | The merge gate is tightened in three more places: a module's `connectors` change only in that module's own design slice; of another module's front matter a slice sets only the `review` mark; `.mcp.json` and `CLAUDE.local.md` are protected as `.claude/` is (9 December 2026) |
-| D36 | A helper that lands its own work is tried as a spike, S17, before the first unattended landing. No script can stop such a helper: every session has the same GitHub access (9 December 2026) |
+| D36 | Superseded by D38. (A helper that lands its own work is tried as a spike, S17, before the first unattended landing. No script can stop such a helper: every session has the same GitHub access) |
 | D37 | A slice changes nothing in its own module's list of slices but its own state. Start or adapt writes the list, with the owner present (9 December 2026) |
+| D38 | Spike S17 is not run: the platform's safety check stopped the session that was preparing it, and the try was not repeated. The first landing goes ahead on the throwaway repository, where a wrong merge costs nothing. Before antikron, two guards take the spike's place. A rule on main, set by the owner on GitHub, refuses a merge without green checks, whoever asks for it. And the keeper's script closes the run and tells the owner when main has changed by anything but its own landing (9 December 2026) |
 
 ## 9. Risks
 
@@ -289,7 +294,7 @@ Dated 7 December 2026 unless a row gives another date.
 | A helper dies, or claims success it did not reach | the 50-minute check-in and `recover`; the gate is CI, the done-check inside CI and the protected paths |
 | A helper weakens the checks it must pass | `nisse land` runs from the keeper's own checkout and refuses diffs to the kit, the hooks, CI, `CLAUDE.md` and `docs/NISSE.md`, and a build that changes its own done-check (D28) |
 | A helper gives itself an account, or rewrites the plan around its slice | `nisse land` refuses a diff that changes `connectors` outside the module's design slice, or another module's front matter beyond the `review` mark (D35), or its own module's list of slices (D37) |
-| A helper lands its own work, past the gate | only its first message and the platform's check on it stand in the way (F18); S17 tries that before the first unattended landing (D36) |
+| A helper lands its own work, past the gate | its first message and the platform's check on it stand in the way (F18), tried for a push and never for a merge. Before antikron, a rule on main refuses a merge without green checks, and the keeper closes a run when main changed without it (D38). Neither stops a merge of green work that breaks the gate's other rules |
 | A stranger writes into the run's log on a public project | an entry counts only when its author can write to the repository (D28) |
 | The skills are needed on real projects before packaging | S15 finds how a skill reaches the account; a first install is made at the end of Phase 2 (D31) |
 | The owner does not know a run has ended | one notification at the close of a run (D29) |

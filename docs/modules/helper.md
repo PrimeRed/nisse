@@ -286,7 +286,7 @@ None.
   - The list is built here, in `.claude/settings.json`: the first
     landing comes before the hooks and needs it (S7). It holds three
     rules: the kit's command, git and `gh api`. Slice 2 adds the
-    hooks to the same file. S17 is tried with the list in place.
+    hooks to the same file.
   - A reviewer with read-only tools cannot ask git for the diff. So
     the helper has git write it, new files included, to a file in
     git's own folder, and names the file in the call. There git
