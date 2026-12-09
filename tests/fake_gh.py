@@ -214,7 +214,10 @@ def answer(state, method, path, query, sent):
         shaped = recorded("check-runs-green")["check_runs"][0]
         runs = [dict(shaped, head_sha=path.split("/")[2], **one)
                 for one in held]
-        return 200, {"total_count": len(runs), "check_runs": runs}
+        size, page = (int(query.get(name, default)) for name, default
+                      in (("per_page", 30), ("page", 1)))
+        return 200, {"total_count": len(runs),
+                     "check_runs": runs[(page - 1) * size:page * size]}
     return 404, {"message": "Not Found", "status": "404"}
 
 

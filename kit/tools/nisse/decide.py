@@ -19,6 +19,7 @@ HELPERS = ["none", "working", "idle", "stuck", "failed", "limit"]
 CHECK_IN = 50       # Under a working helper: the keeper's check-in.
 CHECKS = 10         # While a pull request's checks run.
 UNCHECKED = 20      # A finished push with no check by then closes the run.
+LISTED = 5          # A pull request just opened is in GitHub's listing by then.
 TURN = 5            # While a helper with no slice ends its turn.
 # The entries that only the path beyond the plain one writes or reads.
 BEYOND = ["sent_back", "rerun", "recovered", "deferred", "parked", "blocked"]
@@ -67,7 +68,9 @@ def moment(text):
         if re.fullmatch(r"[0-9]{9,14}", text):     # Seconds, or thousandths.
             return datetime.fromtimestamp(
                 int(text) / (1000 if len(text) > 11 else 1), timezone.utc)
-        found = datetime.fromisoformat(re.sub(r"[zZ]$", "+00:00", text))
+        # Parts of a second are dropped: older Pythons read few forms.
+        found = datetime.fromisoformat(re.sub(
+            r"[zZ]$", "+00:00", re.sub(r"(:\d\d)[.,]\d+", r"\1", text)))
     except (ValueError, OverflowError, OSError):
         return None
     return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
@@ -83,22 +86,26 @@ def plain(text):
 
 
 def flight(project, entries):
-    """The slice in flight, with its entries since it took off: the
-    newest that the log says was started, or pushed by `finish`, and
-    that has landed neither in the log nor in the docs on main."""
+    """The slice in flight: its name, the slice as the docs on main
+    have it, and its entries since it took off. It is the newest that
+    the log says was started, or pushed by `finish`, and that has
+    landed neither in the log nor in the docs on main. Docs that no
+    longer name it do not end its flight: they close the run."""
     since = {}
     for at, entry in enumerate(entries):
         name = entry.get("slice")
+        if not isinstance(name, str):
+            continue
         if entry["event"] == "landed":
             since.pop(name, None)
-        elif entry["event"] in ("started", "pr") and isinstance(name, str):
+        elif entry["event"] in ("started", "pr"):
             since.setdefault(name, at)
     for name in sorted(since, key=since.get, reverse=True):
         one = project.slice(name)
-        if one and one.state == "todo":
-            return one, [entry for entry in entries[since[name]:]
-                         if entry.get("slice") == name]
-    return None, []
+        if not one or one.state != "landed":
+            return name, one, [entry for entry in entries[since[name]:]
+                               if entry.get("slice") == name]
+    return "", None, []
 
 
 def landed(project, entries):
@@ -208,12 +215,25 @@ class Wake:
         return {"action": "close", "reason": plain(reason), **more}
 
     def action(self):
-        one, since = flight(self.project, self.entries)
-        return self.aloft(one, since) if one else self.grounded()
+        name, one, since = flight(self.project, self.entries)
+        return self.aloft(name, one, since) if name else self.grounded()
 
-    def aloft(self, one, since):
+    def left(self, entry, minutes):
+        """The minutes left until `minutes` after an entry was written.
+        None is left when the entry does not say when that was."""
+        written = moment(entry.get("at"))
+        return minutes - (self.now - written).total_seconds() / 60 \
+            if written else 0
+
+    def aloft(self, name, one, since):
         """A slice is in flight: its pull request and its helper decide."""
-        name = plan.slug(one)
+        name = plain(name)
+        if not one or one.state != "todo":
+            return self.close(
+                f"the log says {name} is in flight, and the docs on main "
+                + ("name no such slice" if not one else
+                   "say it was deferred" if one.state == "deferred" else
+                   "do not say it is still to build"), slice=name)
         beyond = next((entry["event"] for entry in since
                        if entry["event"] in BEYOND), None)
         if beyond:
@@ -221,6 +241,13 @@ class Wake:
                               f"and what follows one {NOT_YET}", slice=name)
         pull = self.github.pull(name)
         if not pull:
+            # GitHub's listing may not name one opened a moment ago.
+            left = self.left(since[0], LISTED)
+            if left > 0:
+                return self.wait("GitHub does not list the pull request "
+                                 f"of {name} yet", min(LISTED,
+                                                       math.ceil(left)),
+                                 slice=name)
             return self.close(
                 f"{name} was started and has no pull request, and "
                 f"recovering a slice {NOT_YET}", slice=name,
@@ -260,6 +287,10 @@ class Wake:
                 f"and sending a slice back {NOT_YET}",
                 instead_of="send_back", **about)
         said, failed = verdict(checks["runs"])
+        left = self.left(logged, UNCHECKED)
+        if said == "green" and checks["conflicts"] is None and left > 0:
+            return self.wait("GitHub has not said yet whether pull request "
+                             f"{number} can be merged", 1, **about)
         if said == "green":
             return {"action": "land", **about, "commit": pull["head"]}
         if said == "red":
@@ -270,9 +301,6 @@ class Wake:
         if said == "running":
             return self.wait(f"the checks of pull request {number} are "
                              "running", CHECKS, **about)
-        pushed = moment(logged.get("at"))
-        left = UNCHECKED - (self.now - pushed).total_seconds() / 60 \
-            if pushed else 0
         if left <= 0:
             return self.close(
                 f"pull request {number} of {name} went unchecked: no check "

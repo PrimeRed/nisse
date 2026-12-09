@@ -82,17 +82,19 @@ class At:
         self.root, self.at, self.name = root, name, Path(root).name
 
     def text(self, file):
+        """A file's text, or None when the commit has no such file.
+        Any other failure of git's is a failure, not a missing file."""
         try:
             return git(self.root, "cat-file", "blob", f"{self.at}:{file}")
-        except Failed:
+        except Failed as error:
+            if not re.search(r"does not exist in|exists on disk, but not in",
+                             str(error)):
+                raise
             return None
 
     def docs(self, folder):
         """The docs straight under a folder, as `folder/name.md`."""
-        try:
-            listed = git(self.root, "ls-tree", "-z", self.at, f"{folder}/")
-        except Failed:
-            return []
+        listed = git(self.root, "ls-tree", "-z", self.at, f"{folder}/")
         found = []
         for entry in listed.split("\0"):
             about, _, file = entry.partition("\t")
@@ -108,7 +110,11 @@ def start(root, branch, message):
     branch has. No file and no branch of this clone is touched."""
     base = sha(root, f"origin/{MAIN}")
     tree = git(root, "rev-parse", f"{base}^{{tree}}").strip()
-    commit = git(root, "commit-tree", tree, "-p", base,
+    # Signed where this clone signs its commits: `commit-tree` does
+    # not by itself.
+    signs = git(root, "config", "--type=bool", "--get", "commit.gpgsign",
+                ok=(0, 1)).strip() == "true"
+    commit = git(root, "commit-tree", tree, "-p", base, *["-S"] * signs,
                  "-m", message).strip()
     try:
         git(root, "push", "--quiet", "origin",
@@ -123,16 +129,26 @@ def start(root, branch, message):
 
 def checkout(root, branch):
     """Put a helper's working tree on a slice's branch. A branch this
-    clone has already is kept as it is, with what was built on it.
-    Gives the commit it is at, and how many commits the branch has
-    beyond its empty first one."""
+    clone has already keeps what was built on it here, and takes in
+    what was pushed to it since where that only adds to it. Gives the
+    commit it is at, and how many commits of work the branch has,
+    beyond its empty first one: None where this clone's history is
+    too short to tell."""
     fetch(root)
     fetch(root, branch)
     on = git(root, "symbolic-ref", "--quiet", "--short", "HEAD",
              ok=(0, 1, 128)).strip()
     if not sha(root, f"refs/heads/{branch}"):
         git(root, "checkout", "--quiet", "-b", branch, f"origin/{branch}")
-    elif on != branch:
-        git(root, "checkout", "--quiet", branch)
-    count = git(root, "rev-list", "--count", "HEAD", f"^origin/{MAIN}")
-    return sha(root, "HEAD"), max(0, int(count.strip() or 0) - 1)
+    else:
+        if on != branch:
+            git(root, "checkout", "--quiet", branch)
+        ahead, behind = (int(git(root, "rev-list", "--count", span).strip())
+                         for span in (f"origin/{branch}..HEAD",
+                                      f"HEAD..origin/{branch}"))
+        if behind and not ahead:
+            git(root, "merge", "--quiet", "--ff-only", f"origin/{branch}")
+    base = git(root, "merge-base", "HEAD", f"origin/{MAIN}",
+               ok=(0, 1)).strip()
+    count = git(root, "rev-list", "--count", f"{base}..HEAD") if base else ""
+    return sha(root, "HEAD"), max(0, int(count) - 1) if base else None

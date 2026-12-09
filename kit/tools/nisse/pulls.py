@@ -10,6 +10,8 @@ import github
 import plan
 import repo
 
+PAGES = 10      # The most calls for one commit's check runs.
+
 
 def shaped(one, name, branch):
     """A pull request in the few words the kit uses, or nothing for
@@ -56,16 +58,24 @@ def create(name, branch, title, body):
 
 def checks(name, pull):
     """What the checks on a pull request's head commit say, and
-    whether GitHub says it conflicts with main."""
+    whether GitHub says it conflicts with main: yes, no, or nothing
+    while GitHub has not worked it out."""
     about = github.call(name, "GET", f"/pulls/{pull['number']}")
-    said = github.call(name, "GET", f"/commits/{pull['head']}/check-runs",
-                       per_page=100)
-    runs = said.get("check_runs")
-    return {"conflicts": about.get("mergeable") is False, "runs": [
-        {"name": plan.clean(plan.word(run.get("name"))),
-         "status": run.get("status"), "conclusion": run.get("conclusion")}
-        for run in (runs if isinstance(runs, list) else [])
-        if isinstance(run, dict)]}
+    can = about.get("mergeable")
+    runs = []
+    for page in range(1, PAGES + 1):    # A hundred to a call.
+        said = github.call(name, "GET",
+                           f"/commits/{pull['head']}/check-runs",
+                           per_page=100, page=page)
+        got, total = said.get("check_runs"), said.get("total_count")
+        got = got if isinstance(got, list) else []
+        runs += [run for run in got if isinstance(run, dict)]
+        if not got or type(total) is not int or len(runs) >= total:
+            break
+    return {"conflicts": (not can) if isinstance(can, bool) else None,
+            "runs": [{"name": plan.clean(plan.word(run.get("name"))),
+                      "status": run.get("status"),
+                      "conclusion": run.get("conclusion")} for run in runs]}
 
 
 class Seen:

@@ -523,6 +523,12 @@ ROOM = 30       # The most lines of a module's acceptance a brief prints.
 DONE = {"landed": "has landed already", "deferred": "was deferred"}
 
 
+def not_todo(one):
+    """Why a slice that is not `todo` is none to open or to begin."""
+    return DONE.get(one.state, f"has the state `{plan.clean(one.state)}`, "
+                    "and only a slice that is `todo` is built")
+
+
 def on_main(root):
     """The plan as GitHub's main has it now, read with no checkout."""
     repo.fetch(root)
@@ -570,12 +576,14 @@ def next_(root, args):
             "nothing more for it. A run is opened with `tools/nisse/nisse "
             "run open`, on the owner's word")])
     entries = seen.entries(it.number)
+    done = [one for one in entries if one["event"] == "closed"]
+    written = plan.clean(done[0].get("reason", "")) if done else ""
     if not issue:       # Closed by hand, or by this keeper before now.
-        written = next((plan.clean(one.get("reason", "")) for one in entries
-                        if one["event"] == "closed"), "")
         action = {"action": "close", "closed": bool(written),
                   "reason": written or f"{SWITCHED_OFF}: its issue was "
                   "closed by hand"}
+    elif done:          # Its log says it closed: its issue is yet to be.
+        action = {"action": "close", "reason": written or SWITCHED_OFF}
     elif any(one["event"] == "stop" for one in entries):
         action = {"action": "close", "reason": SWITCHED_OFF}
     elif not it.settings:
@@ -611,7 +619,7 @@ def open_(root, args):
     one = now.slice(asked)
     if not one or one.state != "todo":
         return stop(step, [(
-            f"{asked} {DONE[one.state]}" if one else
+            f"{asked} {not_todo(one)}" if one else
             f"`{asked}` is no slice of this project",
             "Open the slice that `tools/nisse/nisse next` names with "
             "`start`, by its module and its id, as `commands-1`")])
@@ -666,7 +674,7 @@ def begin(root, args):
     one = now.slice(asked)
     if not one or one.state != "todo":
         return stop(step, [(
-            f"{asked} {DONE[one.state]}" if one else
+            f"{asked} {not_todo(one)}" if one else
             f"the docs on the branch {branch} have no slice {asked}",
             "There is nothing here for you to build. Say so, and end your "
             "turn")])
@@ -677,9 +685,11 @@ def begin(root, args):
     accept = dict(docs_check.sections(module.body)).get("Acceptance", "")
     accept = accept.split("\n") if accept else []
     lines = [
-        f"begin: on the branch {branch}, with " + (
-            "nothing built on it yet." if not built else
-            f"{built} commit{'s' * (built > 1)} of work on it already."),
+        f"begin: on the branch {branch}" + (
+            "." if built is None else ", with nothing built on it yet."
+            if not built else
+            f", with {built} commit{'s' * (built > 1)} of work on it "
+            "already."),
         f"Slice: {plan.line(one)}",
         f"Done-check: {plan.clean(module.done_check) or 'none is named'}",
         "Must-read:", *(f"  {file}" for file in must)]

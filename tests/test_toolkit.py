@@ -1973,6 +1973,10 @@ def module(name, state, phase=1, order=1, depends=(), slices=("build",),
     landed, `!` when deferred, and `@n` for a phase of its own."""
     rows = []
     for number, text in enumerate(slices, 1):
+        if isinstance(text, dict):
+            rows.append(dict({"id": str(number), "size": "S",
+                              "title": f"{name} {number}"}, **text))
+            continue
         kind, _, own = text.partition("@")
         rows.append({
             "id": str(number), "kind": kind.rstrip("+!"), "size": "S",
@@ -2335,12 +2339,13 @@ class InARun(OnGitHub):
                      (file, row, row.replace("state: todo", "state: landed")),
                      where=where)
 
-    def log(self, *entries):
-        """Write entries into the run's log, as GitHub keeps them."""
+    def log(self, *entries, at=-30):
+        """Write entries into the run's log, as GitHub keeps them: half
+        an hour ago, where nothing else is said."""
         held = self.held("comments")
         held["7"] = held["7"] + [
-            entry(runs_say(one), one) if "event" in one else one
-            for one in entries]
+            dict(entry(runs_say(one), one), at=now(at)) if "event" in one
+            else dict(one, at=now(at)) for one in entries]
         self.github(comments=held)
 
     def next(self, helper="none", usage="ok", me="session_keeper", code=0):
@@ -2357,7 +2362,7 @@ class InARun(OnGitHub):
                   "session": "session_h1", "title": "Tally-helper 1"})
         return said["pr"]
 
-    def pushed(self, name="commands-1", logged=True, at=None):
+    def pushed(self, name="commands-1", logged=True, at=0):
         """A helper has pushed work to a slice's branch, and `finish`
         has logged the commit. Gives the commit."""
         helper = self.root.parent / f"helper-{name}"
@@ -2368,9 +2373,8 @@ class InARun(OnGitHub):
         made = self.commit(helper, "tally/work.py", f"# {time.time()}\n",
                            push=f"nisse/{name}")
         if logged:
-            said = {"event": "pr", "slice": name, "commit": made,
-                    "pr": self.held("pulls")[-1]["number"]}
-            self.log(dict(entry(runs_say(said), said), at=at or now()))
+            self.log({"event": "pr", "slice": name, "commit": made,
+                      "pr": self.held("pulls")[-1]["number"]}, at=at)
         return made
 
     def checks(self, commit, *runs):
@@ -2522,7 +2526,9 @@ class Next(InARun):
         self.assertEqual(self.next("working")["action"], "wait")
         made = self.pushed(logged=False)
         self.checks(made, GREEN)
-        self.assertEqual(self.next("working")["action"], "wait")
+        for helper in ("none", "working", "idle", "stuck", "failed",
+                       "limit"):
+            self.assertNotEqual(self.next(helper)["action"], "land", helper)
         self.log({"event": "pr", "slice": "commands-1", "pr": number,
                   "commit": made})
         for helper in ("working", "idle"):
@@ -2531,7 +2537,9 @@ class Next(InARun):
                 "commit": made})
         later = self.pushed(logged=False)       # Pushed after `finish`.
         self.checks(later, GREEN)
-        self.assertEqual(self.next("working")["action"], "wait")
+        for helper in ("none", "working", "idle", "stuck", "failed",
+                       "limit"):
+            self.assertNotEqual(self.next(helper)["action"], "land", helper)
         self.assertEqual(self.writes(), ["POST /pulls"])
 
     def test_an_entry_by_someone_who_cannot_write_counts_for_nothing(self):
@@ -2589,13 +2597,12 @@ class Next(InARun):
 
     def test_a_push_no_check_ran_on_closes_the_run_unchecked(self):
         number = self.opened()
-        made = self.pushed(at=now(-12))
+        made = self.pushed(at=-12)
         said = self.next("idle")
         self.assertEqual((said["action"], said["minutes"]), ("wait", 8))
         self.github(comments={"7": self.held("comments")["7"][:2]})
-        self.log(dict(entry("pr", {"event": "pr", "slice": "commands-1",
-                                   "pr": number, "commit": made}),
-                      at=now(-21)))
+        self.log({"event": "pr", "slice": "commands-1", "pr": number,
+                  "commit": made}, at=-21)
         self.assertEqual(self.next("idle"), {
             "action": "close", "slice": "commands-1", "pr": number,
             "reason": f"pull request {number} of commands-1 went unchecked: "
@@ -2638,7 +2645,10 @@ class Next(InARun):
             "slice back is not built into this kit yet"})
         self.github(pulls=[dict(one, mergeable=None)       # Not known yet.
                            for one in self.held("pulls")])
-        self.assertEqual(self.next("idle")["action"], "land")
+        said = self.next("idle")
+        self.assertEqual((said["action"], said["minutes"], said["why"]), (
+            "wait", 1, f"GitHub has not said yet whether pull request "
+            f"{number} can be merged"))
 
     def test_an_entry_from_beyond_the_plain_path_closes_the_run(self):
         self.opened()
@@ -2668,6 +2678,101 @@ class Next(InARun):
             self.assertEqual(self.next("working"), {
                 "action": "close", "slice": "commands-1", "pr": number,
                 "reason": f"pull request {number} of commands-1 was {how}"})
+
+    def test_a_pull_request_the_listing_lags_behind_is_waited_for(self):
+        number = json.loads(self.nisse("open", "commands-1", "--json")[0])[
+            "pr"]
+        self.log({"event": "started", "slice": "commands-1",
+                  "session": "session_h1", "title": "Tally-helper 1"}, at=0)
+        self.github(pulls=[dict(one, hidden=1)
+                           for one in self.held("pulls")])
+        said = self.next("working")
+        self.assertEqual((said["action"], said["why"], said["slice"]), (
+            "wait", "GitHub does not list the pull request of commands-1 "
+            "yet", "commands-1"))
+        self.assertIn(said["minutes"], (4, 5))
+        said = self.next("working")
+        self.assertEqual((said["action"], said["minutes"], said["pr"]),
+                         ("wait", 50, number))
+
+    def test_a_log_that_says_the_run_closed_closes_it(self):
+        self.opened()
+        self.log({"event": "closed", "reason": "the phase has ended"})
+        for helper in ("none", "working", "idle"):
+            self.assertEqual(self.next(helper), {
+                "action": "close", "reason": "the phase has ended"})
+        # `run close` then only has the issue left to close.
+        self.nisse("run", "close", *self.ME, "the phase has ended")
+        self.assertEqual(self.writes()[-1], "PATCH /issues/7")
+        self.assertEqual(self.next(), {
+            "action": "close", "closed": True,
+            "reason": "the phase has ended"})
+
+    def test_a_run_switched_off_closes_with_a_slice_in_flight_too(self):
+        self.opened()
+        made = self.pushed()
+        self.checks(made, GREEN)
+        self.assertEqual(self.next("idle")["action"], "land")
+        self.log({"event": "stop"})
+        for helper in ("none", "working", "idle", "stuck", "failed",
+                       "limit"):
+            self.assertEqual(self.next(helper), {
+                "action": "close", "reason": "the run was switched off"},
+                helper)
+        self.github(issues=[dict(one, state="closed")
+                            for one in self.held("issues")],
+                    comments={"7": self.held("comments")["7"][:-1]})
+        self.assertEqual(self.next("idle"), {
+            "action": "close", "closed": False, "reason": "the run was "
+            "switched off: its issue was closed by hand"})
+
+    def test_docs_on_main_that_lose_the_slice_in_flight_close_the_run(self):
+        self.opened()
+        made = self.pushed()
+        self.checks(made, GREEN)
+        self.assertEqual(self.next("working")["action"], "land")
+        other = self.clone("other")
+        file = "docs/modules/commands.md"
+        text = (other / file).read_text(encoding="utf-8")
+        self.commit(other, file, text.split("---\n", 2)[2], push="main")
+        for helper in ("working", "idle", "none"):
+            self.assertEqual(self.next(helper), {
+                "action": "close", "slice": "commands-1", "reason": "the "
+                "log says commands-1 is in flight, and the docs on main "
+                "name no such slice"}, helper)
+
+    def test_an_entry_in_no_form_of_the_kits_breaks_nothing(self):
+        self.log(entry("landed", {"event": "landed",
+                                  "slice": ["commands-1"]}),
+                 entry("started", {"event": "started", "slice": {"a": 1},
+                                   "session": 7, "title": None}),
+                 entry("pr", {"event": "pr", "slice": 12, "commit": ["x"],
+                              "pr": "twelve"}),
+                 entry("flagged", {"event": "flagged", "slice": None}))
+        said = self.next()
+        self.assertEqual((said["action"], said["slice"]),
+                         ("start", "commands-1"))
+        number = self.opened()
+        self.pushed(logged=False)
+        self.log({"event": "pr", "slice": "commands-1", "commit": ["x"],
+                  "pr": "twelve"})
+        said = self.next("working")
+        self.assertEqual((said["action"], said["pr"]), ("wait", number))
+
+    def test_every_check_run_is_read_however_many_there_are(self):
+        self.opened()
+        made = self.pushed()
+        many = [dict(GREEN, name=f"check {n}") for n in range(230)]
+        self.checks(made, *many)
+        self.assertEqual(self.next("idle")["action"], "land")
+        self.assertEqual(
+            len([call for call in self.held("calls")
+                 if "/check-runs" in call]), 3)
+        self.checks(made, *many, dict(RED, name="the last one"))
+        said = self.next("idle")
+        self.assertEqual((said["action"], said["instead_of"]),
+                         ("close", "rerun"))
+        self.assertIn("failed its checks (the last one)", said["reason"])
 
     def test_a_pull_request_from_outside_is_not_the_slices(self):
         self.log({"event": "started", "slice": "commands-1",
@@ -2787,7 +2892,11 @@ class Decide(unittest.TestCase):
             "nothing pushed": (aloft, Seen(pull())),
             "closed": (aloft, Seen(pull("closed"))),
             "merged": (aloft, Seen(pull("merged"))),
-            "pushed since": (logged, Seen(pull(head="f" * 40))),
+            "nothing logged": (aloft, Seen(pull(), [GREEN])),
+            "pushed since": (logged, Seen(pull(head="f" * 40), [GREEN])),
+            "not known to merge": (logged, Seen(pull(), [GREEN],
+                                                conflicts=None)),
+            "docs lost": (aloft + [did("started", "z-9")], Seen(pull())),
             "green": (logged, Seen(pull(), [GREEN])),
             "red": (logged, Seen(pull(), [GREEN, RED])),
             "running": (logged, Seen(pull(), [GREEN, RUNNING])),
@@ -2856,10 +2965,74 @@ class Decide(unittest.TestCase):
         said = self.decide(after, entries[:2])
         self.assertEqual((said["action"], said["slice"]), ("start", "a-2"))
         self.assertEqual(self.seen.asked, [])
-        # A slice no doc names is none of this project's.
-        said = self.decide(self.TWO, [did("started", "z-9"),
-                                      did("started", None)])
+        # An entry that names no slice at all is in nobody's way.
+        said = self.decide(self.TWO, [
+            did("started", None), did("landed", None, slice=["a-1"]),
+            did("pr", None, slice={"a": 1}), did("started", None, slice=7)])
         self.assertEqual((said["action"], said["slice"]), ("start", "a-1"))
+
+    def test_a_push_that_finish_logged_is_a_flight_with_no_start_logged(
+            self):
+        entries = [did("pr", "a-1", commit=pull()["head"], pr=12)]
+        for helper in decide.HELPERS:
+            said = self.decide(self.TWO, entries, helper,
+                               seen=Seen(pull(), [RUNNING]))
+            self.assertEqual((said["action"], said["slice"]),
+                             ("wait", "a-1"), helper)
+
+    def test_docs_that_lose_the_slice_in_flight_close_the_run(self):
+        entries = [did("started", "a-1"), did("pr", "a-1",
+                                              commit=pull()["head"])]
+        for docs, how in (
+                ((module("b", "approved"),), "name no such slice"),
+                ((module("a", "approved", slices=("build!",)),
+                  module("b", "approved")), "say it was deferred"),
+                ((module("a", "approved", slices=({"kind": "build",
+                                                   "state": "done"},)),
+                  module("b", "approved")),
+                 "do not say it is still to build")):
+            for helper in decide.HELPERS:
+                self.assertEqual(
+                    self.decide(docs, entries, helper,
+                                seen=Seen(pull(), [GREEN])),
+                    {"action": "close", "slice": "a-1", "reason": "the log "
+                     f"says a-1 is in flight, and the docs on main {how}"},
+                    (how, helper))
+                self.assertEqual(self.seen.asked, [])
+        said = self.decide(self.TWO, [did("started", "z`9\n$(x)")])
+        self.assertEqual((said["action"], said["slice"]), ("close", "z9 (x)"))
+
+    def test_a_pull_request_just_opened_may_not_be_listed_yet(self):
+        for minutes, want in ((0, ("wait", 5)), (-3.5, ("wait", 2)),
+                              (-4.5, ("wait", 1)), (-5, ("close", None)),
+                              (-300, ("close", None)), (7, ("wait", 5))):
+            said = self.decide(self.TWO, [did("started", "a-1", minutes)],
+                               "working")
+            self.assertEqual((said["action"], said.get("minutes")), want,
+                             minutes)
+        self.assertEqual(said["why"], "GitHub does not list the pull "
+                         "request of a-1 yet")
+        said = self.decide(self.TWO, [dict(did("started", "a-1"), at="")])
+        self.assertEqual(said["action"], "close")
+
+    def test_it_lands_only_once_github_says_there_is_no_conflict(self):
+        def entries(minutes):
+            return [did("started", "a-1"),
+                    did("pr", "a-1", minutes, commit=pull()["head"], pr=12)]
+        unknown = Seen(pull(), [GREEN], conflicts=None)
+        said = self.decide(self.TWO, entries(-2), "idle", seen=unknown)
+        self.assertEqual((said["action"], said["minutes"], said["why"]), (
+            "wait", 1, "GitHub has not said yet whether pull request 12 can "
+            "be merged"))
+        # It does not wait for that word for ever: `land` finds out.
+        said = self.decide(self.TWO, entries(-20), "idle", seen=unknown)
+        self.assertEqual(said["action"], "land")
+        for runs, action in (([RED], "close"), ([RUNNING], "wait"),
+                             ([], "wait")):
+            said = self.decide(self.TWO, entries(-2), "idle",
+                               seen=Seen(pull(), runs, conflicts=None))
+            self.assertEqual(said["action"], action, runs)
+            self.assertNotIn("can be merged", said.get("why", ""))
 
     def test_github_is_asked_only_what_the_decision_turns_on(self):
         aloft = [did("started", "a-1")]
@@ -3042,6 +3215,8 @@ class Decide(unittest.TestCase):
                 ("2026-12-09T13:00:00+01:00", NOON),
                 ("2026-12-09T12:00:00", NOON),
                 (" 2026-12-09T12:00:00.000Z ", NOON),
+                ("2026-12-09T12:00:00.5Z", NOON),
+                ("2026-12-09T12:00:00.123456789+00:00", NOON),
                 (str(int(NOON.timestamp())), NOON),
                 (str(int(NOON.timestamp()) * 1000), NOON)):
             self.assertEqual(decide.moment(text), want, text)
@@ -3210,6 +3385,37 @@ class Open(InARun):
         self.assertEqual(self.git("--git-dir", str(self.remote), "branch",
                                   "--list", "nisse/*"), "")
 
+    def test_a_slice_in_a_state_no_slice_has_is_refused_in_words(self):
+        file = "docs/modules/commands.md"
+        self.on_main((file, 'title: "add and show", size: S, state: todo',
+                      'title: "add and show", size: S, state: done'))
+        self.stops(self.nisse("open", "commands-1", code=2), "nisse open",
+                   "commands-1 has the state `done`, and only a slice that "
+                   "is `todo` is built", "Open the slice that "
+                   "`tools/nisse/nisse next` names with `start`")
+        self.assertEqual(self.at(BRANCH), "")
+
+    def test_the_first_commit_is_signed_where_the_clone_signs(self):
+        signer = self.root.parent / "bin" / "signer"
+        signer.write_text(
+            "#!/bin/sh\ncat >/dev/null\necho '[GNUPG:] SIG_CREATED ' >&2\n"
+            "echo '-----BEGIN PGP SIGNATURE-----'\necho\necho 'c2lnbmVk'\n"
+            "echo '-----END PGP SIGNATURE-----'\n")
+        signer.chmod(0o755)
+        self.nisse("open", "commands-2")
+        self.git("config", "commit.gpgsign", "true")
+        self.git("config", "gpg.program", str(signer))
+        self.git("config", "user.signingkey", "keeper")
+        self.nisse("open", "commands-1")
+
+        def signed(branch):
+            return "\ngpgsig " in subprocess.run(
+                ["git", "--git-dir", str(self.remote), "cat-file", "commit",
+                 f"refs/heads/nisse/{branch}"], capture_output=True,
+                text=True).stdout
+        self.assertEqual((signed("commands-2"), signed("commands-1")),
+                         (False, True))
+
     def test_git_that_fails_teaches_in_gits_own_words(self):
         hook = self.remote / "hooks" / "pre-receive"
         hook.parent.mkdir(exist_ok=True)
@@ -3319,6 +3525,49 @@ class Begin(InARun):
         self.assertEqual((said["commit"], said["commits"]),
                          (self.at(BRANCH), 2))
 
+    def test_what_was_pushed_since_is_taken_in_where_it_only_adds(self):
+        self.nisse("open", "commands-1")
+        helper, other = self.clone(), self.clone("other")
+        self.begin(helper, "commands-1")
+        self.begin(other, "commands-1")
+        self.commit(other, "tally/commands.py", "# one\n",
+                    push="nisse/commands-1")
+        theirs = self.commit(other, "tally/commands.py", "# two\n",
+                             push="nisse/commands-1")
+        (helper / "notes.txt").write_text("not committed\n")
+        lines = self.begin(helper, "commands-1")
+        self.assertEqual(lines[0], "begin: on the branch nisse/commands-1, "
+                         "with 2 commits of work on it already.")
+        self.assertEqual(self.at("HEAD", helper), theirs)
+        self.assertEqual((helper / "notes.txt").read_text(),
+                         "not committed\n")
+        # Where both have built, what is here is kept as it is.
+        (helper / "notes.txt").unlink()
+        mine = self.commit(helper, "tally/mine.py", "# mine\n")
+        self.commit(other, "tally/commands.py", "# three\n",
+                    push="nisse/commands-1")
+        self.begin(helper, "commands-1")
+        self.assertEqual(self.at("HEAD", helper), mine)
+
+    def test_a_clone_too_shallow_to_count_says_no_count(self):
+        self.nisse("open", "commands-1")
+        other = self.clone("other")
+        for number in range(4):
+            self.commit(other, "tally/new.py", f"# {number}\n", push="main")
+        helper = self.root.parent / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "2",
+                        f"file://{self.remote}", str(helper)], check=True,
+                       capture_output=True)
+        self.git("remote", "set-url", "origin", ADDRESS, at=helper)
+        self.git("config", f"url.file://{self.remote}.insteadOf", ADDRESS,
+                 at=helper)
+        lines = self.begin(helper, "commands-1")
+        self.assertEqual(lines[0], "begin: on the branch nisse/commands-1.")
+        self.assertEqual(lines[1:], BRIEF[1:])
+        said = json.loads(self.begin(helper, "commands-1", "--json")[0])
+        self.assertIsNone(said["commits"])
+        self.assertEqual(said["commit"], self.at(BRANCH))
+
     def test_main_moving_on_does_not_count_as_work_on_the_branch(self):
         self.nisse("open", "commands-1")
         other = self.clone("other")
@@ -3421,6 +3670,16 @@ class Begin(InARun):
         self.stops(self.begin(helper, "store-1", code=2), "nisse begin",
                    "store-1 has landed already", "There is nothing here for "
                    "you to build. Say so, and end your turn")
+        # Nor does one for a slice in a state no slice has.
+        file = "docs/modules/commands.md"
+        self.on_main((file, 'title: "add and show", size: S, state: todo',
+                      'title: "add and show", size: S, state: done'))
+        self.git("push", "-q", "origin", "HEAD:refs/heads/nisse/commands-1")
+        self.git("pull", "-q", "origin", "main", at=helper)
+        self.stops(self.begin(helper, "commands-1", code=2), "nisse begin",
+                   "commands-1 has the state `done`, and only a slice that "
+                   "is `todo` is built", "There is nothing here for you to "
+                   "build")
 
     def test_git_that_fails_stops_it_in_gits_own_words(self):
         self.nisse("open", "commands-1")
@@ -3502,12 +3761,21 @@ class OnMain(InARun):
         # What the checkout holds beyond the commit is not read.
         self.park("commands")
         self.write("docs/QUEUE.md", "# Queue\n")
+        self.write("docs/modules/bare.md", "# Not committed\n")
         after = plan.read(repo.At(self.root, "origin/main"))
         self.assertEqual((after.named["commands"].state, after.defects),
                          ("approved", [DEFECT]))
         gone = repo.At(self.root, "origin/main")
         self.assertIsNone(gone.text("docs/NOWHERE.md"))
+        self.assertIsNone(gone.text("docs/modules/bare.md"))    # On disk.
         self.assertEqual(gone.docs("docs/nowhere"), [])
+        # A commit that cannot be read is a failure, not a missing file.
+        nowhere = repo.At(self.root, "origin/nowhere")
+        for read in (lambda: nowhere.text("docs/NISSE.md"),
+                     lambda: nowhere.docs("docs/modules"),
+                     lambda: plan.read(nowhere)):
+            with self.assertRaises(repo.Failed):
+                read()
 
     def test_a_main_with_no_docs_closes_the_run_and_does_not_fail(self):
         self.git("rm", "-q", "-r", "docs")
@@ -3536,6 +3804,7 @@ class CallsOfARun(InARun):
                            push="nisse/commands-1")
         self.nisse("log", "pr", "slice=commands-1", f"pr={number}",
                    f"commit={made}")
+        self.checks(made, RUNNING)
         self.assertEqual(self.next("idle")["action"], "wait")
         self.checks(made, GREEN)
         self.assertEqual(self.next("idle"), {

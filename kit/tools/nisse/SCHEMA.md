@@ -201,8 +201,12 @@ and one at least passed.
 `wake` is when the keeper runs `nisse next` again, and `minutes` is
 how far off that is, rounded up: 50 under a working helper, 10 while
 checks run or have yet to start, 5 while a helper with no slice in
-flight ends its turn. While usage is at a limit the wake is when it
-lifts. `slice` and `pr` are given when a slice is in flight.
+flight ends its turn. Two waits are for GitHub to catch up: up to 5
+while its listing does not name a pull request opened a moment ago,
+and 1 while it has not said whether a green pull request can be
+merged. While usage is at a limit the wake is when it lifts. `slice`
+is given when a slice is in flight, and `pr` once its pull request
+is found.
 
 ```json
 {"action": "close", "reason": "the helper of commands-1 has stopped and left no finished push, and recovering a slice is not built into this kit yet",
@@ -221,13 +225,17 @@ written, and false when the issue was closed by hand and
 `nisse run close` has still to write it.
 
 A pull request whose finished push got no check in 20 minutes closes
-the run as unchecked. The 20 minutes count from the `pr` entry.
+the run as unchecked. The 20 minutes count from the `pr` entry. The
+run closes too when its log says a slice is in flight and the docs
+on main no longer name that slice as one to build, and when its log
+holds a `closed` entry while its issue is still open.
 
 ## `nisse open --json`
 
 `nisse open <slice>`, for the run's keeper, once `nisse next` has
 said `start`. It makes the slice's branch on GitHub, with one first
 commit that changes nothing, and opens its pull request into main.
+That commit is signed where the keeper's clone signs its commits.
 The keeper's own checkout is not touched.
 
 ```json
@@ -258,7 +266,8 @@ details, copied from its module doc.
 ```
 
 `commits` counts the commits of work on the branch, beyond its first
-one. `must_read` names the files that are there. `sources` is the
+one, and is null where the clone's history is too short to tell.
+`must_read` names the files that are there. `sources` is the
 module's, for a design slice, and empty for any other. `acceptance`
 is every line under the module doc's Acceptance heading, as written:
 the lines for a person leave them out, and say where they are, when

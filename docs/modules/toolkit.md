@@ -286,10 +286,10 @@ Slices 1 to 4 build what one unattended landing needs. The rest
 follows it, in Phase 2: `park`, `blocked`, `answer` and `run take`;
 `next`'s `send_back`, `rerun`, `recover` and `review`, its fix
 slices from the queue, and its look over a `review: true` module
-that has no design slice; `begin`'s check of the Stop hook; and
-steps 5 and 6 of `finish`. Until each is built, `next` answers
-`close` with the reason wherever it would have answered one of
-those four, and names which.
+that has no design slice; step 2 of `begin`; and steps 5 and 6 of
+`finish`. Until each is built, `next` answers `close` with the
+reason wherever it would have answered one of those four, and names
+which.
 
 ## 3. Interface
 
@@ -415,7 +415,8 @@ None.
     docs there with no checkout. It prints JSON always, when it
     stops too.
   - One slice is in flight at a time: from its `started` or `pr`
-    entry until the log or the docs on main say it landed.
+    entry until the log or the docs on main say it landed. Docs on
+    main that no longer name it as a slice to build close the run.
   - `land` is given only for the commit the newest `pr` entry names.
     Green is every check ended, none failed, and one at least
     passed. A finished push with no check 20 minutes on closes the
@@ -430,8 +431,9 @@ None.
   - A garden slice a module doc lists is always ready.
   - `begin` prints the module's whole Acceptance section, up to 30
     lines, and past that says where it is: no field says which
-    lines a slice covers. A branch the clone has already is kept as
-    it is.
+    lines a slice covers. A branch the clone has already keeps what
+    was built on it, and takes in what was pushed since where that
+    only adds to it.
   - `queue` is held to the open defect lines of the queue.
   - Left for slice 4: `finish` writes the `pr` entry `next` waits
     for, once for every push.
@@ -441,7 +443,7 @@ None.
     that `finish` and `land` share. Also a helper cut off by a limit
     that has lifted (S8).
 
-  Sized M: about 820 lines of code, 1,450 of tests.
+  Sized M: about 880 lines of code, 1,740 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).
