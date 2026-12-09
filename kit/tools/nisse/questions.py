@@ -49,6 +49,18 @@ def wrong(question, answers, undo):
     return rules
 
 
+def parts(answer):
+    """An answer's words and its reason: split at the first `: ` that
+    is not inside backticks, as in "Yes, as `a: 3`: it shows"."""
+    ticks = 0
+    for at, char in enumerate(answer):
+        if char == "`":
+            ticks += 1
+        elif answer.startswith(": ", at) and not ticks % 2:
+            return answer[:at], answer[at + 2:]
+    return answer, ""
+
+
 def item(text):
     return "\n".join(textwrap.wrap(
         text, WIDTH, initial_indent="- ", subsequent_indent="  ",
@@ -59,10 +71,10 @@ def block(question, answers, undo):
     """A question in the shape the docs check asks for: the answer the
     helper recommends first, and the owner to decide. It blocks the
     build: that is why its module is parked."""
-    first, *rest = answers
+    first, *rest = (one_line(one) for one in answers)
     if MARK not in first:
-        what, colon, why = first.partition(": ")
-        first = f"{what} {MARK}{colon}{why}"
+        what, why = parts(first)
+        first = f"{what} {MARK}" + f": {why}" * bool(why)
     return "\n".join([
         f"### {question}", "", *map(item, [first, *rest]),
         "- Blocks the build: yes", f"- Can be undone: {undo}",
@@ -146,7 +158,7 @@ def chosen(rest, choice):
         if not 1 <= int(choice) <= len(offered):
             return "", (f"the question has {len(offered)} answers, and "
                         f"`{choice}` is none of them")
-        said = offered[int(choice) - 1].partition(": ")[0]
+        said = parts(offered[int(choice) - 1])[0]
         return said.replace(MARK, "").strip().rstrip(".:"), ""
     said = choice.rstrip(".")
     return said, "" if said else "it was not told the owner's answer"

@@ -118,11 +118,12 @@ A wake is a GitHub event or a check-in. Each one is the same:
 | It prints | The keeper |
 |---|---|
 | `start` | runs `nisse open`, subscribes to the pull request it opened, schedules a check-in, then starts a helper with the first message `next` wrote, the run's model and effort, one repository, and the title `<Name>-helper <n>`; logs `started` with the helper's session id |
-| `land` | runs `nisse land`; logs the helper's cost from its session; stops watching the pull request; wakes again |
-| `send_back` | sends the reason and the failing lines to the same helper, which acts on them because its first message gave leave in advance (F18) |
-| `rerun` | reruns the failed jobs once |
+| `land` | runs `nisse land`; logs the helper's cost from its session, unless the pull request was a parking; stops watching the pull request; wakes again |
+| `send_back` | sends the reason and the failing lines to the same helper, which acts on them because its first message gave leave in advance (F18); logs `sent_back` |
+| `rerun` | reruns the failed jobs once; logs `rerun` |
 | `wait` | makes sure a wake is scheduled for the time given; ends its turn |
-| `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch. An interrupted helper is never sent more work: it reads the interrupt as the owner stopping it (S11). When `next` defers the slice after two tries, the analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
+| `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch and logs `recovered`. An interrupted helper is never sent more work: it reads the interrupt as the owner stopping it (S11) |
+| `defer` | interrupts the helper if it is stuck; logs `deferred`; leaves the pull request open; wakes again. The analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
 | `review` | calls the analyst's pass (below); logs its answer; wakes again |
 | `close` | closes the run (below) |
 

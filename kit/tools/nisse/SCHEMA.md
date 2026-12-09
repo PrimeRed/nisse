@@ -36,6 +36,9 @@ do>"}` instead.
 
 `docs` and `kit` hold every finding, however many were printed.
 `docs` holds warnings too; only a finding with `warning` false fails.
+On a slice's branch an index that is not what `nisse index` would
+write is a warning: `nisse finish` writes it there, with the slice's
+states.
 `exit` is null when `docs/NISSE.md` names no quick check. `output` is
 the file that keeps all a failed quick check printed, outside the
 checkout, and is empty when it passed.
@@ -170,7 +173,7 @@ question nobody will answer, `limit` when a usage limit cut it off.
 The time a limit lifts is given as the session's figures have it:
 ISO 8601, or seconds since 1970.
 
-The answer is one action. This kit knows four.
+The answer is one action, of eight.
 
 ```json
 {"action": "start", "slice": "commands-1", "module": "commands",
@@ -192,10 +195,69 @@ module is approved, or none.
 ```
 
 `commit` is the head of the pull request. It is the commit `finish`
-logged, and its checks are green: every one has ended, none failed,
-and one at least passed. The gate of `nisse land` has been asked
-about it too, apart from whether main has moved on: a green pull
-request that `land` would refuse is never answered with `land`.
+or `park` logged, and its checks are green: every one has ended,
+none failed, and one at least passed. The gate of `nisse land` has
+been asked about it too, apart from whether main has moved on: a
+green pull request that `land` would refuse is never answered with
+`land`. A parking adds `parks`, as `"parks": "commands"`, with the
+module it parks: what lands is the question, and the slice has not
+landed.
+
+```json
+{"action": "send_back", "slice": "commands-1", "pr": 12,
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "session": "session_02",
+ "why": "pull request 12 of commands-1 failed its checks (checks)",
+ "message": "From the keeper of this run, about your slice commands-1: ..."}
+```
+
+The work cannot land as it is: its checks failed, it conflicts with
+main, or it is green and the gate of `nisse land` would refuse it.
+`session` is the helper's, which has ended its turn. `message` says
+what is wrong and is passed to it unchanged. It is answered once for
+a commit: a helper told, that has pushed nothing since, is waited
+for while it works and replaced once it has stopped.
+
+```json
+{"action": "rerun", "slice": "commands-1", "pr": 12,
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "rerun": ["repos/owner/tally/actions/runs/77/rerun-failed-jobs"]}
+```
+
+Checks failed on work that passed them where it was built, so the
+failed jobs are run again, once for a commit. `rerun` holds a call
+for `gh api -X POST` for each workflow run of the repository's that
+holds a failed job. It is never answered for a commit that `land`
+made in bringing a branch up to date with main. For up to 10
+minutes after the `rerun` entry, while each failure seen ended
+before it, the answer is `wait`.
+
+```json
+{"action": "recover", "slice": "commands-1", "pr": 12,
+ "module": "commands", "kind": "build", "title": "Tally-helper 2",
+ "model": "<id>", "effort": "high",
+ "why": "the helper of commands-1 has stopped and left no finished push",
+ "message": "You are Tally-helper 2, a helper of the nisse on Tally. ..."}
+```
+
+The slice's helper will not finish it: it has stopped or failed with
+no finished push, is stuck, is gone, or was told and stopped. A
+fresh helper takes it up from what was pushed to the branch, which
+its `message` says. The fields are as for `start`. A slice has two
+more tries after its first, each a `send_back` or a `recover`; after
+them it is answered with `defer`. A helper cut off by a usage limit
+is waited for until the limit lifts, and then recovered.
+
+```json
+{"action": "defer", "slice": "commands-1", "pr": 12,
+ "why": "finish gave up on commands-1 at the quick check: test_add fails"}
+```
+
+The slice is set aside for this run: its tries are spent, or
+`finish` gave up on it three times. Its pull request stays open with
+its work. `recover` and `defer` add `interrupt`, as
+`"interrupt": "session_02"`, with the helper's session where it is
+`stuck`: it is interrupted first.
 
 ```json
 {"action": "wait", "why": "the checks of pull request 12 are running",
@@ -214,28 +276,32 @@ is given when a slice is in flight, and `pr` once its pull request
 is found.
 
 ```json
-{"action": "close", "reason": "the helper of commands-1 has stopped and left no finished push, and recovering a slice is not built into this kit yet",
- "instead_of": "recover", "slice": "commands-1", "pr": 12}
+{"action": "close", "reason": "the helper of commands-1 reports that the task or the environment is broken: CI will not start",
+ "slice": "commands-1", "pr": 12}
 ```
 
 `reason` is one line, for `nisse run close` to write. `slice` and
 `pr` are given when the run closes over a slice in flight.
-`instead_of` is given where a complete kit would have answered
-`send_back`, `rerun`, `recover` or `review`, and names which: until
-those are built the run closes there. A green pull request that
-`nisse land` would refuse is one for `send_back`, and its reason
-gives the first rule that says no. A close for nothing being
-ready adds `held`, as `[{"module": "history", "why": "it is
+`instead_of` is given, as `"instead_of": "review"`, where a complete
+kit would have the analyst look, after two flagged landings in a
+row: until that is built the run closes there. A close for nothing
+being ready adds `held`, as `[{"module": "history", "why": "it is
 parked"}]`, with every module that waits. A close for a run whose
 issue is closed already adds `closed`: true when its reason was
 written, and false when the issue was closed by hand and
 `nisse run close` has still to write it.
 
+Main that has moved on since the run opened, by a commit no landing
+of the run's made, closes the run: what landed by another road was
+not checked by this gate. The `opened` entry names main as it was.
+
 A pull request whose finished push got no check in 20 minutes closes
 the run as unchecked. The 20 minutes count from the `pr` entry. The
 run closes too when its log says a slice is in flight and the docs
 on main no longer name that slice as one to build, and when its log
-holds a `closed` entry while its issue is still open.
+holds a `closed` entry while its issue is still open. A parking
+that cannot land closes it too, as does a helper's `blocked` report
+that is not `finish` giving up.
 
 ## `nisse open --json`
 
@@ -253,7 +319,10 @@ The keeper's own checkout is not touched.
 ```
 
 `opened` is false when the pull request was open already. `commit`
-is the head of the pull request.
+is the head of the pull request. A branch that an earlier pull
+request left behind starts again from main when main holds all of
+it, and is kept, with a new pull request, when it holds work main
+lacks.
 
 ## `nisse begin --json`
 
@@ -267,6 +336,7 @@ details, copied from its module doc.
  "branch": "nisse/history-1",
  "commit": "0123abc0123abc0123abc0123abc0123abc0123a", "commits": 0,
  "done_check": "python3 -m unittest tests.test_history",
+ "choices": "park",
  "must_read": ["CLAUDE.md", "docs/modules/history.md", "docs/RULES.md"],
  "sources": ["docs/sources/first-plan.md#looking-back"],
  "acceptance": ["1. WHEN a count changes, ..."]}
@@ -274,6 +344,10 @@ details, copied from its module doc.
 
 `commits` counts the commits of work on the branch, beyond its first
 one, and is null where the clone's history is too short to tell.
+`choices` is the run's setting, `park` or `decide`, and empty where
+no run's settings can be read. The lines for a person say what it
+means for a choice about what the user sees, and give a design
+slice no done-check: it builds nothing for one to prove yet.
 `must_read` names the files that are there. `sources` is the
 module's, for a design slice, and empty for any other. `acceptance`
 is every line under the module doc's Acceptance heading, as written:
@@ -333,7 +407,7 @@ or `docs`. `checks` holds the checks that
 were run, the failed one last. `times` counts that step's failures
 in a row, for this slice in this session: a pass sets it back. At
 the third the exit code is 2, `deferred` is true, and `stopped` and
-`fix` say to defer the slice. From then on `finish` runs nothing in
+`fix` say to report it with `nisse blocked`, which defers the slice. From then on `finish` runs nothing in
 that session and gives `slice`, `branch`, `failed`, `deferred`,
 `stopped` and `fix`.
 
@@ -374,10 +448,17 @@ green checks, the two steps and a branch up to date with main.
 `commit` is the head that was checked, and `merge` the commit main
 has for it. `slice` is null with `--setup`.
 
+A parking lands as one: the head is the commit `park` logged, and
+its diff changes the module's doc and the index alone, of the doc's
+front matter only the state, to `parked`. It writes a `parked` entry
+with the `merge`, in place of `landed`: the slice has not landed.
+
 | `result` | Exit code | Means |
 |---|---|---|
 | `landed` | 0 | merged now |
 | `landed already` | 0 | merged before. The `landed` entry is written where the log lacks it |
+| `parked` | 0 | a parking merged now |
+| `parked already` | 0 | a parking merged before. Its entry is written where the log lacks it |
 | `updated` | 0 | main had moved on, so GitHub was asked to bring the branch up to date. `commit` is its new head, there is no `merge`, and nothing is merged: the checks run again, and `nisse next` says when to look |
 | `refused` | 1 | the gate said no, or something moved under the merge, and nothing is merged |
 
@@ -415,6 +496,119 @@ Where GitHub will not merge though nothing has moved, as with merge
 commits switched off or a rule on main, `land` stops with exit code
 3, and `stopped` and `fix`: asked again it would get the same
 answer.
+
+## `nisse run take --json`
+
+`nisse run take --me <session>`, for a keeper that takes over an
+open run whose keeper has gone, on the owner's word. It writes the
+new keeper into the run's body, and nothing else of it, then writes
+the `taken` entry. From then on the old keeper's `next` and `land`
+are refused.
+
+```json
+{"issue": 14, "url": "https://github.com/owner/tally/issues/14",
+ "keeper": "session_03", "taken": true, "from": "session_01",
+ "settings": {"modules": 2, "stop_at_phase_end": true,
+              "may_do": ["build", "fix"], "queue": [], "choices": "park",
+              "model": "<id>", "tidy_model": "<id>", "effort": "high",
+              "leave_alone": []}}
+```
+
+`taken` is false when the run was this session's already; `from` is
+then empty, unless a call cut short before its entry left the entry
+to write.
+
+## `nisse park --json`
+
+`nisse park "<question>" "<the answer you recommend>: <why>"
+"<another answer>: <why>" undo=<yes|no>`, for a helper on its
+slice's branch, for a choice that is the owner's. Two to four
+answers, each in its own quotes: the first is marked as the one
+recommended. `undo` says whether the choice can be undone later.
+
+It commits the work in hand as it stands, then makes the parking:
+main with the module doc's state set to `parked`, the question last
+under its Open questions, and the index. The work stays in the
+branch's history, as the parking's first parent, and none of it is
+in what lands. It pushes the parking to the slice's pull request,
+adds the question to the pull request's body under
+`## Parked by nisse park`, and writes the `parked` entry.
+
+```json
+{"slice": "commands-1", "branch": "nisse/commands-1",
+ "module": "commands", "question": "Should `add` print the new count?",
+ "pr": 12, "url": "https://github.com/owner/tally/pull/12",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a", "pushed": true,
+ "kept": "abc0123abc0123abc0123abc0123abc0123abc01", "logged": true}
+```
+
+`commit` is the parking. `kept` is the commit of the work in hand,
+and is absent where there was none. `pushed` and `logged` are false
+when GitHub had the commit, or the log the entry, already. Run again
+after it was cut short, it goes on from the parking on the branch.
+It stops with exit code 2 off a slice's branch, with no run open, on
+a slice whose module main has parked already, and where the docs
+check refuses what the parking would land.
+
+## `nisse blocked --json`
+
+`nisse blocked "<what is broken>"`, for a helper on its slice's
+branch, when its task or its environment is broken. It commits the
+work in hand, pushes it to the slice's branch where it can, and
+writes the `blocked` entry.
+
+```json
+{"slice": "commands-1", "branch": "nisse/commands-1",
+ "what": "CI will not start: the runner is gone",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a", "pushed": true,
+ "step": "", "logged": true, "pr": 12}
+```
+
+`pushed` is false where the push failed: the report is what counts.
+`step` names the step that `finish` gave up on in this session, as
+`quick check`, and is empty where it gave up on none. `pr` is absent
+where no pull request is open for the branch. `logged` is false
+when the entry was the slice's newest already. With no run open it
+stops with exit code 2, with the work committed.
+
+## `nisse answer --json`
+
+`nisse answer <module> "<question>" <choice>`, between runs, with
+the owner present. The question is found by its heading in the
+module's doc, whole or by words of it. The choice is the number of
+the answer the owner tapped, from 1, or the owner's own words.
+
+It writes `Decided: <answer>, by the owner, <date>.` under the
+question. Where this question blocked the build and none blocks it
+now, the module is taken on: `designed` goes to `approved`, and
+`parked` to the state it had before. A question that asks for a
+connected account, named in backticks in its heading and in the
+module's `connectors`, takes a yes or a no: a no takes the account
+out of `connectors`. The index is written and the docs checked.
+
+The answer is committed on the branch `nisse/answers`, from main or
+from that branch where it holds answers main lacks, and waits there
+in one pull request with any other answer since the last landing.
+The checkout is not touched. It is landed with
+`nisse land <pr> --setup`.
+
+```json
+{"module": "commands", "file": "docs/modules/commands.md",
+ "question": "Should `add` print the new count?",
+ "answer": "Yes, as `apples: 3`", "state": "approved", "written": true,
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "connectors_removed": [], "pr": 15,
+ "url": "https://github.com/owner/tally/pull/15", "opened": true}
+```
+
+`state` is the module's after the answer. `written` is false when
+the answer was written before; then `pr` is null where main has it
+already. `opened` is false when the pull request was open already.
+It stops with exit code 2 while a run is open, for a question the
+doc does not hold once, for one decided otherwise already, for a
+number that is none of the answers, and for an account question
+answered with neither yes nor no. It stops with exit code 1, `failed` set to
+`docs`, where the docs check refuses what the answer would leave.
 
 ## `nisse done-checks --json`
 
@@ -517,17 +711,17 @@ fields: they are when GitHub got the entry, and who wrote it.
 
 | Event | Written by | Names |
 |---|---|---|
-| `opened` | `nisse run open`, and nothing else | `keeper` |
+| `opened` | `nisse run open`, and nothing else | `keeper`, and `main`: the commit main was at |
 | `started` | the keeper, with `nisse log`, once the helper's session is started | `slice`, `session`, `title` |
 | `pr` | `nisse finish`, for each finished push. `nisse land` too, for the head GitHub made when it brought a branch up to date with main | `slice`, `pr`, `commit`: the commit pushed, whole. From `land`, `main` as well: the commit of main that was merged in |
 | `flagged` | fixed when it is built | |
-| `sent_back` | fixed when it is built | |
-| `rerun` | fixed when it is built | |
+| `sent_back` | the keeper, with `nisse log`, once the helper is told | `slice`, `commit`: the head it was told about |
+| `rerun` | the keeper, with `nisse log`, once the failed jobs are asked to run again | `slice`, `commit` |
 | `landed` | `nisse land`, once for a slice. The keeper adds the cost in an entry of its own, with `nisse log landed` | `slice`. From `land`: `pr`, `commit`, the head that was checked, and `merge`, the commit main has for it. From the keeper: `cost` |
-| `deferred` | fixed when it is built | |
-| `parked` | fixed when it is built | |
-| `blocked` | fixed when it is built | |
-| `recovered` | fixed when it is built | |
-| `taken` | `nisse run take`, and nothing else | fixed when it is built |
+| `deferred` | the keeper, with `nisse log`, when `next` says `defer` | `slice`, `why` |
+| `parked` | `nisse park`, for the helper's parking. `nisse land` too, once it has merged it | `slice`, `pr`, `commit`, the parking, and `question`; `kept` where work was in hand. From `land`: `pr`, `commit` and `merge` |
+| `blocked` | `nisse blocked`, and nothing else | `slice`, `what`, `commit`, the work in hand; `pr` where one is open; `step` where `finish` gave up there |
+| `recovered` | the keeper, with `nisse log`, once the fresh helper is started | `slice`, `session`, `title` |
+| `taken` | `nisse run take`, and nothing else | `keeper`, the new one, and `from`, the one before |
 | `stop` | any of the owner's conversations, with `nisse log stop` | nothing |
 | `closed` | `nisse run close`, and nothing else | `reason` |

@@ -23,9 +23,9 @@ Land the slice. It is done when:
 Then end your turn. Send nobody a message, and do not wait for the
 checks or the merge. Landing is the keeper's: you merge nothing and
 open no pull request of your own. You are woken again for one reason
-only: the pull request's checks failed, or it conflicts with main.
-Then fix the cause and run `finish` again. You are never given a
-second slice.
+only: the pull request's checks failed, it conflicts with main, or it
+breaks a rule a slice keeps. Then fix the cause and run `finish`
+again. You are never given a second slice.
 
 ## What to read
 
@@ -103,13 +103,14 @@ Run each from the project's folder, as written.
   runs the checks, writes the states and the index, commits, pushes
   to the pull request and logs the push. A push of your own before
   it wakes the keeper for nothing.
-- `tools/nisse/nisse park "<question>"`: for a Park choice. Word the
-  question so that the owner can answer with one tap: two to four
-  answers, the one you recommend first, with its reason.
+- `tools/nisse/nisse park "<question>" "<the answer you recommend>: <why>" "<another answer>: <why>" undo=<yes|no>`:
+  for a Park choice, worded for the owner to answer with one tap:
+  two to four answers, the one you recommend first. `undo` says if
+  it can be undone later. Only the question lands; your work stays.
 - `tools/nisse/nisse blocked "<what is broken>"`: when the task or
-  the environment is broken. The checks will not start, a command
-  the docs name does not exist, the brief contradicts the doc. This
-  is a result, not a failure.
+  the environment is broken: the checks will not start, a command
+  the docs name does not exist, the brief contradicts the doc. A
+  result, not a failure. It too keeps your work on the branch.
 
 When one of them stops, its message says what is wrong and what to
 do next. Do that, and do not work around it. When it tells you to

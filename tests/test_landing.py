@@ -1061,8 +1061,8 @@ class Land(OnASlice):
         self.refused(self.land(code=1), rule)
         said = self.next("idle")
         self.assertEqual((said["action"], said["why"]), (
-            "recover", f"pull request {self.number} of commands-1 is green "
-            f"and may not land: {rule}, and its helper has stopped"))
+            "send_back", f"pull request {self.number} of commands-1 is green "
+            f"and may not land: {rule}"))
         self.assertEqual(self.main(), before)
 
     def test_nothing_merges_unchecked_or_red(self):
@@ -1861,8 +1861,8 @@ class NotItsOwn(unittest.TestCase):
         # approved, it is not.
         for question in (base.QUESTION, MAIL.replace("`mail`", "mail"),
                          MAIL.replace("build: yes", "build: no"),
-                         MAIL.replace("### ", "### Asked.\n\nDecided: Yes, "
-                                      "by a helper, today.\n\n### ")):
+                         MAIL.replace("?\n", "?\n\nDecided: Yes, by a "
+                                      "helper, today.\n", 1)):
             self.assertEqual(land.unasked(before, asking(question),
                                           self.DESIGN), ["mail"], question)
         self.assertEqual(land.unasked(before, self.plan(alarm=asks),

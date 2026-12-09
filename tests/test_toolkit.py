@@ -1975,8 +1975,9 @@ class Schema(OnGitHub):
 
     def test_each_json_form_is_as_shown(self):
         self.assertEqual(sorted(shown()), [
-            "begin", "check", "done-checks", "finish", "index", "land", "log",
-            "manifest", "next", "open", "run close", "run open", "status"])
+            "answer", "begin", "blocked", "check", "done-checks", "finish",
+            "index", "land", "log", "manifest", "next", "open", "park",
+            "run close", "run open", "run take", "status"])
         self.github(delete_branch_on_merge=False)
         self.park("history")
         self.write("docs/modules/bare.md", "# No front matter\n")
@@ -4266,12 +4267,17 @@ class SchemaOfARun(InARun):
 
     def test_each_action_of_next_is_as_shown(self):
         forms = {form["action"]: form for form in shown()["next"]}
-        self.assertEqual(list(forms), ["start", "land", "wait", "close"])
+        self.assertEqual(list(forms), [
+            "start", "land", "send_back", "rerun", "recover", "defer",
+            "wait", "close"])
         self.assertEqual(shape(self.next()), shape(forms["start"]))
         self.assertTrue(self.next()["message"].startswith(
             forms["start"]["message"].rstrip(". ")))
         number = self.opened()
-        self.assertEqual(shape(self.next("idle")), shape(forms["close"]))
+        said = self.next("idle")
+        self.assertEqual(shape(said), shape(forms["recover"]))
+        self.assertEqual(said["why"], forms["recover"]["why"])
+        self.assertEqual(self.next("stuck")["interrupt"], "session_h1")
         made = self.pushed()
         self.checks(made, RUNNING)
         said = self.next("idle")
@@ -4282,6 +4288,29 @@ class SchemaOfARun(InARun):
         self.assertEqual(shape(self.next("idle")), shape(forms["land"]))
         self.assertEqual(len(self.next("idle")["commit"]),
                          len(forms["land"]["commit"]))
+        self.checks(made, RED)
+        said = self.next("idle")
+        self.assertEqual(shape(said), shape(forms["rerun"]))
+        self.assertRegex(said["rerun"][0], r"^repos/tally/tally/actions/"
+                         r"runs/\d+/rerun-failed-jobs$")
+        self.checks(made, dict(RED, details_url="https://example.com/1"))
+        said = self.next("idle")
+        self.assertEqual(shape(said), shape(forms["send_back"]))
+        self.assertEqual(said["why"].replace(str(number), "12"),
+                         forms["send_back"]["why"])
+        self.assertTrue(said["message"].startswith(
+            forms["send_back"]["message"].rstrip(". ")))
+        self.log({"event": "blocked", "slice": "commands-1", "pr": number,
+                  "what": "test_add fails", "commit": made,
+                  "step": "the quick check"}, at=0)
+        said = self.next("idle")
+        self.assertEqual(shape(said), shape(forms["defer"]))
+        self.assertEqual(said["why"], forms["defer"]["why"])
+        self.log({"event": "blocked", "slice": "commands-1", "pr": number,
+                  "what": "CI will not start", "commit": made}, at=0)
+        said = self.next("idle")
+        self.assertEqual(shape(said), shape(forms["close"]))
+        self.assertEqual(said["reason"], forms["close"]["reason"])
 
     def test_open_and_begin_are_as_shown(self):
         said = json.loads(self.nisse("open", "history-1", "--json")[0])
@@ -4367,7 +4396,8 @@ class CallsOfARun(InARun):
                    "session=session_h1", f"title={said['title']}")
         self.assertEqual(self.next("working")["action"], "wait")
         made = self.pushed(logged=False)
-        self.assertEqual(self.next("idle")["action"], "close")
+        # A push that `finish` did not log is no finished one.
+        self.assertEqual(self.next("idle")["action"], "recover")
         self.log({"event": "pr", "slice": "commands-1", "pr": number,
                   "commit": made}, at=0)
         self.checks(made, RUNNING)
