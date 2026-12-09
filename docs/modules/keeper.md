@@ -122,9 +122,9 @@ A wake is a GitHub event or a check-in. Each one is the same:
 | `send_back` | sends the reason and the failing lines to the same helper, which acts on them because its first message gave leave in advance (F18); logs `sent_back` |
 | `rerun` | reruns the failed jobs once; logs `rerun` |
 | `wait` | makes sure a wake is scheduled for the time given; ends its turn |
-| `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch and logs `recovered`. An interrupted helper is never sent more work: it reads the interrupt as the owner stopping it (S11) |
-| `defer` | interrupts the helper if it is stuck; logs `deferred`; leaves the pull request open; wakes again. The analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
-| `review` | calls the analyst's pass (below); logs its answer; wakes again |
+| `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch and logs `recovered`, with the old helper's cost. An interrupted helper is never sent more work: it reads the interrupt as the owner stopping it (S11) |
+| `defer` | interrupts the helper if it is stuck; logs `deferred`, with the helper's cost; leaves the pull request open; wakes again. The analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
+| `review` | calls the analyst's pass (below); logs its answer as `reviewed`; wakes again |
 | `close` | closes the run (below) |
 
 CI results reach the keeper as events on the pull request (F8).

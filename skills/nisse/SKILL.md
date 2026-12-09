@@ -108,8 +108,9 @@ same three steps.
 | `land` | `tools/nisse/nisse land <pr> --me <your id>`. When it says the pull request is merged, or was landed already: unless the `land` carries `parks` (a parking, so the slice has not landed), read the helper's cost (`get_session`, `usage.cost_usd`) and run `tools/nisse/nisse log landed slice=<slice> cost=<dollars>` with the cost rounded to cents. Then `unsubscribe_pr_activity`. Unless it stopped, wake again |
 | `send_back` | `send_message` to the helper's `session`, with the `message` word for word and nothing else. Then `tools/nisse/nisse log sent_back slice=<slice> commit=<commit>`, set the check-in 50 minutes ahead, and end your turn |
 | `rerun` | For each call in `rerun`: `gh api -X POST <call>`. Then `tools/nisse/nisse log rerun slice=<slice> commit=<commit>`, and wake again |
-| `recover` | Where it carries `interrupt`, first `interrupt_session` that session. Then `create_session` as for `start`, with this `message`, `title`, `model` and `effort`, and `tools/nisse/nisse log recovered slice=<slice> session=<the new id> title="<title>"`. Set the check-in 50 minutes ahead. End your turn |
-| `defer` | Where it carries `interrupt`, first `interrupt_session` that session. Then `tools/nisse/nisse log deferred slice=<slice> why="<why>"` and `unsubscribe_pr_activity`. Its pull request stays open, as it is. Wake again |
+| `recover` | Where it carries `interrupt`, first `interrupt_session` that session. Then `create_session` as for `start`, with this `message`, `title`, `model` and `effort`, and `tools/nisse/nisse log recovered slice=<slice> session=<the new id> title="<title>" cost=<dollars>`, with the cost of the helper it replaces, read as for `land`. Set the check-in 50 minutes ahead. End your turn |
+| `defer` | Where it carries `interrupt`, first `interrupt_session` that session. Then `tools/nisse/nisse log deferred slice=<slice> why="<why>" cost=<dollars>`, with the helper's cost read as for `land`, and `unsubscribe_pr_activity`. Its pull request stays open, as it is. Wake again |
+| `review` | Start a subagent with the `Agent` tool. Its `prompt` is the text of [`analyst.md`](analyst.md), beside this skill, then the `review` line as `next` printed it, and nothing else. Its answer's first line is `carry_on` or `close`, and its second says why. Run `tools/nisse/nisse log reviewed answer=<its first line> why="<its second line>"`, and wake again |
 | `wait` | Set the check-in `minutes` ahead. End your turn |
 | `close` | Close the run, as below |
 
@@ -157,9 +158,7 @@ the reason: in plain words, with no backticks and no quotes.
    ```
 
    Name each slice you logged as deferred, with its pull request,
-   under Waiting. Where the `close` carries `instead_of`, add that
-   this version cannot yet have the analyst look at two flagged
-   landings in a row.
+   under Waiting.
 
 A `close` that says `"closed": true` is a run you closed before:
 delete any pending check-in, say nothing more, and end your turn.

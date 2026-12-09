@@ -1,0 +1,621 @@
+"""toolkit: `nisse measure`, the flag, and the figures `finish` keeps.
+
+A helper's record is made up here in the form Claude Code writes one:
+a line of JSON for each part of a request's answer, each with the
+usage so far, and a line for each tool's answer. The shape is the one
+spike S9 read (`fixtures/records/`).
+"""
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_landing as landing  # noqa: E402
+import test_toolkit as base  # noqa: E402
+import measure  # noqa: E402
+import plan  # noqa: E402
+
+SESSION = "0b5e4c1a-3f2d-4e6a-9c8b-7d1e2f3a4b5c"
+
+
+class Record:
+    """A session's record, written as Claude Code writes one."""
+
+    def __init__(self, folder, session=SESSION):
+        self.path = (Path(folder) / "projects" / "-home-user-tally"
+                     / f"{session}.jsonl")
+        self.lines, self.agents, self.made = [], {}, 0
+
+    def request(self, read=40000, written=2000, output=300, fresh=2,
+                hour=True, tools=(), parts=2, sidechain=False, into=None):
+        """One request and its answer, in `parts` lines. Each tool is
+        (name, what it was given, what it answered, whether it failed)."""
+        self.made += 1
+        lines = self.lines if into is None else into
+        usage = {"input_tokens": fresh, "cache_read_input_tokens": read,
+                 "cache_creation_input_tokens": written,
+                 "cache_creation": {
+                     "ephemeral_1h_input_tokens": written * hour,
+                     "ephemeral_5m_input_tokens": written * (not hour)},
+                 "output_tokens": output}
+        message = {"id": f"msg_{self.made:04d}", "role": "assistant",
+                   "model": "claude-test", "usage": usage}
+        # Each part of the answer is a line of its own: the thinking,
+        # then each tool it calls.
+        blocks = [{"type": "thinking", "thinking": "", "signature": ""}] \
+            * max(parts - len(tools), 1)
+        blocks += [{"type": "tool_use", "id": f"toolu_{self.made}_{at}",
+                    "name": name, "input": given}
+                   for at, (name, given, _, _) in enumerate(tools)]
+        for block in blocks:
+            lines.append({"type": "assistant", "isSidechain": sidechain,
+                          "message": dict(message, content=[block])})
+        for at, (_, _, answer, failed) in enumerate(tools):
+            lines.append({"type": "user", "isSidechain": sidechain,
+                          "message": {"role": "user", "content": [{
+                              "type": "tool_result",
+                              "tool_use_id": f"toolu_{self.made}_{at}",
+                              "content": answer, "is_error": failed}]}})
+        return self
+
+    def agent(self, name, *requests, typed=True):
+        """A subagent's record: each request as (read, written, output),
+        cached for five minutes, as a subagent's is (F7)."""
+        lines = self.agents.setdefault(f"a{len(self.agents)}", [])
+        for read, written, output in requests:
+            self.request(read, written, output, hour=False, into=lines)
+        for line in lines:
+            if typed:
+                line["attributionAgent"] = name
+            line["isSidechain"] = True
+        return self
+
+    def write(self, broken=False):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        text = "".join(json.dumps(line) + "\n" for line in self.lines)
+        self.path.write_text(text + ('{"type": "assist' if broken else ""))
+        for name, lines in self.agents.items():
+            path = self.path.with_suffix("") / "subagents" / \
+                f"agent-{name}.jsonl"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("".join(json.dumps(line) + "\n"
+                                    for line in lines))
+        return self.path
+
+
+def bash(command, answer="ok", failed=False):
+    return ("Bash", {"command": command, "description": "x"}, answer, failed)
+
+
+def read(path, answer="text"):
+    return ("Read", {"file_path": path}, answer, False)
+
+
+class Figures(unittest.TestCase):
+    """What `measure.figures` counts in a record."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.record = Record(self.folder)
+
+    def figures(self, full="python3 -m unittest discover", lines=0,
+                broken=False):
+        return measure.figures(self.record.write(broken), full, lines)
+
+    def test_a_request_written_in_parts_is_one_step(self):
+        self.record.request(parts=3).request(parts=1).request(parts=2)
+        self.assertEqual(self.figures()["steps"], 3)
+
+    def test_tokens_are_counted_by_kind_and_cost_in_fresh_tokens(self):
+        self.record.request(read=40000, written=10000, output=500, fresh=3)
+        self.record.request(read=50000, written=1000, output=100,
+                            hour=False)
+        found = self.figures(lines=40)
+        self.assertEqual(found["tokens"], {
+            "fresh": 5, "cached": 90000, "written": 11000, "output": 600})
+        # 5 fresh, 90,000 cached at a tenth, 10,000 written for an hour
+        # at twice, 1,000 for five minutes at one and a quarter, and 600
+        # out at five times.
+        self.assertEqual(found["cost"], 5 + 9000 + 20000 + 1250 + 3000)
+        self.assertEqual(found["lines"], 40)
+        self.assertEqual(found["per_line"], round(33255 / 40))
+
+    def test_peak_context_is_the_fullest_request(self):
+        self.record.request(read=40000, written=5000, fresh=2)
+        self.record.request(read=45000, written=30000, fresh=2)
+        self.record.request(read=75000, written=1000, fresh=2)
+        self.assertEqual(self.figures()["peak"], 76002)
+
+    def test_a_cache_built_anew_is_a_cold_rebuild(self):
+        self.record.request(read=0, written=50000)
+        self.record.request(read=50000, written=2000)
+        self.record.request(read=4000, written=49000)   # The cache lapsed.
+        self.record.request(read=53000, written=1000)
+        self.assertEqual(self.figures()["cold"], 1)
+
+    def test_files_read_twice_and_the_largest_outputs_are_named(self):
+        self.record.request(tools=[read("a.py", "x" * 70), read("b.py", "y")])
+        self.record.request(tools=[read("a.py", "x" * 70),
+                                   bash("ls", "z" * 90), read("b.py", "y"),
+                                   read("c.py", "w" * 10)])
+        self.record.request(tools=[read("a.py", "x")])
+        found = self.figures()
+        self.assertEqual((found["rereads"], found["reread"]),
+                         (2, ["a.py", "b.py"]))
+        self.assertEqual(found["largest"], [
+            {"tool": "Bash", "what": "ls", "chars": 90},
+            {"tool": "Read", "what": "a.py", "chars": 70},
+            {"tool": "Read", "what": "a.py", "chars": 70}])
+
+    def test_runs_of_the_full_check_and_of_finish_are_counted_apart(self):
+        full = "python3 -m unittest discover"
+        self.record.request(tools=[
+            bash(full), bash(f"cd /x && {full} 2>&1 | tail -5"),
+            bash(f"{full} > /tmp/out.txt", "Exit code 1\nFAILED", True),
+            # The quick check begins with the same words, and is not it.
+            bash(f"{full} -s tests -t ."),
+            bash("tools/nisse/nisse finish", "Exit code 1\nstopped", True),
+            bash("tools/nisse/nisse finish --why 'x'"),
+            bash("echo python3 -m unittest discover")])
+        found = self.figures(full)
+        self.assertEqual(found["full_checks"], {"runs": 3, "failed": 1})
+        self.assertEqual(found["finishes"], {"runs": 2, "failed": 1})
+        self.assertEqual(self.figures("")["full_checks"],
+                         {"runs": 0, "failed": 0})
+
+    def test_the_reviewers_record_is_its_share_and_counts_in_the_whole(self):
+        self.record.request(read=40000, written=0, output=0, fresh=0)
+        self.record.agent(measure.REVIEWER, (0, 8000, 400), (8000, 2000, 300))
+        self.record.agent("Explore", (0, 1000, 0))
+        found = self.figures()
+        # Each request of a subagent's here sends two fresh tokens too.
+        review = round(2 + 8000 * 1.25 + 400 * 5 + 2 + 800 + 2000 * 1.25
+                       + 300 * 5)
+        self.assertEqual(found["review"], {"runs": 1, "cost": review})
+        self.assertEqual(found["subagents"], 2)
+        self.assertEqual(found["cost"], 4000 + review + 2 + 1250)
+        self.assertEqual(found["steps"], 1)     # The helper's own only.
+
+    def test_a_subagent_is_known_by_the_call_that_started_it_too(self):
+        self.record.request(tools=[("Agent", {"subagent_type":
+                                              measure.REVIEWER}, "done",
+                                    False)])
+        self.record.lines[-1]["toolUseResult"] = {"agentId": "a0"}
+        self.record.agent(measure.REVIEWER, (0, 1000, 0), typed=False)
+        self.assertEqual(self.figures()["review"]["runs"], 1)
+
+    def test_a_half_written_last_line_is_passed_over(self):
+        self.record.request().request()
+        self.assertEqual(self.figures(broken=True)["steps"], 2)
+
+    def test_an_empty_record_gives_nothing_but_noughts(self):
+        found = self.figures()
+        self.assertEqual((found["steps"], found["cost"], found["peak"],
+                          found["largest"], found["per_line"]),
+                         (0, 0, 0, [], 0))
+
+    def test_the_record_is_found_by_the_sessions_id(self):
+        path = self.record.write()
+        self.assertEqual(measure.located(SESSION, self.folder), path)
+        self.assertIsNone(measure.located("other", self.folder))
+        self.assertIsNone(measure.located("../x", self.folder))
+        self.assertIsNone(measure.located("", self.folder))
+
+
+def figures(**change):
+    """Figures of a slice that is over no ceiling, changed where asked."""
+    found = {"steps": 20, "peak": 90000, "rereads": 0, "cold": 0,
+             "full_checks": {"runs": 1, "failed": 0}, "largest": [],
+             "per_line": 2000}
+    found.update(change)
+    return found
+
+
+class Over(unittest.TestCase):
+    """The flag: a figure past its ceiling."""
+
+    def test_a_slice_under_every_ceiling_is_not_flagged(self):
+        self.assertEqual(measure.over(figures(), "S", {}), [])
+
+    def test_each_figure_past_its_ceiling_is_named_with_it(self):
+        found = figures(steps=81, cold=2, largest=[{"chars": 50001}],
+                        full_checks={"runs": 9, "failed": 0})
+        self.assertEqual(measure.over(found, "S", {}), [
+            {"counter": "steps", "value": 81, "ceiling": 80},
+            {"counter": "full_checks", "value": 9, "ceiling": 8},
+            {"counter": "cold", "value": 2, "ceiling": 1},
+            {"counter": "largest", "value": 50001, "ceiling": 50000}])
+
+    def test_cost_per_line_is_held_to_twice_the_median_from_five(self):
+        kept = {"S": [1000, 1200, 900, 1100], "M": [500] * 5}
+        found = figures(per_line=2500)
+        # Four slices of its size: the kit's own ceiling stands.
+        self.assertEqual(measure.over(found, "S", kept), [])
+        kept["S"].append(1000)
+        self.assertEqual(measure.over(found, "S", kept), [
+            {"counter": "per_line", "value": 2500, "ceiling": 2000}])
+        self.assertEqual(measure.over(found, "L", kept), [])
+
+    def test_the_figures_carried_keep_the_newest_of_each_size(self):
+        kept = measure.carried({"S": list(range(30)), "M": "no"},
+                               [("S", 99), ("L", 5)])
+        self.assertEqual(kept, {"S": list(range(6, 30)) + [99], "L": [5]})
+        self.assertEqual(measure.medians(kept), {
+            "L": {"per_line": 5, "slices": 1},
+            "S": {"per_line": 18, "slices": 25}})
+
+
+class ChangedLines(unittest.TestCase):
+    """The lines a branch changed, its work in hand counted."""
+
+    def test_added_and_removed_lines_and_new_files_count(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args):
+                subprocess.run(["git", "-C", folder, "-c", "user.name=t",
+                                "-c", "user.email=t@t", *args], check=True,
+                               capture_output=True)
+
+            git("init", "-q", "-b", "main")
+            Path(folder, "a.txt").write_text("1\n2\n3\n")
+            git("add", "-A")
+            git("commit", "-q", "-m", "first")
+            git("checkout", "-q", "-b", "nisse/x")
+            Path(folder, "a.txt").write_text("1\n2 changed\n3\n4\n")
+            Path(folder, "new.txt").write_text("a\nb\n")
+            self.assertEqual(measure.changed_lines(folder, "main"), 5)
+            # Git's own index is as it was.
+            status = subprocess.run(["git", "-C", folder, "status",
+                                     "--porcelain"], capture_output=True,
+                                    text=True).stdout
+            self.assertEqual(status, " M a.txt\n?? new.txt\n")
+            self.assertIsNone(measure.changed_lines(folder, "nowhere"))
+
+
+class Measure(base.Installed):
+    """`nisse measure`, run where no slice is in hand."""
+
+    def setUp(self):
+        super().setUp()
+        self.config = self.scratch / "claude"
+        self.record = Record(self.config)
+        self.env.update(CLAUDE_CONFIG_DIR=str(self.config),
+                        CLAUDE_CODE_SESSION_ID=SESSION)
+
+    def test_it_finds_the_sessions_own_record_and_keeps_the_figures(self):
+        self.record.request(read=1000, written=0, output=0, fresh=0).write()
+        said = self.nisse("measure")
+        self.assertEqual(said, [
+            "measure: this session: 1 step, cost 100 in fresh input "
+            "tokens, 0 lines changed, so 100 a line.",
+            "  No figure is over its ceiling."])
+        kept = json.loads((self.scratch / "nisse-session_test"
+                           / "measure.json").read_text())
+        self.assertEqual(kept["steps"], 1)
+
+    def test_a_record_a_hook_names_is_read_in_its_place(self):
+        path = Record(self.scratch / "other", "x").request().write()
+        self.env.pop("CLAUDE_CODE_SESSION_ID")
+        told = json.loads(self.nisse("measure", "--record", str(path),
+                                     "--json")[0])
+        self.assertEqual((told["record"], told["figures"]["steps"]),
+                         (str(path), 1))
+
+    def test_a_figure_over_its_ceiling_is_said(self):
+        for _ in range(81):
+            self.record.request(read=100, written=0, output=0, parts=1)
+        self.record.write()
+        self.assertEqual(self.nisse("measure")[1],
+                         "  Over a ceiling: steps 81, over 80.")
+
+    def test_with_no_record_it_stops_and_says_where_one_is(self):
+        self.stops(self.nisse("measure", code=2))
+        self.stops(self.nisse("measure", "--record", "/nowhere", code=2))
+
+    def stops(self, said):
+        self.assertEqual(said, [
+            f"nisse measure: {measure_said('no record')}.",
+            "  Fix: Run it in a helper's own session, which keeps its "
+            "record, or give the record's path, as `--record <path>`."])
+
+
+def measure_said(_):
+    return ("no record of this session's own was found, so nothing was "
+            "measured")
+
+
+class Flagged(landing.OnASlice):
+    """A slice measured by `finish`, flagged or not."""
+
+    def setUp(self):
+        super().setUp()
+        self.config = self.scratch / "claude"
+        self.record = Record(self.config)
+        self.env.update(CLAUDE_CONFIG_DIR=str(self.config),
+                        CLAUDE_CODE_SESSION_ID=SESSION)
+
+    def over(self):
+        for _ in range(81):
+            self.record.request(read=100, written=0, output=0, parts=1)
+        self.record.write()
+
+    def test_figures_go_into_the_pr_entry_and_the_pull_request(self):
+        self.record.request(read=40000, written=2000).write()
+        said = self.told()
+        self.assertEqual((said["figures"]["steps"], said["flagged"]),
+                         (1, []))
+        entry = self.entries("pr")[-1]
+        self.assertEqual(entry["figures"], said["figures"])
+        self.assertGreater(entry["figures"]["lines"], 20)
+        self.assertEqual(self.entries("flagged"), [])
+        body = self.pull()["body"]
+        self.assertIn("\n## What it cost\n\n| Figure | Value |\n", body)
+        self.assertIn("| Steps | 1 |", body)
+        self.assertNotIn("Flagged", body)
+
+    def test_with_no_record_the_pull_request_says_nothing_was_measured(self):
+        said = self.told()
+        self.assertEqual((said["figures"], said["flagged"]), (None, []))
+        self.assertNotIn("figures", self.entries("pr")[-1])
+        self.assertIn("Not measured: no record of this session was found.",
+                      self.pull()["body"])
+
+    def test_a_flagged_slice_waits_for_its_helpers_five_lines(self):
+        self.over()
+        first = self.head()
+        doc = (self.work / "docs/modules/commands.md").read_text()
+        said = self.finish(code=1)
+        self.assertEqual(said[-3:], [
+            "finish: the slice is flagged: steps 81, over 80.",
+            "  Fix: Say why in at most five lines: what cost most, and "
+            "which missing fact would have prevented it. Where that fact "
+            "belongs in the Map of docs/modules/commands.md, put it there. "
+            "Where it belongs elsewhere, add a line for it to "
+            "docs/QUEUE.md. Then run `tools/nisse/nisse finish --why \"<your "
+            "five lines>\"`.",
+            "  The docs are put back as you had them, and nothing was "
+            "committed or pushed."])
+        self.assertEqual((self.head(), self.writes()), (first, []))
+        self.assertEqual((self.work / "docs/modules/commands.md").read_text(),
+                         doc)
+        told = self.told(code=1)
+        self.assertEqual((told["failed"], told["flagged"]), ("flag", [
+            {"counter": "steps", "value": 81, "ceiling": 80}]))
+        # A flag is no failure: it does not count towards the three.
+        for _ in range(3):
+            self.finish(code=1)
+        why = ("Most of it was reading cli.py whole. The Map did not say "
+               "where finish is.")
+        said = self.helper("finish", "--why", why)
+        self.assertTrue(said[-2].startswith(f"finish: {self.head()[:7]} is "
+                                            "pushed"))
+        flagged, pushed = self.entries()[-2:]
+        self.assertEqual(flagged, {
+            "event": "flagged", "slice": "commands-1", "pr": self.number,
+            "commit": self.head(), "over": ["steps"], "why": why})
+        self.assertEqual(pushed["event"], "pr")
+        body = self.pull()["body"]
+        self.assertIn("Flagged: steps 81, over 80.", body)
+        self.assertIn(f"Why, in the helper's words:\n\n> {why}", body)
+
+    def test_the_figures_are_as_schema_md_shows(self):
+        big = "x" * 50001
+        self.record.request(tools=[read("tally/store.py", big),
+                                   read("tally/store.py", big)])
+        self.record.agent(measure.REVIEWER, (0, 1000, 10)).write()
+        want = base.shown()["measure"][0]
+        told = json.loads(self.helper("measure", "--json")[0])
+        self.assertEqual(base.shape(told), base.shape(want))
+        self.assertEqual((told["slice"], told["pr"], told["written"]),
+                         ("commands-1", self.number, True))
+        done = base.shown()["finish"][0]
+        said = json.loads(self.helper("finish", "--why", "x", "--json")[0])
+        self.assertEqual(base.shape(said["figures"]),
+                         base.shape(done["figures"]))
+        self.assertEqual(said["flagged"], [
+            {"counter": "largest", "value": 50001, "ceiling": 50000}])
+
+    def test_measure_writes_into_the_pull_request_until_finish_does(self):
+        self.record.request().write()
+        self.assertEqual(self.helper("measure")[-1],
+                         f"  Written into pull request {self.number}.")
+        body = self.pull()["body"]
+        self.assertIn("<!-- nisse measure -->\n## What the helper's work "
+                      "has cost so far\n\n| Figure | Value |", body)
+        self.assertEqual(body.count(base.FOOT), 1)
+        self.finish()
+        body = self.pull()["body"]
+        self.assertNotIn("<!-- nisse measure -->", body)
+        self.assertEqual(body.count("| Steps | 1 |"), 1)
+        self.github(calls=[])
+        self.assertNotIn("Written", self.helper("measure")[-1])
+        self.assertEqual(self.writes(), [])
+
+    def test_why_is_held_to_one_short_say(self):
+        for args in (["--why", ""], ["--why", "x" * 2001], ["more"]):
+            said = self.helper("finish", *args, code=2)
+            self.assertTrue(said[0].startswith("nisse finish: "), said)
+            self.assertEqual(said[1], "  Fix: Run it as `tools/nisse/nisse "
+                             "finish`, or as `tools/nisse/nisse finish --why "
+                             "\"<at most five lines>\"` where it asked why.")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+def carried(cost, lines, cold=0, review=(0, 0)):
+    """A helper's figures, as a `pr` entry carries them."""
+    return {"steps": 10, "cost": cost, "lines": lines,
+            "per_line": round(cost / lines), "cold": cold,
+            "review": {"runs": review[0], "cost": review[1]}}
+
+
+def log():
+    """A run that landed one slice, sent back and then deferred
+    another with two helpers, and has a third in flight."""
+    did = base.did
+    return [
+        did("started", "commands-1", session="s1", title="h1"),
+        did("flagged", "commands-1", pr=11, over=["steps"], why="x"),
+        did("pr", "commands-1", pr=11, commit="0123456",
+            figures=carried(1000, 10, cold=1, review=(1, 100))),
+        did("landed", "commands-1", pr=11, commit="0123456"),
+        did("landed", "commands-1", cost=4.2),
+        did("started", "history-1", session="s2", title="h2"),
+        did("pr", "history-1", pr=12, commit="1234567",
+            figures=carried(500, 5)),
+        did("sent_back", "history-1", commit="1234567"),
+        did("recovered", "history-1", session="s3", title="h3"),
+        did("pr", "history-1", pr=12, commit="2345678",
+            figures=carried(300, 6)),
+        did("deferred", "history-1", why="red twice", cost=1.5),
+        did("started", "clock-1", session="s4", title="h4")]
+
+
+class Report(base.OnGitHub):
+    """`nisse report`: what a run cost, added up from its log."""
+
+    def setUp(self):
+        super().setUp()
+        doc = self.root / "docs/modules/commands.md"
+        doc.write_text(doc.read_text().replace("state: approved",
+                                               "state: built", 1))
+
+    def test_it_adds_up_the_open_run(self):
+        self.a_run(entries=[base.entry(base.runs_say(one), one)
+                            for one in log()])
+        said = json.loads(self.nisse("report", "--json")[0])
+        rows = said.pop("rows")
+        self.assertEqual(said, {
+            "runs": [7],
+            "slices": {"landed": 1, "deferred": 1, "parked": 0,
+                       "blocked": 0, "open": 1},
+            "dollars": {"all": 5.7, "not_landed": 1.5},
+            "tokens": {"all": 1800, "not_landed": 800},
+            "unmeasured": 0,
+            "modules": [{"module": "commands", "dollars": 4.2,
+                         "tokens": 1000, "slices": 1}],
+            "first_pass": {"slices": 1, "of": 1}, "cold": 1,
+            "review": {"runs": 1, "cost": 100}, "flags": {"steps": 1},
+            "medians": {"S": {"per_line": 100, "slices": 1}}})
+        self.assertEqual([(one["slice"], one["end"], one["tokens"],
+                           one["lines"], one["helpers"]) for one in rows], [
+            ("commands-1", "landed", 1000, 10, 1),
+            ("history-1", "deferred", 800, 6, 2),
+            ("clock-1", "open", 0, 0, 1)])
+        self.assertEqual(self.nisse("report"), [
+            "report: run 7, open: 1 landed, 1 deferred, 1 in flight.",
+            "Cost: $5.70 as the keeper logged it, $1.50 of it (26%) on "
+            "slices that did not land.",
+            "Tokens: 1,800 in fresh input tokens, 800 of it (44%) on slices "
+            "that did not land.",
+            "Per built module: commands $4.20, 1,000 tokens, 1 slice.",
+            "Full check: green at the first try for 1 of the 1 slice that "
+            "landed.",
+            "Cold rebuilds of the cache: 1. The review: 1 run, cost 100.",
+            "Flags: steps 1.",
+            "Medians of the cost per changed line: S 100 (1 slice)."])
+        self.assertEqual(self.writes(), [])
+
+    def test_it_adds_up_the_last_run_another_or_every_run(self):
+        self.a_run(5, "closed", entries=[base.entry(base.runs_say(one), one)
+                                         for one in log()[:5]],
+                   body=base.body(per_line={"S": [300, 500]}))
+        self.a_run(6, "closed", entries=[base.entry(base.runs_say(one), one)
+                                         for one in log()[5:]])
+        said = json.loads(self.nisse("report", "--json")[0])
+        self.assertEqual((said["runs"], said["slices"]["deferred"],
+                          said["medians"]), ([6], 1, {}))
+        said = json.loads(self.nisse("report", "--run", "5", "--json")[0])
+        self.assertEqual((said["runs"], said["medians"]), (
+            [5], {"S": {"per_line": 300, "slices": 3}}))
+        said = json.loads(self.nisse("report", "--all", "--json")[0])
+        self.assertEqual((said["runs"], said["tokens"]),
+                         ([6, 5], {"all": 1800, "not_landed": 800}))
+        self.assertEqual(self.nisse("report", "--all")[0], "report: every "
+                         "run, 2 in all: 1 landed, 1 deferred, 1 in flight.")
+
+    def test_with_no_run_it_says_so_and_is_told_what_to_add_up(self):
+        self.assertEqual(self.nisse("report"), [
+            "report: no run has been opened here, so there is nothing to "
+            "add up."])
+        for args, rule in ((["--run", "seven"], "`--run` is `seven`"),
+                           (["--run", "3"], "issue 3 is no run"),
+                           (["--all", "--run", "3"], "more than one run"),
+                           (["now"], "`now` is no argument of its")):
+            self.stops(self.nisse("report", *args, code=2), "nisse report",
+                       rule, "Run it as `tools/nisse/nisse report`")
+
+
+class Medians(base.InARun):
+    """The cost per changed line of a run's landings, carried from its
+    close to the next run's body, where the flag reads it."""
+
+    def logged(self):
+        return [base.entry(base.runs_say(one), one) for one in log()]
+
+    def test_a_close_keeps_them_and_the_next_run_carries_them(self):
+        self.github(issues=[], comments={})
+        self.a_run(entries=self.logged(), body=base.body(per_line={
+            "S": [200] * 4, "M": [9]}))
+        said = json.loads(self.nisse("run", "close", *self.ME, "done",
+                                     "--json")[0])
+        self.assertEqual(said["medians"], {
+            "M": {"per_line": 9, "slices": 1},
+            "S": {"per_line": 200, "slices": 5}})
+        closed = self.entries(7)[-1]
+        self.assertEqual(closed["per_line"], {"S": [200] * 4 + [100],
+                                              "M": [9]})
+        self.nisse("run", "open", *self.ME, "model=opus-x")
+        held = json.loads(re.search(r"```json\n(.*?)\n```", self.held(
+            "issues")[-1]["body"], re.S)[1])
+        self.assertEqual((held["per_line"], held["medians"]), (
+            closed["per_line"], closed["medians"]))
+
+    def test_a_run_closed_by_hand_is_added_up_from_its_log(self):
+        self.github(issues=[], comments={})
+        self.a_run(4, "closed", entries=self.logged(),
+                   body=base.body(per_line={"S": [300]}))
+        self.nisse("run", "open", *self.ME, "model=opus-x")
+        held = json.loads(re.search(r"```json\n(.*?)\n```", self.held(
+            "issues")[-1]["body"], re.S)[1])
+        self.assertEqual(held["per_line"], {"S": [300, 100]})
+
+    def test_a_deferred_slice_is_written_in_a_pull_request_of_its_own(self):
+        self.github(issues=[], comments={})
+        self.a_run(entries=self.logged())
+        lines = self.nisse("run", "close", *self.ME, "done")
+        pull = self.held("pulls")[-1]
+        self.assertEqual(pull["ref"], "nisse/close-7")
+        self.assertEqual(lines[1], "  The deferred slices' states are "
+                         f"written in pull request {pull['number']}. Once "
+                         "its checks are green, it lands with `tools/nisse/"
+                         f"nisse land {pull['number']} --setup`. "
+                         f"https://github.com/tally/tally/pull/"
+                         f"{pull['number']}")
+        self.assertEqual(self.entries(7)[-1]["pr"], pull["number"])
+        self.git("fetch", "-q", "origin", "nisse/close-7")
+        head = self.git("rev-parse", "FETCH_HEAD").strip()
+        doc = self.git("show", f"{head}:docs/modules/history.md")
+        self.assertIn('title: "the design of history", size: S, state: '
+                      'deferred}', doc)
+        self.assertEqual(self.git("diff", "--name-only", "origin/main",
+                                  head).split(),
+                         ["docs/INDEX.md", "docs/modules/history.md"])
+        # Closed again, it opens no second one.
+        self.nisse("run", "close", *self.ME, "done")
+        self.assertEqual(len(self.held("pulls")), 1)
+        # It lands by the gate, between runs.
+        self.checks(head, base.GREEN)
+        said = self.nisse("land", str(pull["number"]), "--setup")
+        self.assertIn("is merged into main", said[0])
+        self.git("pull", "-q", "origin", "main")
+        self.assertEqual(plan.read(self.root).slice("history-1").state,
+                         "deferred")

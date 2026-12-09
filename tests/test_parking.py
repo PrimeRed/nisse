@@ -597,6 +597,47 @@ class OpenAgain(base.InARun):
         self.assertEqual((said["commit"], said["opened"]), (work, True))
 
 
+class ParkingLeftOpen(slices.OnASlice):
+    """A parking whose run closed before it landed. The next run's
+    keeper opens the slice again, and its helper goes on from the work
+    the parking kept."""
+
+    def test_the_next_run_puts_the_work_back_and_can_finish(self):
+        self.helper("park", *ASKED, "undo=yes")
+        parking = self.head()
+        kept = self.at(f"{parking}^1")
+        # While its own run is open, the parking is the keeper's to land.
+        said = json.loads(self.nisse("open", "commands-1", "--json")[0])
+        self.assertEqual((said["commit"], said["taken_up"]),
+                         (parking, False))
+        self.assertEqual(self.head(), parking)
+        # A later run, whose log has never heard of it.
+        self.github(comments={"7": [base.OPENED]}, calls=[], sent=[])
+        lines = self.nisse("open", "commands-1")
+        made = self.head()
+        self.assertEqual(lines[1], "  It held a parking that its run closed "
+                         f"on. The work in hand is on the branch again, as "
+                         f"{made[:7]}, so that the slice goes on from it.")
+        self.assertEqual(self.at(f"{made}^1"), parking)
+        self.assertEqual(self.git("rev-parse", f"{made}^{{tree}}"),
+                         self.git("rev-parse", f"{kept}^{{tree}}"))
+        self.assertNotIn("## Parked by", self.pull()["body"])
+        # Asked again, it adds nothing more.
+        said = json.loads(self.nisse("open", "commands-1", "--json")[0])
+        self.assertEqual((said["commit"], said["taken_up"]), (made, False))
+        # The next helper begins on the work, and finishes.
+        self.log(dict(base.STARTED, session="session_h2",
+                      title="Tally-helper 2"))
+        later = self.clone("later")
+        self.work = later
+        self.helper("begin", "commands-1", me="session_h2")
+        self.assertEqual((later / "tally/commands.py").read_text(),
+                         slices.CODE)
+        self.helper("finish", me="session_h2")
+        self.assertIn("\nstate: building\n",
+                      (later / "docs/modules/commands.md").read_text())
+
+
 class CheckOnASlice(slices.OnASlice):
     """On a slice's branch the index is `finish`'s to write: `check`
     says so, and does not fail for it."""

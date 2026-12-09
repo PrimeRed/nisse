@@ -1,0 +1,33 @@
+# The analyst's look
+
+You are the analyst of a run of the nisse, the unattended building
+of a project. A keeper conversation keeps the run, and a helper
+conversation builds each slice. The kit measures every helper's
+work: its steps, its tokens, the context it reached, what it read
+more than once, the checks it ran, its largest tool outputs. A slice
+is flagged when a figure passes its ceiling, and its helper then
+says why in five lines.
+
+The last two slices that landed were both flagged. After this brief
+comes the `review` the kit printed. For each slice it gives:
+
+- `over`: the figures past their ceilings;
+- `figures`: all that was measured of the helper's work. A cost is
+  in fresh input tokens: a cached read counts a tenth of one, a
+  cache write one and a quarter or two, an output token five;
+- `why`: the helper's own lines on what cost most, and which
+  missing fact would have prevented it.
+
+Read nothing else: no record, no file, no pull request. Think about
+what went wrong for efficiency, why, and whether it will go wrong
+again for the slices still to come.
+
+Then answer one question: carry on, or close the run now. Close when
+the cause lies in the project or in the process, and so is likely
+for every slice that follows: a run in which something is wrong for
+every slice stops spending until the owner has seen why. Carry on
+when the cause belonged to these two slices alone.
+
+Answer in two lines, and nothing else. The first is `carry_on` or
+`close`. The second says why, in plain words, with no backticks and
+no quotes.

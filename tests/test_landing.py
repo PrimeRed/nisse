@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_toolkit as base  # noqa: E402
+import cli  # noqa: E402
 import finish  # noqa: E402
 import github  # noqa: E402
 import land  # noqa: E402
@@ -102,12 +103,17 @@ class OnASlice(base.InARun):
 
     def setUp(self):
         super().setUp()
+        self.ground()
         self.number = self.opened(self.SLICE)
         self.branch = f"nisse/{self.SLICE}"
         self.work = self.clone()
         self.helper("begin", self.SLICE)
         self.build()
         self.github(calls=[], sent=[])
+
+    def ground(self):
+        """What main holds before the slice is opened, beyond Tally as it
+        is."""
 
     def helper(self, *args, code=0, me="session_h1"):
         """The command as the helper runs it: in its own session, from
@@ -258,10 +264,11 @@ class Finish(OnASlice):
             f"- done-check: passed, `{PROOF}`"])
         # The done-check's last lines are its evidence.
         self.assertEqual(found[10:12], ["", "  ```text"])
-        self.assertRegex(found[-5], r"^  Ran 1 test in [\d.]+s$")
-        self.assertEqual(found[-4:], [
+        self.assertRegex(found[-9], r"^  Ran 1 test in [\d.]+s$")
+        self.assertEqual(found[-8:], [
             "  OK", "  ```", "", "`commands` 1 is landed and `commands` is "
-            "building."])
+            "building.", "", "## What it cost", "",
+            "Not measured: no record of this session was found."])
 
     def test_as_json_it_gives_the_commit_and_each_check(self):
         said = self.told()
@@ -270,7 +277,8 @@ class Finish(OnASlice):
             {"slice": "commands-1", "branch": "nisse/commands-1",
              "pr": self.number, "commit": self.head(), "pushed": True,
              "logged": True, "state": "building", "review": [],
-             "url": f"https://github.com/tally/tally/pull/{self.number}"})
+             "url": f"https://github.com/tally/tally/pull/{self.number}",
+             "figures": None, "flagged": []})
         self.assertEqual(
             [(one["step"], one["command"], one["exit"], one["output"])
              for one in said["checks"]],
@@ -865,6 +873,159 @@ class FinishADesign(OnASlice):
         self.finish()
         self.assertIn("\nreview: false\n", (
             self.work / "docs/modules/history.md").read_text())
+
+
+class AFix(OnASlice):
+    """A fix taken from the queue. Its slice has no row in a module doc:
+    it is named for its line, and has landed once that line has left
+    the queue."""
+
+    SLICE = plan.fixing(base.DEFECT)
+
+    def build(self):
+        self.swap("tally/store.py", "    _refuse_unless_tally(counts, path)\n"
+                  "    return counts", "    if isinstance(counts, dict):\n"
+                  "        counts = {name: int(count) if type(count) is float"
+                  "\n                  and count.is_integer() else count\n"
+                  "                  for name, count in counts.items()}\n"
+                  "    _refuse_unless_tally(counts, path)\n    return counts")
+        self.swap("tests/test_store.py", '\n\nif __name__ == "__main__":',
+                  "\n\nclass Whole(InAFolder):\n\n"
+                  "    def test_a_count_written_as_3_point_0_is_3(self):\n"
+                  "        self.write('{\"cups\": 3.0}')\n"
+                  "        self.assertEqual(store.load(self.path), "
+                  "{\"cups\": 3})\n"
+                  '\n\nif __name__ == "__main__":')
+        self.swap("docs/modules/store.md", "the tally before it writes.",
+                  "the tally before it writes. A count written as `3.0` was "
+                  "refused: JSON reads it as a float. `load` now reads a "
+                  "whole float as a whole number.")
+
+    def test_its_slice_is_named_for_its_line_of_the_queue(self):
+        self.assertRegex(self.SLICE, r"^store-fix-[0-9a-f]{6}$")
+        one = plan.read(self.root).slice(self.SLICE)
+        self.assertEqual((one.module, one.kind, one.title, one.state),
+                         ("store", "fix", base.DEFECT[len("store: "):],
+                          "todo"))
+        # A line put right is gone from the queue, as one never there is.
+        self.assertEqual(plan.read(self.root).slice(
+            "store-fix-000000").state, "landed")
+        self.assertIsNone(plan.read(self.root).slice("nowhere-fix-15297c"))
+
+    def test_its_brief_gives_the_defect_and_what_done_means(self):
+        lines = self.helper("begin", self.SLICE)
+        self.assertIn("Slice: " + plan.line(plan.read(self.root).slice(
+            self.SLICE)), lines)
+        self.assertIn(plan.clean(
+            "Defect, from docs/QUEUE.md: " + base.DEFECT + " "
+            + cli.FIXED + "."), lines)
+        self.assertNotIn("..", "\n".join(lines))
+
+    def test_finish_takes_its_line_out_of_the_queue_and_no_more(self):
+        before = (self.work / "docs/QUEUE.md").read_text()
+        self.finish()
+        after = (self.work / "docs/QUEUE.md").read_text()
+        self.assertNotIn("3.0", after)
+        self.assertEqual(after, before[:before.index("\n- store:")])
+        self.assertIn("\nstate: built\n",
+                      (self.work / "docs/modules/store.md").read_text())
+        self.assertEqual(plan.read(self.work).slice(self.SLICE).state,
+                         "landed")
+        self.assertEqual(self.entries("pr")[-1]["slice"], self.SLICE)
+
+    def test_it_lands_and_the_line_has_left_mains_queue(self):
+        made = self.finished()
+        said = self.land()
+        self.assertEqual(said, [
+            f"land: pull request {self.number} is merged into main, as "
+            f"{self.main()[:7]}. Its checks were green on {made[:7]}, and "
+            f"{self.SLICE} has landed."])
+        self.assertEqual(self.entries("landed")[-1]["slice"], self.SLICE)
+        self.git("pull", "-q", "origin", "main")
+        self.assertNotIn("3.0", (self.root / "docs/QUEUE.md").read_text())
+        self.assertEqual(plan.read(self.root).slice(self.SLICE).state,
+                         "landed")
+
+    def test_a_fix_whose_line_is_still_queued_is_refused(self):
+        self.git("add", "-A", at=self.work)
+        self.git("commit", "-q", "-m", "work", at=self.work)
+        made = self.by_hand("tally/__init__.py", "")
+        self.checks(made, base.GREEN)
+        said = self.land(code=1)
+        self.assertIn(f"the docs of its head commit do not say that "
+                      f"{self.SLICE} has landed, which `nisse finish` "
+                      "writes", said[0])
+
+
+class Unqueued(unittest.TestCase):
+    """`finish.unqueued`: one defect line out of the queue, read as the
+    plan reads it, and nothing else."""
+
+    QUEUE = ("# Queue\n\n## Ideas and discoveries\n\n- store: slow\n\n"
+             "## Defects\n\n- store: slow\n\n- store: a count written as\n"
+             "  `3.0` is refused.\n* commands: no help\n")
+
+    def test_a_line_over_two_lines_goes_whole(self):
+        self.assertEqual(finish.unqueued(
+            self.QUEUE, "store: a count written as `3.0` is refused."),
+            self.QUEUE.replace("- store: a count written as\n  `3.0` is "
+                               "refused.\n", ""))
+
+    def test_the_blank_line_after_it_goes_with_it(self):
+        self.assertEqual(finish.unqueued(self.QUEUE, "store: slow"),
+                         self.QUEUE.replace("## Defects\n\n- store: slow\n\n",
+                                            "## Defects\n\n"))
+        self.assertEqual(plan.defects(finish.unqueued(
+            self.QUEUE, "store: slow")), [
+            "store: a count written as `3.0` is refused.",
+            "commands: no help"])
+
+    def test_a_line_that_is_not_a_defect_is_left(self):
+        self.assertEqual(finish.unqueued(self.QUEUE, "store: fast"),
+                         self.QUEUE)
+        ideas = self.QUEUE.replace("## Defects\n\n- store: slow\n\n",
+                                   "## Defects\n\n")
+        self.assertEqual(finish.unqueued(ideas, "store: slow"), ideas)
+
+
+class ALook(OnASlice):
+    """The look over a module marked `review: true` whose design has no
+    slice left: a design slice with no row, named `<module>-look`. It
+    has landed once the mark is off."""
+
+    SLICE = "store-look"
+
+    def ground(self):
+        self.on_main(("docs/modules/store.md", "review: false",
+                      "review: true"))
+
+    def build(self):
+        self.swap("docs/modules/store.md", "Keep the counts in one file",
+                  "Keep every count in one file")
+
+    def test_its_brief_says_what_the_look_is_for(self):
+        lines = self.helper("begin", self.SLICE)
+        self.assertIn("Slice: " + plan.line(plan.read(self.root).slice(
+            self.SLICE)), lines)
+        self.assertIn(plan.clean("The look: `store` is marked `review: "
+                                 f"true`. {cli.LOOKING}."), lines)
+
+    def test_finish_takes_the_mark_off_and_leaves_the_state(self):
+        self.finish()
+        text = (self.work / "docs/modules/store.md").read_text()
+        self.assertIn("\nreview: false\n", text)
+        self.assertIn("\nstate: built\n", text)
+        self.assertEqual(plan.read(self.work).slice(self.SLICE).state,
+                         "landed")
+
+    def test_it_lands_and_is_no_longer_offered(self):
+        made = self.finished()
+        self.assertIn(f"Its checks were green on {made[:7]}, and store-look "
+                      "has landed.", self.land()[0])
+        self.git("pull", "-q", "origin", "main")
+        project = plan.read(self.root)
+        self.assertEqual(project.slice(self.SLICE).state, "landed")
+        self.assertNotIn("store", [one.module for one in project.ready])
 
 
 class Land(OnASlice):
@@ -1493,7 +1654,10 @@ class SchemaOfALanding(OnASlice):
             self.work / "docs/modules/commands.md").read_text()
             + "  affects: first-count\n")
         said = self.told()
-        self.assertEqual(base.shape(said), base.shape(done))
+        # With no record here, nothing is measured: `test_measure` holds
+        # the form of the figures.
+        self.assertEqual(base.shape(dict(said, figures=None)),
+                         base.shape(dict(done, figures=None)))
         self.assertEqual(
             (len(said["commit"]), said["review"], said["state"]),
             (len(done["commit"]), done["review"], done["state"]))

@@ -26,9 +26,11 @@ import finish
 import github
 import kit
 import land
+import measure
 import plan
 import pulls
 import questions
+import report
 import repo
 import run as runs
 
@@ -275,7 +277,7 @@ def known(repo):
         return None
 
 
-def the_run(root):
+def the_run(root, now):
     """The run, for `nisse status`: what its line says, the lines that
     end the screen, and both as data. GitHub is read, never written."""
     data = {"run": None, "last_run": None, "reminder": None, "github": ""}
@@ -313,10 +315,16 @@ def the_run(root):
               for name, value in one.items()
               if name not in ("event", "by")} or None
     stopped = any(one["event"] == "stop" for one in entries)
+    name, _, since = decide.flight(now, entries)
+    helper = next((one for one in reversed(since)
+                   if one["event"] in ("started", "recovered")), {})
+    flight = name and {"slice": name,
+                       "session": plan.word(helper.get("session")),
+                       "title": plan.word(helper.get("title"))}
     data["run"] = {
         "issue": it.number, "url": it.url, "keeper": it.keeper,
         "settings": it.settings, "stop": stopped, "others": others,
-        "landed": landed}
+        "landed": landed, "flight": flight or None}
     if it.settings:
         count = it.settings["modules"]
         line = (f"issue {it.number}, kept by {it.keeper}, for {count} "
@@ -325,6 +333,10 @@ def the_run(root):
         line = (f"issue {it.number}, whose settings cannot be read: its "
                 "body is not what `nisse run open` wrote.")
     line += " It has been told to stop." * stopped
+    if flight:
+        line += plan.clean(f" In flight: {name}" + (
+            f", with {flight['title']} ({flight['session']})"
+            if flight["session"] else "") + ".")
     end.insert(0, "Last landing: " + (plan.clean(
         f"{landed.get('slice')}"
         + (f", pull request {landed['pr']}" if "pr" in landed else "")
@@ -341,7 +353,7 @@ def status(root):
     """One screen: the run, what is now and next, what is parked, and
     the last landing."""
     now = plan.read(root)
-    code, run_line, end, seen = the_run(root)
+    code, run_line, end, seen = the_run(root, now)
 
     def said(one):
         return plan.line(one).replace("`", "") if one else "nothing"
@@ -462,7 +474,8 @@ def run_open(root, args):
                                          now.defects)
         if problems:
             return stop(step, problems)
-        issue, opened = runs.open_issue(repo, now.name, me, settings), True
+        issue, opened = runs.open_issue(repo, now.name, me, settings,
+                                        carried_over(root, seen)), True
         keep("run.json", json.dumps({"repo": repo,
                                      "issue": issue.get("number")}))
     it = runs.Run(issue)
@@ -483,6 +496,22 @@ def run_open(root, args):
     return 0, lines + ([remind["say"]] if remind else []), {
         "issue": it.number, "url": it.url, "opened": opened,
         "keeper": me, "settings": it.settings, "reminder": remind}
+
+
+def carried_over(root, seen):
+    """The cost per changed line of the project's newest landings, by
+    size, as the newest closed run left it: in its closing entry, or,
+    for a run closed by hand, worked out from its log."""
+    last = next(iter(seen.closed()), None)
+    if not last:
+        return {}
+    it, entries = runs.Run(last), seen.entries(last["number"])
+    said = next((one["per_line"] for one in reversed(entries)
+                 if one["event"] == "closed"
+                 and isinstance(one.get("per_line"), dict)), None)
+    return measure.carried(said, []) if said is not None else \
+        measure.carried(it.per_line, report.landings(
+            report.rows(entries, plan.read(root))))
 
 
 def run_close(root, args):
@@ -512,10 +541,21 @@ def run_close(root, args):
             f"{it.keeper or 'nobody its body names'}, not by {me}",
             "Only a run's keeper closes it with this command. The owner "
             "can close the issue by hand")])
-    done = [one for one in seen.entries(it.number)
-            if one["event"] == "closed"]
+    entries = seen.entries(it.number)
+    done = [one for one in entries if one["event"] == "closed"]
+    # A slice's size is the same in every checkout.
+    found = report.rows(entries, plan.read(root))
+    kept = measure.carried(it.per_line, report.landings(found))
+    # The deferred slices' states go to main in one pull request of
+    # their own, which lands through the gate once the run is closed.
+    deferred = [one["slice"] for one in found if one["end"] == "deferred"]
+    pull = deferring(root, repo, it.number, on_main(root), deferred) \
+        if deferred else None
     if not done:
-        runs.write(repo, it.number, {"event": "closed", "reason": reason})
+        runs.write(repo, it.number, {
+            "event": "closed", "reason": reason, "per_line": kept,
+            "medians": measure.medians(kept),
+            **({"pr": pull["number"]} if pull else {})})
     if it.number != seen.known:     # Until the listings name it as closed.
         keep("run.json", json.dumps({"repo": repo, "issue": it.number}))
     if it.open:
@@ -524,9 +564,60 @@ def run_close(root, args):
     said = plan.clean(done[0].get("reason", "")) if done else reason
     changed = it.open or not done
     return 0, [f"run: closed{'' if changed else ' already'}, issue "
-               f"{it.number}: {said}."], {
+               f"{it.number}: {said}."] + ([
+        f"  The deferred slices' states are written in pull request "
+        f"{pull['number']}. Once its checks are green, it lands with "
+        f"`tools/nisse/nisse land {pull['number']} --setup`. {pull['url']}"]
+        if pull else []), {
         "issue": it.number, "url": it.url, "closed": changed,
-        "reason": said}
+        "reason": said, "pr": pull["number"] if pull else None,
+        "medians": measure.medians(kept)}
+
+
+DEFERRING = ("Deferred: {slices}\n\nThe states of the slices that run "
+             "{run} deferred, as `nisse run close` wrote them.")
+DEFERRED = ("The slices that run #{run} deferred: {slices}. Each one's "
+            "state in its module's doc is `deferred`, and the index says "
+            "so. A slice's work stays on its own pull request. This lands "
+            "with `tools/nisse/nisse land <this pull request's number> "
+            "--setup`, once the run is closed.")
+
+
+def deferring(root, name, number, now, deferred):
+    """The pull request that writes the states of a run's deferred
+    slices, opened once. Nothing where main says each one already, or
+    where none has a row to write it in: a fix or a look has none."""
+    branch = f"{repo.BRANCHES}close-{number}"
+    pull = next(iter(pulls.of(name, branch, "open")), None)
+    ones = [one for one in map(now.slice, deferred)
+            if one and not plan.virtual(one) and one.state == "todo"]
+    if pull or not ones:
+        return pull
+    listed = docs_check.listed([plan.slug(one) for one in ones])
+    main = repo.sha(root, f"origin/{repo.MAIN}")
+    with repo.aside(root, main) as folder:
+        for one in ones:
+            path = folder / now.named[one.module].file
+            path.write_bytes(finish.landed(path.read_bytes().decode(
+                "utf-8", "surrogateescape"), one.id, "deferred").encode(
+                "utf-8", "surrogateescape"))
+        (folder / INDEX).write_bytes(plan.index(folder).encode("utf-8"))
+        commit = repo.made(root, repo.tree(folder), [main], DEFERRING.format(
+            slices=listed, run=number))
+    try:
+        repo.send(root, commit, branch)
+    except repo.Failed:
+        if not repo.remote(root, branch):
+            raise               # Pushed before: that one is opened.
+    try:
+        return pulls.create(name, branch, f"Deferred in run {number}: "
+                            f"{listed}", DEFERRED.format(
+                                run=number, slices=listed) + runs.SIGNED)
+    except github.Refused as error:     # Opened in the meantime.
+        pull = next(iter(pulls.of(name, branch, "open")), None)
+        if error.status != 422 or not pull:
+            raise
+        return pull
 
 
 def run_take(root, args):
@@ -613,6 +704,10 @@ SWITCHED_OFF = "the run was switched off"
 FIRST = ("{title}\n\nThe first commit of this slice's branch. It changes "
          "nothing, so that the slice's pull request is open before the "
          "work starts.")
+TAKEN_UP = ("{title}\n\nThe work in hand again, as `nisse park` kept it. "
+            "A parking of this slice did not land before its run closed, "
+            "so the slice goes on from its work. The question it asked is "
+            "in the commit before this one.")
 PULL = ("The slice `{module}` {id} of {project}: {what} ({kind}). Its "
         "helper pushes the work to this branch, and the run's keeper lands "
         "it once its checks are green. The run's log is #{run}.")
@@ -630,6 +725,14 @@ NO_PROOF = ("none is run for a design slice, which builds nothing for it "
             "to prove yet. `finish` runs the docs check, the quick check "
             "and the full check")
 DONE = {"landed": "has landed already", "deferred": "was deferred"}
+FIXED = ("Put it right, with a test that fails without the fix, and say "
+         "its cause in the module's Built section. `finish` takes the line "
+         "out of the queue")
+LOOKING = ("Another slice's work changed ground its design stands on: an "
+           "`affects:` line under Built in that slice's own module doc "
+           "names this module. Read the design against what landed, and put "
+           "the doc right where it no longer holds. `finish` takes the mark "
+           "off. A question for the owner parks the module")
 
 
 def not_todo(one):
@@ -753,14 +856,18 @@ def open_(root, args):
         # it in main already, starts again from main.
         repo.fetch(root, branch)
         head = head * bool(repo.lacks(root, f"origin/{repo.MAIN}", head))
-    made = not head
+    made, taken = not head, ""
     if made:
         head = repo.start(root, branch, FIRST.format(title=title))
     opened = not pull
+    body = PULL.format(
+        module=one.module, id=one.id, project=plan.clean(now.name),
+        what=plan.clean(one.title), kind=one.kind, run=issue["number"])
+    if pull and head:
+        taken = taken_up(root, name, issue, pull, branch, head, title,
+                         body + runs.SIGNED)
+        head = taken or head
     if opened:
-        body = PULL.format(
-            module=one.module, id=one.id, project=plan.clean(now.name),
-            what=plan.clean(one.title), kind=one.kind, run=issue["number"])
         try:
             pull = pulls.create(name, branch, title, body + runs.SIGNED)
         except github.Refused as error:     # Opened in the meantime.
@@ -771,10 +878,34 @@ def open_(root, args):
     return 0, [
         f"open: pull request {pull['number']} is "
         f"{'open' if opened or made else 'open already'} for {asked}, on "
-        f"the branch {branch}. {pull['url']}"], {
+        f"the branch {branch}. {pull['url']}"] + [
+        f"  It held a parking that its run closed on. The work in hand is "
+        f"on the branch again, as {taken[:7]}, so that the slice goes on "
+        "from it."] * bool(taken), {
         "slice": asked, "branch": branch, "pr": pull["number"],
-        "url": pull["url"], "commit": pull["head"] or head,
-        "opened": opened or made}
+        "url": pull["url"], "commit": taken or pull["head"] or head,
+        "opened": opened or made, "taken_up": bool(taken)}
+
+
+def taken_up(root, name, issue, pull, branch, head, title, body):
+    """Where the branch's head is a parking that an earlier run closed
+    on, a commit on top that puts back the work in hand it kept: the
+    tree of its first parent. Gives that commit, or nothing. A parking
+    of the open run's own is the keeper's to land, and is left."""
+    repo.fetch(root, branch)
+    said = repo.git(root, "log", "-1", "--format=%B", head)
+    if PARKED_BY not in said or any(
+            one["event"] == "parked" and decide.names(one, head)
+            for one in runs.Issues(name, known(name)).entries(
+                issue["number"])):
+        return ""
+    kept = repo.parents(root, head)[0]
+    commit = repo.made(root, repo.git(root, "rev-parse",
+                                      f"{kept}^{{tree}}").strip(),
+                       [head], TAKEN_UP.format(title=title))
+    repo.send(root, commit, branch)
+    pulls.describe(name, pull, body)
+    return commit
 
 
 def begin(root, args):
@@ -824,6 +955,12 @@ def begin(root, args):
         "Done-check: " + (NO_PROOF if one.kind == "design" else plan.clean(
             module.done_check) or "none is named"),
         f"Choices: {CHOICES[choose]}.",
+        *([plan.clean(f"Defect, from {plan.QUEUE}: {one.module}: "
+                      f"{one.title.rstrip('.')}. {FIXED}.")]
+          if one.kind == "fix" else []),
+        *([plan.clean(f"The look: `{one.module}` is marked `review: true`. "
+                      f"{LOOKING}.")] if plan.virtual(one)
+          and one.kind == "design" else []),
         "Must-read:", *(f"  {file}" for file in must)]
     if sources:
         lines += ["Sources, on the shelf:",
@@ -924,10 +1061,34 @@ def helping(step, root, does):
         "slice your first message names")])
 
 
-def finish_(root):
+def put_back(root, kept):
+    """Each file as the helper had it: written back, or taken away
+    where it had none."""
+    for file, data in kept.items():
+        try:
+            if data is None:
+                (root / file).unlink(missing_ok=True)
+            elif (root / file).read_bytes() != data:
+                (root / file).write_bytes(data)
+        except OSError:
+            pass
+
+
+def finish_(root, args=()):
     """Finish a helper's slice: the checks, the states in the docs, the
-    commit, the push, and what was found, for the pull request."""
+    figures, the commit, the push, and what was found, for the pull
+    request. A slice over a ceiling is finished only with its helper's
+    word on why, given as `--why`."""
     step = "nisse finish"
+    given, rest = options(args, "why")
+    words = given.get("why", "")
+    if rest or "why" in given and not words or len(words) > SAID:
+        return stop(step, [(
+            f"`{plan.clean(rest[0])}` is no argument of its" if rest else
+            "its `--why` is empty" if not words else
+            f"its `--why` is longer than {SAID:,} characters",
+            "Run it as `tools/nisse/nisse finish`, or as `tools/nisse/nisse "
+            "finish --why \"<at most five lines>\"` where it asked why")])
     on, asked, now, one, stopped = helping(step, root, "finishes")
     name = github.repository(root)
     if stopped:
@@ -1107,7 +1268,8 @@ def finish_(root):
     said = [line for rule, fix in wrong
             for line in told(module.file, rule, fix)]
     kept = {}       # Each file as the helper had it, or nothing for none.
-    for file in [] if said else [*changes, INDEX]:
+    fixed = one.kind == "fix" and plan.virtual(one)
+    for file in [] if said else [*changes, INDEX] + [plan.QUEUE] * fixed:
         kept[file] = (root / file).read_bytes() \
             if (root / file).is_file() else None
     for file, change in {} if said else changes.items():
@@ -1115,6 +1277,12 @@ def finish_(root):
             "utf-8", "surrogateescape"), change).encode(
             "utf-8", "surrogateescape"), "Make the file one that can be "
             "written, and run it again")[1]
+    if fixed and not said and kept[plan.QUEUE] is not None:
+        # The defect is put right, so its line leaves the queue.
+        said += write(root, plan.QUEUE, finish.unqueued(
+            kept[plan.QUEUE].decode("utf-8", "surrogateescape"),
+            f"{one.module}: {one.title}").encode("utf-8", "surrogateescape"),
+            "Make the file one that can be written, and run it again")[1]
     if not said:
         code, written, _ = index(root)
         said = written if code else []
@@ -1124,19 +1292,24 @@ def finish_(root):
         said = report if code else []
     if said:
         # A slice that is not finished does not say that it has landed.
-        for file, data in kept.items():
-            try:
-                if data is None:
-                    (root / file).unlink(missing_ok=True)
-                elif (root / file).read_bytes() != data:
-                    (root / file).write_bytes(data)
-            except OSError:
-                pass
+        put_back(root, kept)
         return failed("docs", said + [plan.clean(
             "The docs were checked as this slice would leave them, with "
             f"`{one.module}` {one.id} landed, and are put back as you had "
             "them.")] * bool(kept))
     finish.counted(folder, asked, "docs", False)
+    # The figures. A slice over a ceiling waits for its helper's own
+    # word on why, while what it holds is still cached (D14).
+    figures, over = figured(root, one, issue and runs.Run(issue), record())
+    if over and not words:
+        put_back(root, kept)
+        rule = f"the slice is flagged: {flags(over)}"
+        fix = FLAG.format(file=module.file)
+        return 1, lines + [f"finish: {rule}.", f"  Fix: {fix}.",
+                           "  The docs are put back as you had them, and "
+                           "nothing was committed or pushed."], dict(
+            about, failed="flag", flagged=over, figures=figures,
+            checks=shown())
     docs = (f"`{one.module}` {one.id} is landed and `{one.module}` is "
             f"{state}" + (". To be looked over, as its `affects:` says: "
                           + docs_check.listed(review) if review else ""))
@@ -1148,7 +1321,7 @@ def finish_(root):
     if pushed:
         repo.push(root, on)
     about.update(commit=head, pushed=pushed, state=state, review=review,
-                 checks=shown())
+                 checks=shown(), figures=figures, flagged=over)
     if not issue:
         rule = (f"{head[:7]} is pushed to pull request {pull['number']}, "
                 "and no run is open, so there is no log to write it to and "
@@ -1160,13 +1333,18 @@ def finish_(root):
     # push is finished, and a `finish` cut short before it runs again.
     whole = pulls.read(name, pull["number"])[0] or pull
     pulls.describe(name, whole, finish.body(
-        whole.get("body"), finish.found(head, checks, docs + "."),
-        runs.SIGNED))
+        whole.get("body"), finish.found(head, checks, docs + ".")
+        + finish.costs(figures, over, words), runs.SIGNED))
     logs = pushed or not (len(logged) >= 7 and head.startswith(logged))
+    if logs and over:
+        runs.write(name, issue["number"], {
+            "event": "flagged", "slice": asked, "pr": pull["number"],
+            "commit": head, "over": [one["counter"] for one in over],
+            "why": questions.one_line(words)[:SAID]})
     if logs:
         runs.write(name, issue["number"], {
             "event": "pr", "slice": asked, "pr": pull["number"],
-            "commit": head})
+            "commit": head, **({"figures": figures} if figures else {})})
     return 0, lines + [
         f"finish: {head[:7]} is " + ("pushed" if pushed else "on GitHub "
                                      "already") + f", in pull request "
@@ -1174,6 +1352,151 @@ def finish_(root):
                                      "before") + f" in the run's issue "
         f"{issue['number']}. {pull['url']}", f"  {END}."], dict(
         about, logged=logs)
+
+
+# nisse measure
+
+NO_RECORD = ("no record of this session's own was found, so nothing was "
+             "measured")
+ELSEWHERE = ("Run it in a helper's own session, which keeps its record, or "
+             "give the record's path, as `--record <path>`")
+FLAG = ("Say why in at most five lines: what cost most, and which missing "
+        "fact would have prevented it. Where that fact belongs in the Map "
+        "of {file}, put it there. Where it belongs elsewhere, add a line "
+        "for it to docs/QUEUE.md. Then run `tools/nisse/nisse finish --why "
+        "\"<your five lines>\"`")
+
+
+def record(given=""):
+    """The helper's own record: the file a hook was given, or this
+    session's, found by its id."""
+    if given:
+        path = Path(given)
+        return path if path.is_file() else None
+    return measure.located(os.environ.get("CLAUDE_CODE_SESSION_ID", ""),
+                           os.environ.get("CLAUDE_CONFIG_DIR"))
+
+
+def figured(root, one, run, path):
+    """The figures of the helper's work so far, and the counters past
+    their ceilings. Nothing without a record."""
+    if not path:
+        return None, []
+    full = plan.word(plan.front(root / "docs" / "NISSE.md")[0].get(
+        "full_check"))
+    found = measure.figures(path, full, measure.changed_lines(root) or 0)
+    return found, measure.over(found, one.size if one else "",
+                               run.per_line if run else {})
+
+
+def flags(over):
+    """The counters past their ceilings, in words."""
+    return "; ".join(f"{measure.SAID[one['counter']]} {one['value']:,}, "
+                     f"over {one['ceiling']:,}" for one in over)
+
+
+REPORT = ("Run it as `tools/nisse/nisse report` for the open run or the "
+          "last one, `tools/nisse/nisse report --run <its issue's number>` "
+          "for another, or `tools/nisse/nisse report --all` for every run")
+
+
+def report_(root, args):
+    """What runs cost, added up from their logs: the open run, or the
+    last one, or the run asked for, or every run."""
+    step = "nisse report"
+    every = "--all" in args
+    given, rest = options([arg for arg in args if arg != "--all"], "run")
+    asked = given.get("run")
+    if rest or asked is not None and (every or not plan.whole(asked)):
+        return stop(step, [((f"`{plan.clean(rest[0])}` is no argument of "
+                             "its" if rest else "it was told more than one "
+                             "run to add up" if every else
+                             f"`--run` is `{asked}`, and no issue's number"),
+                            REPORT)])
+    name = github.repository(root)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    seen = runs.Issues(name, known(name))
+    going = seen.open()[0]
+    if asked is not None:
+        chosen = [seen.read(int(asked))]
+        if not chosen[0]:
+            return stop(step, [(f"issue {asked} is no run of the nisse's",
+                                "Give the number of an issue labelled "
+                                f"`{runs.LABEL}`. " + REPORT)])
+    else:
+        closed = seen.closed()
+        chosen = ([going] if going else []) + (
+            closed if every else closed[:1] * (not going))
+    now, found = plan.read(root), []
+    for issue in chosen:
+        found += report.rows(seen.entries(issue["number"]), now,
+                             issue["number"])
+    # The medians the newest of them gives the run after it.
+    newest = chosen[0] if chosen else None
+    kept = measure.carried(runs.Run(newest).per_line, report.landings(
+        [one for one in found if one["run"] == newest["number"]])) \
+        if newest else {}
+    said = dict({"runs": [issue["number"] for issue in chosen]},
+                **report.total(found, now, kept))
+    if not chosen:
+        return 0, ["report: no run has been opened here, so there is "
+                   "nothing to add up."], said
+    which = (f"every run, {len(chosen)} in all" if every else
+             f"run {newest['number']}, " + (
+                 "open" if newest.get("state") == "open" else "closed"))
+    return 0, report.lines(said, which), said
+
+
+def measure_(root, args):
+    """The figures of the helper's work so far, from its own record.
+    On a slice's branch whose pull request has no `finish` yet, they
+    are written into its body too."""
+    step = "nisse measure"
+    given, rest = options(args, "record")
+    if rest:
+        return stop(step, [(f"`{plan.clean(rest[0])}` is no argument of "
+                            "its", "Run it as `tools/nisse/nisse measure "
+                            "[--record <path>]`")])
+    path = record(given.get("record", ""))
+    if not path:
+        return stop(step, [(NO_RECORD, ELSEWHERE)])
+    _, asked = own(root)
+    one = plan.read(root).slice(asked) if asked else None
+    name, run, pull, said = github.repository(root), None, None, ""
+    try:
+        if one and name:
+            issue = runs.Issues(name, known(name)).open()[0]
+            run = runs.Run(issue) if issue else None
+            pull = next(iter(pulls.of(name, repo.BRANCHES + asked, "open")),
+                        None)
+    except github.Failed as error:
+        said = str(error)
+    found, over = figured(root, one, run, path)
+    keep("measure.json", json.dumps(found))
+    written = False
+    try:
+        whole = pull and (pulls.read(name, pull["number"])[0] or pull)
+        if whole and finish.MARK not in plan.word(whole.get("body")):
+            written = pulls.describe(name, whole, finish.measured(
+                whole.get("body"), measure.table(found, over), runs.SIGNED))
+    except github.Failed as error:
+        said = str(error)
+    steps = found["steps"]
+    lines = [plan.clean(
+        f"measure: {asked or 'this session'}: {steps} step"
+        f"{'s' * (steps != 1)}, cost {found['cost']:,} in fresh input "
+        f"tokens, {found['lines']:,} lines changed, so "
+        f"{found['per_line']:,} a line.")]
+    lines.append(f"  Over a ceiling: {flags(over)}." if over else
+                 "  No figure is over its ceiling.")
+    if written:
+        lines.append(f"  Written into pull request {pull['number']}.")
+    if said:
+        lines.append(plan.clean(f"  GitHub could not be asked: {said}."))
+    return 0, lines, {"slice": asked, "record": str(path), "figures": found,
+                      "flagged": over, "written": written, "github": said,
+                      **({"pr": pull["number"]} if pull else {})}
 
 
 # nisse land
@@ -1432,9 +1755,10 @@ BLOCKED = ("Run it as `tools/nisse/nisse blocked \"<what is broken, and what "
            "showed it>\"`")
 KEPT = ("Work in hand on {slice}\n\nKept by `tools/nisse/nisse {by}` as it "
         "stood. It is not finished.")
-PARKING = ("{title}\n\nParked with `tools/nisse/nisse park`: the module "
-           "waits for the owner's answer to a question. Nothing of the "
-           "slice's work is in this commit.")
+PARKED_BY = "Parked with `tools/nisse/nisse park`"
+PARKING = ("{title}\n\n" + PARKED_BY + ": the module waits for the owner's "
+           "answer to a question. Nothing of the slice's work is in this "
+           "commit.")
 ASKED = ("## Parked by `nisse park`\n\nThe module `{module}` is parked. It "
          "waits for the owner's answer to this question, which is in its "
          "doc under Open questions:\n\n{asked}\n\nThis pull request holds "
@@ -1504,6 +1828,7 @@ def park(root, args):
              "question": question, "pr": pull["number"], "url": pull["url"]}
     title = plan.clean(f"{one.module} {one.id}: {one.title}")
     block = questions.block(question, answers, undo[0])
+    figures = figured(root, one, None, record())[0]
     mine = now.named[one.module]
     if mine.state == "parked":
         # This branch holds a parking already: a `park` cut short goes
@@ -1581,7 +1906,8 @@ def park(root, args):
         runs.write(name, issue["number"], {
             "event": "parked", "slice": asked, "pr": pull["number"],
             "commit": commit, "question": question,
-            **({"kept": kept} if work else {})})
+            **({"kept": kept} if work else {}),
+            **({"figures": figures} if figures else {})})
     return 0, [
         f"park: `{one.module}` is parked behind your question, as "
         f"{commit[:7]}, in pull request {pull['number']}, and "
@@ -1603,6 +1929,10 @@ def blocked(root, args):
         return stopped
     if not name:
         return stop(step, NO_ORIGIN, 3)
+    try:
+        figures = figured(root, one, None, record())[0]
+    except Exception:       # The report counts, whatever the figures do.
+        figures = None
     # A broken environment may not take a commit or a push: the report
     # is what counts.
     try:
@@ -1637,8 +1967,10 @@ def blocked(root, args):
     entry = {"event": "blocked", "slice": asked,
              **({"pr": pull["number"]} if pull else {}), "what": what,
              "commit": head, **({"step": THE[spent]} if spent else {})}
-    logs = entry != runs.bare(last_word(seen.entries(issue["number"]),
-                                        asked))
+    # Run again, it writes nothing more: the figures grow as it is run.
+    logs = entry != {name: value for name, value in runs.bare(last_word(
+        seen.entries(issue["number"]), asked)).items() if name != "figures"}
+    entry.update({"figures": figures} if figures else {})
     if logs:
         runs.write(name, issue["number"], entry)
     return 0, [
@@ -1862,7 +2194,13 @@ COMMANDS = {
     "begin": (begin, "puts a helper on its slice's branch and prints its "
               "brief. Takes the slice, as `commands-1`"),
     "finish": (finish_, "checks a helper's slice, writes its states into "
-               "the docs, and commits and pushes it to its pull request"),
+               "the docs, measures it, and commits and pushes it to its pull "
+               "request. Takes `--why \"<five lines>\"` where it asks why"),
+    "measure": (measure_, "the figures of a helper's work so far, from its "
+                "own record. Takes `--record <path>` where a hook names it"),
+    "report": (report_, "what a run cost, added up from its log: the open "
+               "run, or the last. Takes `--run <issue>`, or `--all` for "
+               "every run"),
     "land": (land_, "proves a pull request safe to merge and merges it, "
              "for the keeper. Takes its number and `--me <session>`, or "
              "`--setup` between runs"),
@@ -1879,7 +2217,7 @@ COMMANDS = {
 }
 # These take arguments.
 TAKES = ("run open", "run close", "run take", "log", "next", "open", "begin",
-         "land", "park", "blocked", "answer")
+         "finish", "measure", "report", "land", "park", "blocked", "answer")
 
 
 def run(args):

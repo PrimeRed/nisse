@@ -22,6 +22,7 @@ REPO = helper.REPO
 FOLDER = REPO / "skills" / "nisse"
 SKILL = FOLDER / "SKILL.md"
 SETTINGS = FOLDER / "settings.md"
+ANALYST = FOLDER / "analyst.md"
 
 # A subcommand named as `tools/nisse/nisse <word>`, or `... run <word>`.
 COMMAND = re.compile(r"tools/nisse/nisse ((?:run )?[a-z][a-z-]*)")
@@ -35,13 +36,11 @@ TOOLS = ("get_session", "create_session", "subscribe_pr_activity",
          "unsubscribe_pr_activity", "send_later", "delete_trigger",
          "list_triggers", "list_sessions", "set_session_title",
          "send_message", "interrupt_session")
-# Where `next` closes in place of an action this kit lacks, what the
-# keeper tells the owner the kit cannot do yet.
-INSTEAD = {"review": r"have\s+the analyst look"}
 # What `next` answers, each with the entry the keeper logs for it.
 ACTIONS = {"start": "started", "land": "landed", "wait": None,
            "close": None, "send_back": "sent_back", "rerun": "rerun",
-           "recover": "recovered", "defer": "deferred"}
+           "recover": "recovered", "defer": "deferred",
+           "review": "reviewed"}
 
 
 def rows(text, head):
@@ -156,8 +155,10 @@ class Skill(unittest.TestCase):
                 named = re.findall(r"([a-z_]+)=", line)
                 self.assertEqual(named[:len(run.NEEDS[event])],
                                  run.NEEDS[event])
-                if event != "landed":
-                    self.assertEqual(named, run.NEEDS[event])
+                # A helper that ends gives its cost, landed or not, for
+                # `nisse report`.
+                ends = event in ("landed", "deferred", "recovered")
+                self.assertEqual(named, run.NEEDS[event] + ["cost"] * ends)
 
     def test_a_helper_that_waits_on_nobody_is_interrupted_first(self):
         said = dict(zip(rows(self.body, "`action`"),
@@ -213,13 +214,22 @@ class Skill(unittest.TestCase):
         self.assertIn("`unsubscribe_pr_activity`", land)
         self.assertIn("rounded to cents", land)
 
-    def test_it_says_what_the_kit_cannot_do_yet_for_each_close(self):
+    def test_the_analysts_look_is_a_subagent_given_its_brief(self):
+        said = dict(zip(rows(self.body, "`action`"),
+                        cells(self.body, "`action`", 1)))["review"]
+        self.assertIn("`Agent`", said)
+        self.assertIn("[`analyst.md`](analyst.md)", said)
+        brief = ANALYST.read_text(encoding="utf-8")
+        # What the brief reads is what `review` carries, and what it
+        # answers is what `nisse log reviewed` takes.
         source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
-        stood_in = set(re.findall(r'instead_of="([a-z_]+)"', source))
-        self.assertEqual(stood_in, set(INSTEAD))
-        self.assertIn("`instead_of`", self.body)
-        for name, words in INSTEAD.items():
-            self.assertRegex(self.body, words, name)
+        for name in ("over", "figures", "why"):
+            self.assertIn(f'"{name}":', source, name)
+            self.assertIn(f"- `{name}`:", brief, name)
+        for answer in run.LOOKED:
+            self.assertIn(f"`{answer}`", brief, answer)
+            self.assertIn(f"`{answer}`", said, answer)
+        self.assertNotIn("instead_of", self.body + source)
 
     def test_a_run_closed_before_is_not_closed_again(self):
         self.assertIn('`"closed": true`', self.body)
@@ -269,16 +279,16 @@ class Skill(unittest.TestCase):
 
     def test_every_file_it_points_to_is_beside_it(self):
         linked = set(re.findall(r"\]\(([^)]+)\)", self.body))
-        self.assertEqual(linked, {SETTINGS.name})
+        self.assertEqual(linked, {SETTINGS.name, ANALYST.name})
         for name in linked:
             self.assertTrue((FOLDER / name).is_file(), name)
 
     def test_the_folder_holds_what_a_skill_is_uploaded_with(self):
         self.assertEqual(sorted(path.name for path in FOLDER.iterdir()),
-                         ["SKILL.md", "settings.md"])
+                         ["SKILL.md", "analyst.md", "settings.md"])
 
     def test_no_line_of_prose_runs_past_72_characters(self):
-        for file in (SKILL, SETTINGS):
+        for file in (SKILL, SETTINGS, ANALYST):
             for number, line in enumerate(
                     file.read_text(encoding="utf-8").split("\n"), 1):
                 if line.startswith(("|", "description: ")) \

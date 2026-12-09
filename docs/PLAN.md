@@ -5,12 +5,12 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs.
 
-**The one next step:** Phase 2, its fifth step: `toolkit` 6. It
-builds `measure`, the flag, `review`, `report` and the medians, and
-completes `SCHEMA.md`. It also takes what `toolkit` 5 left, as that
-module's Built says. The first landing came on 9 December 2026
-(`trials` 3). What it asks of the slices after it is in the last
-table of [`trials/first-landing.md`](../trials/first-landing.md).
+**The one next step:** Phase 2, its sixth step: `helper` 2. It
+builds the hooks, with tests, and what `toolkit` 6 left for them, as
+that module's Built says: the Stop hook's `nisse measure`, step 2 of
+`begin` and step 5 of `finish`. The first landing came on 9 December
+2026 (`trials` 3). What it asks of the slices after it is in the
+last table of [`trials/first-landing.md`](../trials/first-landing.md).
 When the slice has landed, replace this line with the next slice in
 the order given in §7.
 

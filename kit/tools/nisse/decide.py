@@ -3,8 +3,6 @@ the docs on main and the slice's pull request say.
 
 The same state always gives the same action, and nothing is changed
 here: where the log must say what was decided, the keeper writes it.
-Where a later kit answers `review`, this one closes the run and says
-so.
 """
 
 import math
@@ -27,7 +25,6 @@ TURN = 5            # While a helper with no slice ends its turn.
 # whether it is sent back or taken up by a fresh helper. Then it is
 # deferred.
 TRIES = 2
-NOT_YET = "is not built into this kit yet"
 PASSED = pulls.PASSED
 GONE = {"none": "is gone", "idle": "has stopped", "stuck": "is stuck",
         "failed": "has failed", "working": "is working",
@@ -172,7 +169,9 @@ def choose(project, settings, entries):
     is built, or its phase where the run stops there, only the designs
     one phase ahead are left to write.
     """
-    here = [project.slice(name) for name in landed(project, entries)]
+    # A fix or a look builds no module, and starts no phase.
+    here = [one for one in map(project.slice, landed(project, entries))
+            if not plan.virtual(one)]
     built = {one.module for one in here
              if project.named[one.module].state == "built"}
     began = min([one.phase for one in here]
@@ -181,7 +180,25 @@ def choose(project, settings, entries):
     ended = settings["stop_at_phase_end"] and began is not None and (
         project.phase is None or project.phase > began)
     held = []
+    # The defects the owner took into the run come first, whatever the
+    # run has built. One the run deferred is left for the next.
+    left = {entry.get("slice") for entry in entries
+            if entry["event"] == "deferred"}
+    for one, why in project.fixes(settings["queue"]):
+        if plan.slug(one) in left:
+            continue
+        if one.module in settings["leave_alone"]:
+            why = "this run leaves it alone"
+        if why or "fix" not in settings["may_do"]:
+            held.append({"module": one.module, "why": why or (
+                "a fix of it waits, and this run may not do fix slices")})
+        else:
+            return one, "", []
     for one in project.ready:
+        if plan.virtual(one) and plan.slug(one) in left:
+            held.append({"module": one.module, "why": "this run deferred "
+                         "the look over its design"})
+            continue
         if one.module in settings["leave_alone"]:
             held.append({"module": one.module,
                          "why": "this run leaves it alone"})
@@ -504,12 +521,45 @@ class Wake:
                 "session": session, "why": plain(why),
                 "message": plan.clean(BACK.format(slice=name, what=wrong()))}
 
+    def looked(self):
+        """The analyst's look, where the last two slices that landed
+        were both flagged since it last looked. Or nothing."""
+        last = landed(self.project, self.entries)[-2:]
+        flags = [[(at, entry) for at, entry in enumerate(self.entries)
+                  if entry["event"] == "flagged"
+                  and entry.get("slice") == each] for each in last]
+        seen = max((at for at, entry in enumerate(self.entries)
+                    if entry["event"] == "reviewed"), default=-1)
+        if len(last) < 2 or not all(found and found[-1][0] > seen
+                                    for found in flags):
+            return None
+        return {"action": "review", "slices": last, "flagged": [{
+            "slice": name, "pr": found[-1][1].get("pr"),
+            "over": plan.words(found[-1][1].get("over")),
+            "why": plan.word(found[-1][1].get("why")),
+            "figures": self.figured(name)}
+            for name, found in zip(last, flags)],
+            "why": f"two slices in a row were flagged: {' and '.join(last)}"}
+
+    def figured(self, name):
+        """What the newest `pr` entry of a slice says its work cost, or
+        nothing."""
+        return next((entry["figures"] for entry in reversed(self.entries)
+                     if entry["event"] == "pr" and entry.get("slice") == name
+                     and isinstance(entry.get("figures"), dict)), None)
+
     def grounded(self):
         """No slice is in flight: start the next one, or close."""
         entries = self.entries
         if self.helper == "working":
             return self.wait("a helper is still in its turn, and no slice "
                              "is in flight", TURN)
+        said = next((entry for entry in reversed(entries)
+                     if entry["event"] == "reviewed"), {})
+        if said.get("answer") == "close":
+            why = plain(plan.word(said.get("why")))
+            return self.close("the analyst's look found that the run should "
+                              "close" + (f": {why}" if why else ""))
         one, reason, held = choose(self.project, self.settings, entries)
         if not one:
             return self.close(reason, **({"held": held} if held else {}))
@@ -518,13 +568,9 @@ class Wake:
                for entry in entries):
             return self.close(f"the log says {name} landed, and the docs "
                               "on main do not", slice=name)
-        last = landed(self.project, entries)[-2:]
-        if len(last) == 2 and all(any(
-                entry["event"] == "flagged" and entry.get("slice") == each
-                for entry in entries) for each in last):
-            return self.close("two slices in a row were flagged, and the "
-                              f"analyst's look {NOT_YET}",
-                              instead_of="review")
+        looked = self.looked()
+        if looked:
+            return looked
         if self.reset:
             return self.wait("usage is at a limit")
         title = self.title()

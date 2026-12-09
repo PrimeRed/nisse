@@ -306,7 +306,7 @@ None.
   - The skill does not say what follows a stop. The command that
     stops says it (principle 7), as `finish` does at three
     failures. Nor does it speak of the flag's five lines: `finish`
-    is to ask for them once `toolkit` 6 has built the flag.
+    asks for them.
   - `tests/test_hooks.py`, the done-check, holds the shape of the
     three files, in 26 tests: what Claude Code reads of each, the
     four commands, the words the description shares with the first

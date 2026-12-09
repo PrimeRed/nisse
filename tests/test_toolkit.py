@@ -840,12 +840,12 @@ class Command(Installed):
         self.assertEqual([line.split(":")[0].strip() for line in lines[1:]],
                          ["check", "index", "status", "manifest", "run open",
                           "run close", "run take", "log", "next", "open",
-                          "begin", "finish", "land", "park", "blocked",
-                          "answer", "done-checks"])
+                          "begin", "finish", "measure", "report", "land",
+                          "park", "blocked", "answer", "done-checks"])
         self.assertEqual(self.nisse(code=2), lines)
 
     def test_a_subcommand_this_kit_lacks_stops_and_says_what_it_has(self):
-        for args in (["measure", "12"], ["status", "now"], ["finish", "now"],
+        for args in (["revert", "12"], ["status", "now"], ["index", "now"],
                      ["run", "away"], ["run"]):
             lines = self.nisse(*args, code=2)
             self.assertEqual(lines[0], f"nisse: `nisse {' '.join(args)}` is "
@@ -1345,7 +1345,7 @@ class Log(OnGitHub):
             "log: already in issue 7: started: commands-1, session "
             "session_h1, title Tally-helper 1"])
         self.assertEqual(len(self.bodies(7)), 1)
-        self.nisse("log", "flagged", "slice=commands-1")
+        self.nisse("log", "rerun", "slice=commands-1", "commit=0123456")
         said = json.loads(self.nisse("log", *self.STARTED, "--json")[0])
         self.assertEqual(said, {"issue": 7, "written": True, "entry": {
             "event": "started", "slice": "commands-1",
@@ -1374,7 +1374,7 @@ class Log(OnGitHub):
 
     def test_an_event_off_the_list_or_a_subcommands_own_is_refused(self):
         self.a_run()
-        events = "started, flagged, sent_back, rerun, landed, deferred, " \
+        events = "started, reviewed, sent_back, rerun, landed, deferred, " \
                  "recovered, stop"
         for args, rule in (
                 (["merged"], "`merged` is no event of a run"),
@@ -1389,6 +1389,8 @@ class Log(OnGitHub):
                 (["pr", "slice=commands-1", "pr=12", "commit=0123abc"],
                  "a `pr` entry is written by `nisse finish`, and by "
                  "nothing else"),
+                (["flagged", "slice=commands-1"], "a `flagged` entry is "
+                 "written by `nisse finish`, and by nothing else"),
                 (["taken"], "written by `nisse run take`")):
             self.stops(self.nisse("log", *args, code=2), "nisse log", rule,
                        f"Log one of {events}, as `tools/nisse/nisse log "
@@ -1413,7 +1415,7 @@ class Log(OnGitHub):
                  "by its module and its id"),
                 (["landed", "slice=commands-01"], "`slice` is `commands-01`",
                  "by its module and its id"),
-                (["flagged", "slice=commands-1", "why=" + "long " * 4000],
+                (["deferred", "slice=commands-1", "why=" + "long " * 4000],
                  "the entry is longer than 20,000 characters",
                  "Say it shorter"),
                 (["landed"], "a `landed` entry needs `slice`", "Give each"),
@@ -1425,6 +1427,10 @@ class Log(OnGitHub):
                  "a `recovered` entry needs `title`", "Give each"),
                 (["deferred", "slice=commands-1"], "a `deferred` entry "
                  "needs `why`", "Give each"),
+                (["reviewed"], "a `reviewed` entry needs `answer`",
+                 "Give each"),
+                (["reviewed", "answer=maybe"], "`answer` is `maybe`",
+                 "`answer=carry_on` to go on with the run"),
                 (["stop", "why=a", "why=b"], "`why=b` is not a field with "
                  "its value, each field once", "in quotes when"),
                 (["stop", "at=now"], "`at=now` is not a field", "Give each"),
@@ -1451,7 +1457,8 @@ class Log(OnGitHub):
         self.nisse("run", "open", *self.ME, "model=opus-x")
         self.nisse("log", *self.STARTED)
         self.assertEqual(self.nisse("status")[1], "Run:  issue 1, kept by "
-                         "session_keeper, for 2 modules.")
+                         "session_keeper, for 2 modules. In flight: "
+                         "commands-1, with Tally-helper 1 (session_h1).")
         self.assertEqual(len(self.bodies()), 2)
 
 class RunClose(OnGitHub):
@@ -1466,7 +1473,7 @@ class RunClose(OnGitHub):
         self.assertEqual(self.bodies(7), [
             "closed: the 2 modules for this run are built\n```json\n"
             '{"event": "closed", "reason": "the 2 modules for this run are '
-            'built"}\n```' + FOOT])
+            'built", "per_line": {}, "medians": {}}\n```' + FOOT])
         self.assertEqual(self.held("issues")[0]["state"], "closed")
         self.assertEqual(self.held("sent")[-1],
                          ["PATCH /issues/7", {"state": "closed"}])
@@ -1489,7 +1496,8 @@ class RunClose(OnGitHub):
                                      "--json")[0])
         self.assertEqual(said, {
             "issue": 5, "url": "https://github.com/tally/tally/issues/5",
-            "closed": False, "reason": "the phase has ended"})
+            "closed": False, "reason": "the phase has ended", "pr": None,
+            "medians": {}})
 
     def test_closed_twice_by_a_session_that_did_not_open_it(self):
         """A keeper that came back in a new container closes the run.
@@ -1590,7 +1598,8 @@ class RunStatus(OnGitHub):
         lines = self.nisse("status")
         self.assertEqual(lines[:2], [
             "Tally: phase 1. 1 of 5 modules built.",
-            "Run:  issue 7, kept by session_keeper, for 2 modules."])
+            "Run:  issue 7, kept by session_keeper, for 2 modules. In "
+            "flight: commands-2."])
         self.assertRegex(lines[-1], r"^Last landing: commands-1, pull "
                          r"request 12, on 2026-12-09\.$")
         self.assertEqual(len(lines), 6)
@@ -1600,7 +1609,8 @@ class RunStatus(OnGitHub):
             "keeper": "session_keeper", "settings": SETTINGS, "stop": False,
             "others": [], "landed": {
                 "slice": "commands-1", "pr": 12, "cost": 4.2,
-                "at": self.LANDED[4]["at"]}})
+                "at": self.LANDED[4]["at"]},
+            "flight": {"slice": "commands-2", "session": "", "title": ""}})
         self.assertEqual((said["last_run"], said["reminder"],
                           said["github"]), (None, None, ""))
         self.assertEqual(self.writes(), [])
@@ -1764,22 +1774,26 @@ class Writers(OnGitHub):
         self.assertEqual(self.nisse("log", "stop"),
                          ["log: written to issue 7: stop"])
         # The newest entry is the owner's, whatever a stranger wrote since.
-        again = {"event": "flagged", "slice": "commands-1"}
+        again = {"event": "rerun", "slice": "commands-1", "commit": "0a1b2c3"}
         self.github(comments={"7": [
-            entry("flagged: commands-1", again),
+            entry("rerun: commands-1, commit 0a1b2c3", again),
             entry("landed: commands-1", {"event": "landed",
                                          "slice": "commands-1"}, "NONE")]})
-        self.assertEqual(self.nisse("log", "flagged", "slice=commands-1"),
-                         ["log: already in issue 7: flagged: commands-1"])
+        self.assertEqual(self.nisse("log", "rerun", "slice=commands-1",
+                                    "commit=0a1b2c3"),
+                         ["log: already in issue 7: rerun: commands-1, "
+                          "commit 0a1b2c3"])
 
     def test_a_comment_whose_event_is_off_the_list_is_no_entry(self):
-        again = {"event": "flagged", "slice": "commands-1"}
-        self.a_run(entries=[entry("flagged: commands-1", again),
+        again = {"event": "rerun", "slice": "commands-1", "commit": "0a1b2c3"}
+        self.a_run(entries=[entry("rerun: commands-1, commit 0a1b2c3", again),
                             entry("merged: commands-1", {
                                 "event": "merged", "slice": "commands-1"}),
                             entry("noted", {"event": ["stop"]})])
-        self.assertEqual(self.nisse("log", "flagged", "slice=commands-1"),
-                         ["log: already in issue 7: flagged: commands-1"])
+        self.assertEqual(self.nisse("log", "rerun", "slice=commands-1",
+                                    "commit=0a1b2c3"),
+                         ["log: already in issue 7: rerun: commands-1, "
+                          "commit 0a1b2c3"])
 
     def test_an_issue_that_has_lost_its_label_is_no_run(self):
         self.nisse("run", "open", *self.ME, "model=opus-x")
@@ -1976,14 +1990,15 @@ class Schema(OnGitHub):
     def test_each_json_form_is_as_shown(self):
         self.assertEqual(sorted(shown()), [
             "answer", "begin", "blocked", "check", "done-checks", "finish",
-            "index", "land", "log", "manifest", "next", "open", "park",
-            "run close", "run open", "run take", "status"])
+            "index", "land", "log", "manifest", "measure", "next", "open",
+            "park", "report", "run close", "run open", "run take",
+            "status"])
         self.github(delete_branch_on_merge=False)
         self.park("history")
         self.write("docs/modules/bare.md", "# No front matter\n")
         self.write("tools/nisse/extra.py", "")
         for name in ("check", "index", "manifest", "run open", "log",
-                     "status", "run close"):
+                     "status", "report", "run close"):
             with self.subTest(name):
                 run = subprocess.run(
                     [sys.executable, str(self.root / "tools" / "nisse"
@@ -1991,8 +2006,16 @@ class Schema(OnGitHub):
                      *self.ARGS.get(name, []), "--json"],
                     cwd=self.root, capture_output=True, text=True,
                     env=self.env)
-                self.assertEqual(shape(json.loads(run.stdout)),
-                                 shape(shown()[name][0]))
+                said, want = json.loads(run.stdout), shown()[name][0]
+                # What this run has not yet: a helper in flight, a
+                # measured landing for the medians, a module built.
+                if name == "status":
+                    said["run"]["flight"] = want["run"]["flight"]
+                if "medians" in want:
+                    said["medians"] = want["medians"]
+                if name == "report":
+                    said.update(modules=want["modules"], flags=want["flags"])
+                self.assertEqual(shape(said), shape(want))
 
     def test_the_settings_and_the_events_it_lists_are_the_kits(self):
         import run
@@ -2117,12 +2140,12 @@ class Ready(unittest.TestCase):
         self.assertEqual(self.ready(
             module("a", "stub"), module("b", "designed"),
             module("c", "approved", review=True), module("d", "parked"),
-            module("e", "built"), module("f", "building")), ["f 1"])
+            module("e", "built"), module("f", "building")),
+            ["f 1", "c look"])
         self.assertEqual(self.waits("a"), "it is designed first")
         self.assertEqual(self.waits("b"), "the owner's answers to its open "
                          "questions come first")
-        self.assertEqual(self.waits("c"), "its design is looked over first "
-                         "(`review: true`)")
+        self.assertEqual(self.waits("c"), None)
         self.assertEqual(self.waits("d"), "it is parked")
         self.assertEqual(self.waits("e"), "its state is `built`")
 
@@ -2185,7 +2208,8 @@ class Ready(unittest.TestCase):
             ["a 1", "d 1"])
         self.assertEqual(self.waits("b"), "`a` is designed first")
 
-    def test_a_module_to_be_looked_over_offers_its_design_slice(self):
+    def test_a_module_to_be_looked_over_offers_its_design_slice_or_look(
+            self):
         self.assertEqual(self.ready(module(
             "a", "approved", review=True, slices=("design", "build"))),
             ["a 1"])
@@ -2193,9 +2217,23 @@ class Ready(unittest.TestCase):
             "a", "building", review=True,
             slices=("build+", "build", "design"))), ["a 3"])
         self.assertEqual(self.ready(module(
-            "a", "building", review=True, slices=("build+", "build"))), [])
+            "a", "building", review=True, slices=("build+", "build"))),
+            ["a look"])
+        self.assertEqual(self.plan.now.title, plan.LOOKED)
+        self.assertEqual(self.plan.slice("a-look"), self.plan.now)
+        self.assertEqual(self.ready(module("b", "approved"), module(
+            "a", "building", review=True, phase=3,
+            slices=("build+", "build"))), ["b 1"])
+        self.assertEqual(self.waits("a"), "it is of phase 3, and designs "
+                         "are written one phase ahead")
+        self.assertEqual(self.ready(module(
+            "a", "stub", review=True, slices=("build",))), [])
         self.assertEqual(self.waits("a"), "its design is looked over first "
                          "(`review: true`)")
+        self.assertEqual(self.plan.slice("a-look"), None)
+        self.assertEqual(self.ready(module(
+            "a", "building", slices=("build+", "build"))), ["a 2"])
+        self.assertEqual(self.plan.slice("a-look").state, "landed")
         self.assertEqual(self.ready(
             module("a", "stub", slices=("design", "build")),
             module("b", "approved", order=2, review=True, depends=["a"],
@@ -2503,6 +2541,39 @@ class Next(InARun):
         self.assertEqual(said["stopped"],
                          "no run is open that this session keeps")
         self.assertIn("`tools/nisse/nisse run open`", said["fix"])
+
+    def test_a_defect_the_run_took_in_is_fixed_first(self):
+        fix = plan.fixing(DEFECT)
+        self.github(issues=[])
+        self.a_run(entries=[OPENED],
+                   body=body(settings=dict(SETTINGS, queue=[DEFECT])))
+        said = self.next()
+        self.assertEqual({key: said[key] for key in (
+            "action", "slice", "module", "kind", "model")},
+            {"action": "start", "slice": fix, "module": "store",
+             "kind": "fix", "model": "opus-x"})
+        self.assertIn(f"the slice {fix}, \"a count written as `3.0` is "
+                      "refused", said["message"])
+        # A fix this run deferred is left for the next run.
+        self.log(did("deferred", fix, why="it would not pass"))
+        self.assertEqual(self.next()["slice"], "commands-1")
+
+    def test_a_defect_this_run_may_not_fix_waits(self):
+        self.github(issues=[])
+        for settings, why in (
+                (dict(SETTINGS, queue=[DEFECT], may_do=["build"]),
+                 "a fix of it waits, and this run may not do fix slices"),
+                (dict(SETTINGS, queue=[DEFECT], leave_alone=["store"]),
+                 "this run leaves it alone")):
+            self.github(issues=[], comments={})
+            self.a_run(entries=[OPENED], body=body(settings=settings))
+            self.on_main(("docs/modules/commands.md", "state: approved",
+                          "state: parked"))
+            said = self.next()
+            self.assertEqual(said["action"], "close")
+            self.assertIn({"module": "store", "why": why}, said["held"])
+            self.git("reset", "-q", "--hard", "HEAD~1")
+            self.git("push", "-q", "-f", "origin", "HEAD:refs/heads/main")
 
     def test_settings_that_cannot_be_read_stop_it(self):
         self.github(issues=[])
@@ -3723,20 +3794,55 @@ class Decide(unittest.TestCase):
             "action": "close", "slice": "a-1", "reason": "the log says a-1 "
             "landed, and the docs on main do not"})
 
-    def test_two_flagged_slices_in_a_row_close_the_run_for_now(self):
+    def test_two_flagged_slices_in_a_row_are_looked_over_first(self):
         modules = (module("a", "built", slices=("build+", "build+")),
                    module("b", "approved", order=2))
-        entries = [did("started", "a-1"), did("landed", "a-1"),
-                   did("flagged", "a-1"), did("started", "a-2"),
-                   did("landed", "a-2")]
+        figures = {"steps": 120, "cost": 900000}
+
+        def landing(name, number, flagged=True):
+            return [did("started", name)] + ([did(
+                "flagged", name, pr=number, over=["steps"],
+                why="I read the store twice.\nIts Map does not name it.")]
+                if flagged else []) + [
+                did("pr", name, pr=number, commit="0123456",
+                    figures=figures), did("landed", name, pr=number)]
+
+        entries = landing("a-1", 11) + landing("a-2", 12, flagged=False)
         self.assertEqual(self.decide(modules, entries, modules=3)["action"],
                          "start")
-        self.assertEqual(
-            self.decide(modules, entries + [did("flagged", "a-2")],
-                        modules=3),
-            {"action": "close", "instead_of": "review", "reason": "two "
-             "slices in a row were flagged, and the analyst's look is not "
-             "built into this kit yet"})
+        entries = landing("a-1", 11) + landing("a-2", 12)
+        said = self.decide(modules, entries, modules=3)
+        self.assertEqual(said, {
+            "action": "review", "slices": ["a-1", "a-2"], "flagged": [{
+                "slice": name, "pr": number, "over": ["steps"],
+                "why": "I read the store twice.\nIts Map does not name it.",
+                "figures": figures} for name, number in (("a-1", 11),
+                                                         ("a-2", 12))],
+            "why": "two slices in a row were flagged: a-1 and a-2"})
+        self.assertEqual(shape(said), shape(next(
+            form for form in shown()["next"] if form["action"] == "review")))
+        # Once the analyst has looked, the run goes on, or closes.
+        looked = entries + [did("reviewed", answer="carry_on", why="fine")]
+        self.assertEqual(self.decide(modules, looked, modules=3)["action"],
+                         "start")
+        looked = entries + [did("reviewed", answer="close",
+                                why="each `slice` reads the whole store")]
+        self.assertEqual(self.decide(modules, looked, modules=3), {
+            "action": "close", "reason": "the analyst's look found that "
+            "the run should close: each slice reads the whole store"})
+        # A flag before the look does not count again after it.
+        once = entries + [did("reviewed", answer="carry_on", why="fine")] \
+            + landing("b-1", 13)
+        modules = (module("a", "built", slices=("build+", "build+")),
+                   module("b", "building", order=2,
+                          slices=("build+", "build")))
+        self.assertEqual(self.decide(modules, once, modules=3)["action"],
+                         "start")
+        modules = (module("a", "built", slices=("build+", "build+")),
+                   module("b", "built", order=2, slices=("build+", "build+")),
+                   module("c", "approved", order=3))
+        self.assertEqual(self.decide(modules, once + landing("b-2", 14),
+                                     modules=4)["slices"], ["b-1", "b-2"])
 
     def test_a_reason_is_one_line_that_a_shell_can_quote(self):
         modules = (module("a", "approved", depends=['b`c"$d\\']),)
@@ -3828,7 +3934,7 @@ class Open(InARun):
         self.assertEqual(first, {
             "slice": "commands-1", "branch": "nisse/commands-1", "pr": 8,
             "url": "https://github.com/tally/tally/pull/8", "commit": made,
-            "opened": True})
+            "opened": True, "taken_up": False})
         for _ in range(2):
             self.assertEqual(self.nisse("open", "commands-1"), [
                 "open: pull request 8 is open already for commands-1, on "
@@ -3854,7 +3960,7 @@ class Open(InARun):
             json.loads(self.nisse("open", "commands-1", "--json")[0]),
             {"slice": "commands-1", "branch": "nisse/commands-1", "pr": 8,
              "url": "https://github.com/tally/tally/pull/8", "commit": made,
-             "opened": True})
+             "opened": True, "taken_up": False})
         self.assertEqual(self.at(BRANCH), made)
 
     def test_a_pull_request_closed_by_hand_is_opened_anew(self):
@@ -4271,7 +4377,7 @@ class SchemaOfARun(InARun):
         forms = {form["action"]: form for form in shown()["next"]}
         self.assertEqual(list(forms), [
             "start", "land", "send_back", "rerun", "recover", "defer",
-            "wait", "close"])
+            "review", "wait", "close"])
         self.assertEqual(shape(self.next()), shape(forms["start"]))
         self.assertTrue(self.next()["message"].startswith(
             forms["start"]["message"].rstrip(". ")))

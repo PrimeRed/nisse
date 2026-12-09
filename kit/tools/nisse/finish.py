@@ -11,12 +11,15 @@ import re
 from collections import Counter
 
 import docs_check
+import measure
 import plan
 
 LIMIT = 3       # A step that fails this often in a row defers the slice.
 COUNTS = "finish.json"
-# What `finish` adds to a pull request's body starts here.
+# What `finish` adds to a pull request's body starts here, and what
+# `measure` adds before a `finish` has.
 MARK = "<!-- nisse finish -->"
+MEASURED = "<!-- nisse measure -->"
 # A line of a Built entry that names the modules whose ground the slice
 # changed, as `affects: history, look-back`.
 AFFECTS = re.compile(r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?affects:(?:\*\*)?"
@@ -60,8 +63,9 @@ def field(text, name, value):
     return "\n".join(lines)
 
 
-def landed(text, number):
-    """A doc's text with one slice of its front matter set to `landed`."""
+def landed(text, number, state="landed"):
+    """A doc's text with one slice of its front matter set to `landed`,
+    or to the state given."""
     lines, end = matter(text)
     for at in range(1, end):
         bare = docs_check.uncomment(lines[at]).rstrip()
@@ -75,7 +79,7 @@ def landed(text, number):
                 for key, part in zip(keys, parts)}
         if plan.whole(held.get("id"), -1) == number and "state" in keys:
             where = keys.index("state")
-            parts[where] = parts[where].partition(":")[0] + ": landed"
+            parts[where] = parts[where].partition(":")[0] + f": {state}"
             lines[at] = rewritten(lines[at], bare[:item.start(1)] + "{"
                                   + ",".join(parts) + "}")
             break
@@ -140,6 +144,34 @@ def states(now, base, one, today):
     return changes, state, review, wrong
 
 
+def unqueued(text, line):
+    """docs/QUEUE.md with one defect line taken out, as `plan.defects`
+    reads a line: from its bullet to the next bullet, heading or blank
+    line. The text as it was where the line is not there."""
+    lines, inside, at = text.split("\n"), False, 0
+    while at < len(lines):
+        heading = re.match(r"## +(?:\d+\. +)?(.*?)\s*$", lines[at])
+        if heading:
+            inside = heading[1] == "Defects"
+        elif inside and re.match(r"[-*] +", lines[at]):
+            end = at + 1
+            while end < len(lines) and lines[end].strip() \
+                    and not re.match(r"[-*] +|#", lines[end]):
+                end += 1
+            said = " ".join(" ".join([re.sub(r"^[-*] +", "", lines[at])]
+                                     + lines[at + 1:end]).split())
+            if said == line:
+                # The blank line that followed it goes with it.
+                end += end < len(lines) and not lines[end].strip() and (
+                    at > 0 and not lines[at - 1].strip())
+                del lines[at:end]
+                return "\n".join(lines)
+            at = end
+            continue
+        at += 1
+    return text
+
+
 def apply(text, changes):
     """A doc's text with the changes `states` gives for it."""
     for name, value in changes:
@@ -171,9 +203,9 @@ def counted(folder, name, step, failed):
     return counts[step]
 
 
-def fit(line):
+def fit(line, most=160):
     """A line a command printed, fit to stand in a pull request."""
-    return plan.clean(line).replace("```", "'''")[:160]
+    return plan.clean(line).replace("```", "'''")[:most]
 
 
 def found(commit, checks, said):
@@ -199,7 +231,34 @@ def body(before, finding, signed):
     """A pull request's body with what `finish` found. What stood there
     before `finish` first wrote stays, and what an earlier `finish`
     wrote is replaced."""
-    opening = plan.word(before).split(MARK)[0]
+    return opened(before, signed) + f"{MARK}\n{finding}{signed}"
+
+
+def opened(before, signed):
+    """What stood in a pull request's body before the kit wrote there,
+    with room for what it writes next."""
+    opening = plan.word(before).split(MARK)[0].split(MEASURED)[0]
     opening = opening.split(signed)[0] if signed in opening else opening
-    return (opening.rstrip() + "\n\n" if opening.strip() else "") \
-        + f"{MARK}\n{finding}{signed}"
+    return opening.rstrip() + "\n\n" if opening.strip() else ""
+
+
+def costs(found, flagged, why):
+    """What the helper's work cost, for the slice's pull request: the
+    figures, and the helper's own words where the slice was flagged."""
+    lines = ["", "", "## What it cost", ""]
+    if not found:
+        return "\n".join(lines + [
+            "Not measured: no record of this session was found."])
+    lines.append(measure.table(found, flagged))
+    if flagged and why:
+        lines += ["", "Why, in the helper's words:", "",
+                  "> " + fit(why, 2000).replace("`", "'")]
+    return "\n".join(lines)
+
+
+def measured(before, table, signed):
+    """A pull request's body with what `nisse measure` found, where no
+    `finish` has written there yet."""
+    return opened(before, signed) + (
+        f"{MEASURED}\n## What the helper's work has cost so far\n\n{table}"
+        f"{signed}")
