@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import parse_qsl
 
@@ -22,7 +23,7 @@ START = {
     "has_issues": True, "push": True, "labels": [], "issues": [],
     "comments": {}, "branches": [], "pulls": [], "permissions": {},
     "checks": {}, "steps": {}, "git": "", "slow": False, "racing": False,
-    "lag": 0, "down": "", "refuse": {}, "calls": [], "sent": [], "ticks": 0}
+    "lag": 0, "down": "", "refuse": {}, "calls": [], "sent": [], "ticks": 0, "clock": 0}
 LONGEST = 65536     # The most characters GitHub takes in a body.
 
 
@@ -31,9 +32,12 @@ def recorded(name):
 
 
 def stamp(state):
-    """A time of GitHub's, a second after the last one given."""
+    """A time of GitHub's: now, as GitHub tells it, and no two the
+    same. The kit sets what GitHub wrote against the real time, so a
+    time fixed here would one day be long ago."""
     state["ticks"] += 1
-    return "2026-12-09T10:%02d:%02dZ" % divmod(state["ticks"], 60)
+    state["clock"] = max(int(time.time()), state.get("clock", 0) + 1)
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(state["clock"]))
 
 
 def issue(state, one):

@@ -922,6 +922,11 @@ class OnGitHub(Installed):
         issue = {"number": number, "title": "Tally: nisse run",
                  "state": state, "labels": ["nisse-run"], "body": body(),
                  "created_at": "2026-12-08T08:00:00Z",
+    def closed(self, number):
+        """The day GitHub closed an issue, as it tells it."""
+        return next(one["closed_at"][:10] for one in self.held("issues")
+                    if one["number"] == number)
+
                  "closed_at": "2026-12-08T17:20:57Z" if state == "closed"
                  else None, **more}
         held = json.loads(self.gh.read_text())
@@ -1449,7 +1454,7 @@ class RunClose(OnGitHub):
         self.nisse("run", "open", *self.ME, "model=opus-x")
         self.nisse("run", "close", *self.ME, "the phase has ended")
         self.assertEqual(self.nisse("status")[1], "Run:  none is open. The "
-                         "last was issue 5, closed on 2026-12-09.")
+                         f"last was issue 5, closed on {self.closed(5)}.")
         self.stops(self.nisse("log", "stop", code=2), "nisse log",
                    "no run is open", "says whether one is open")
         before = self.writes()
@@ -1479,7 +1484,8 @@ class RunClose(OnGitHub):
                 ["run: closed already, issue 7: the phase has ended."])
             self.assertEqual(self.writes(), before)
             self.assertEqual(self.nisse("status")[1], "Run:  none is open. "
-                             "The last was issue 7, closed on 2026-12-09.")
+                             f"The last was issue 7, closed on "
+                             f"{self.closed(7)}.")
 
     def test_a_listing_that_still_names_a_closed_run_is_not_believed(self):
         """Seen on GitHub: closed, an issue stays in the listing of the
