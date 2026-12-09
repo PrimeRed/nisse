@@ -421,8 +421,7 @@ class Wake:
                 f"pull request {number} is green and may not land as it "
                 "is: " + "; ".join(refused) + ".")
         elif said == "red":
-            again = None if parks else self.rerun(pull, logged, about,
-                                                  since, checks["runs"])
+            again = self.rerun(pull, logged, about, since, checks["runs"])
             if again:
                 return again
             why = (f"pull request {number} of {name} failed its checks "

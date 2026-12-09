@@ -927,6 +927,30 @@ class Land(OnASlice):
             "commit": made, "merge": merge}])
         self.assertEqual(self.writes(), ["POST /issues/7/comments"])
 
+    def test_a_merge_the_log_lacks_is_no_landing_of_the_runs(self):
+        """What the run's guard trusts (D38) is written only for the
+        commit that was logged, with green checks."""
+        made = self.finished()
+        self.land()
+        held = self.held("comments")
+        held["7"] = [one for one in held["7"]
+                     if not one["body"].startswith("landed")]
+        self.github(comments=held, calls=[])
+        self.checks(made, base.RED)
+        self.stops(self.land(code=2), "nisse land", f"pull request "
+                   f"{self.number} was merged, and the run's log has no "
+                   f"landing of it: its checks on {made[:7]} were not green",
+                   "Do not log it by hand. What merged did not pass through "
+                   "the gate")
+        held["7"] = [one for one in held["7"]
+                     if not one["body"].startswith("pr")]
+        self.github(comments=held)
+        self.checks(made, base.GREEN)
+        self.stops(self.land(code=2), "nisse land", "its head commit "
+                   f"{made[:7]} is not one that `nisse finish` or `nisse "
+                   "park` logged", "close the run with this as its reason")
+        self.assertEqual((self.entries("landed"), self.writes()), ([], []))
+
     def test_only_the_runs_keeper_lands(self):
         """4. Any other session is refused."""
         self.finished()

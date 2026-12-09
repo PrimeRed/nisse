@@ -199,6 +199,17 @@ class LandAParking(slices.OnASlice):
         self.assertEqual(said["result"], "parked already")
         self.assertEqual(len(self.entries()), count)
 
+    def test_red_it_is_run_again_once_and_then_closes_the_run(self):
+        made = self.parked(base.RED)
+        said = self.next("idle")
+        self.assertEqual((said["action"], said["commit"]), ("rerun", made))
+        self.log({"event": "rerun", "slice": "commands-1", "commit": made},
+                 at=-11)
+        said = self.next("idle")
+        self.assertEqual((said["action"], said["reason"]), (
+            "close", f"pull request {self.number} of commands-1 failed its "
+            "checks (checks), and it only parks commands"))
+
     def test_a_parking_that_carries_work_is_refused(self):
         made = self.parked()
         doc = self.git("show", f"{made}:docs/modules/commands.md",
@@ -267,6 +278,21 @@ class Blocked(slices.OnASlice):
         self.assertEqual(base.shape(said),
                          base.shape(base.shown()["blocked"][0]))
 
+    def test_where_git_cannot_commit_it_still_tells_the_run(self):
+        before = self.head()
+        hook = self.work / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        said = self.helper("blocked", "git will not commit")
+        self.assertEqual(said[1], "  Your work in hand could not be "
+                         "committed, and stays in this checkout as it is. "
+                         "What was committed before is on the slice's "
+                         f"branch on GitHub, as {before[:7]}.")
+        self.assertEqual(self.entries()[-1], {
+            "event": "blocked", "slice": "commands-1", "pr": self.number,
+            "what": "git will not commit", "commit": before})
+        self.assertTrue(self.git("status", "--porcelain", at=self.work))
+
     def test_where_finish_gave_up_the_step_is_named(self):
         self.put("tests/test_commands.py", slices.TESTS.replace(
             "assertEqual(commands", "assertEqual(1 + commands"))
@@ -323,6 +349,27 @@ class Answer(slices.OnASlice):
         self.assertEqual(base.shape(said),
                          base.shape(base.shown()["answer"][0]))
         self.assertEqual(said["answer"], "No, it prints nothing")
+
+    def test_it_builds_only_on_answers_waiting_in_an_open_pull(self):
+        self.answer("commands", "add", "1")
+        branch = "refs/heads/nisse/answers"
+        self.github(pulls=[dict(one, state="closed")
+                           for one in self.held("pulls")])
+        self.stops(self.answer("history", "anything", "1", code=2),
+                   "nisse answer", "the branch nisse/answers holds answers "
+                   "that main lacks, and no open pull request carries them",
+                   "Ask the owner: open it again on github.com")
+        self.github(pulls=[dict(one, state="open")
+                           for one in self.held("pulls")])
+        other = self.clone("other")
+        self.git("checkout", "-q", "nisse/answers", at=other)
+        self.commit(other, "tally/x.py", "# x\n", push="nisse/answers")
+        before = self.at(branch)
+        self.stops(self.answer("history", "anything", "1", code=2),
+                   "nisse answer", "the branch nisse/answers changes "
+                   "tally/x.py, and `nisse answer` writes only module docs "
+                   "and the index", "Do not land it")
+        self.assertEqual(self.at(branch), before)
 
     def test_it_writes_the_answer_and_takes_the_module_on(self):
         before, mine = self.main(), self.checkout()

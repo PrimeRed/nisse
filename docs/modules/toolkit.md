@@ -559,21 +559,25 @@ None.
   - A helper cut off by a limit that has lifted is recovered: S8's
     fallback, applied.
   - D38's guard: the `opened` entry names main, and a first-parent
-    commit since that no landing of the run made closes the run.
+    commit since that no landing of the run made closes the run. So
+    `land` logs a merge it finds done only for the logged commit,
+    with green checks. One cut short after GitHub merged closes it.
   - A parking is main with the module `parked`, the question and the
     index, with the work in hand as its first parent. It lands by
     rules of its own, logged `parked`, not `landed`.
   - `blocked` after `finish` gave up defers the slice. Any other
     closes the run.
-  - `answer` refuses while a run is open. A question for an account
-    takes a yes or a no, and a no takes it out of `connectors`.
+  - `answer` refuses while a run is open, and builds only on answers
+    in an open pull request that change docs alone. A question for an
+    account takes a yes or a no; a no takes it out of `connectors`.
   - From the first landing: the brief gives `choices`, a design
     slice no done-check, and `check` on a slice's branch only notes
     a stale index.
   - Left for slice 6: fix slices, the look over a `review: true`
     module, deferred states at `run close`, `status` naming the
-    helper in flight, and the cost of slices that did not land.
-    Whether a limit spends a try waits for S8.
+    helper in flight, the cost of slices that did not land, and a
+    parking a closed run left open, which the next run's helper
+    cannot finish on. Whether a limit spends a try waits for S8.
 
   Sized M: about 1,290 lines of code, 1,390 of tests.
 

@@ -1207,6 +1207,30 @@ def moved(root, branch, old):
     return ""
 
 
+MERGED = ("Do not log it by hand. What merged did not pass through the "
+          "gate: close the run with this as its reason, and report it")
+
+
+def unlanded(root, name, pull, word):
+    """Why a merged pull request is no landing of the run's: its head is
+    not the commit its helper's last word names, or one that `land`
+    brought up to date, or its checks were not green. Nothing where it
+    is one that `land` merged and was cut short in logging."""
+    head, commit = pull["head"], plan.word(word.get("commit"))
+    repo.fetch(root)
+    try:
+        ours = len(commit) >= 7 and (head.startswith(commit)
+                                     or land.brought(root, head, commit))
+    except repo.Failed:
+        ours = False
+    if not ours:
+        return (f"its head commit {head[:7]} is not one that `nisse finish` "
+                "or `nisse park` logged")
+    if decide.verdict(pulls.runs(name, head))[0] != "green":
+        return f"its checks on {head[:7]} were not green"
+    return ""
+
+
 def land_(root, args):
     """Prove a pull request safe to merge, and merge it."""
     step = "nisse land"
@@ -1264,12 +1288,16 @@ def land_(root, args):
     parks = word.get("event") == "parked"
     event = "parked" if parks else "landed"
 
+    def logged():
+        """True when the log holds the landing. A parking that landed
+        is told apart from the helper's own entry by its merge."""
+        return any(entry["event"] == event and entry.get("slice") == asked
+                   and (entry.get("merge") or not parks)
+                   for entry in entries)
+
     def logged_landing(merge):
-        """The landing in the run's log, written once. A parking that
-        landed is told apart from the helper's own entry by its merge."""
-        if not it or any(entry["event"] == event and entry.get("slice")
-                         == asked and (entry.get("merge") or not parks)
-                         for entry in entries):
+        """The landing in the run's log, written once."""
+        if not it or logged():
             return False
         runs.write(name, it.number, {
             "event": event, "slice": asked, "pr": number,
@@ -1277,6 +1305,15 @@ def land_(root, args):
         return True
 
     if pull["state"] == "merged":
+        # A merge the log lacks is the run's own only where `land` was
+        # cut short before it logged it: the run's guard (D38) trusts
+        # every merge the log names.
+        wrong = unlanded(root, name, pull, word) if it and not logged() \
+            else ""
+        if wrong:
+            return stop(step, [(f"pull request {number} was merged, and the "
+                                f"run's log has no landing of it: {wrong}",
+                                MERGED)])
         logged_landing(pull["merge"])
         return 0, [f"land: pull request {number} was landed already."], dict(
             about, result="parked already" if parks else "landed already",
@@ -1566,8 +1603,13 @@ def blocked(root, args):
         return stopped
     if not name:
         return stop(step, NO_ORIGIN, 3)
-    head, _ = repo.commit(root, KEPT.format(slice=asked, by="blocked"))
-    # A broken environment may not take a push: the report is what counts.
+    # A broken environment may not take a commit or a push: the report
+    # is what counts.
+    try:
+        head, _ = repo.commit(root, KEPT.format(slice=asked, by="blocked"))
+        uncommitted = False
+    except repo.Failed:
+        head, uncommitted = repo.sha(root, "HEAD"), True
     try:
         there = repo.fetch(root, on)
         if there != head and not repo.lacks(root, "HEAD", f"origin/{on}"):
@@ -1575,10 +1617,12 @@ def blocked(root, args):
             there = head
     except repo.Failed:
         there = ""
-    kept = ("Your work in hand is " + (
+    kept = ("Your work in hand could not be committed, and stays in this "
+            "checkout as it is. What was committed before is " if uncommitted
+            else "Your work in hand is ") + (
         f"on the slice's branch on GitHub, as {head[:7]}" if there == head
         else f"committed in this checkout, as {head[:7]}, and could not be "
-        "pushed") + ".")
+        "pushed") + "."
     spent = finish.counted(scratch(), asked, "", False)
     about = {"slice": asked, "branch": on, "what": what, "commit": head,
              "pushed": there == head, "step": spent}
@@ -1647,6 +1691,28 @@ def answer_(root, args):
     # Answers that wait to land are built on. Once they have landed,
     # the next start from main.
     waiting = bool(there) and repo.lacks(root, main, there) > 0
+    if waiting and not any(pulls.of(name, ANSWERS, "open")):
+        return stop(step, [(
+            f"the branch {ANSWERS} holds answers that main lacks, and no "
+            "open pull request carries them", "The owner closed that pull "
+            "request without merging. Ask the owner: open it again on "
+            f"github.com, or delete the branch {ANSWERS} there to start "
+            "again from main. Then run this again")])
+    if waiting:
+        try:
+            more = land.listed([
+                path for path in repo.changed(root, there)[1]
+                if path != "docs/INDEX.md" and not re.fullmatch(
+                    r"docs/modules/[^/]+\.md", path)])
+        except repo.Unrelated:
+            more = "what it holds, with none of main's history"
+        if more:
+            return stop(step, [(
+                f"the branch {ANSWERS} changes {more}, and `nisse answer` "
+                "writes only module docs and the index",
+                "Do not land it: something else wrote there. Put it to the "
+                f"owner, who deletes the branch {ANSWERS} on github.com to "
+                "start again from main")])
     base = there if waiting else main
     module = plan.read(repo.At(root, base)).named.get(wanted)
     if not module:
@@ -1762,6 +1828,7 @@ def answer_(root, args):
             pull = next(iter(pulls.of(name, ANSWERS, "open")), None)
             if error.status != 422 or not pull:
                 raise
+            opened = False
     return 0, lines + [
         f"  It waits in pull request {pull['number']}, on the branch "
         f"{ANSWERS}, with any other answer given since the last landing. "

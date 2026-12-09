@@ -225,7 +225,7 @@ for while it works and replaced once it has stopped.
 ```
 
 Checks failed on work that passed them where it was built, so the
-failed jobs are run again, once for a commit. `rerun` holds a call
+failed jobs are run again, once for a commit, a parking's too. `rerun` holds a call
 for `gh api -X POST` for each workflow run of the repository's that
 holds a failed job. It is never answered for a commit that `land`
 made in bringing a branch up to date with main. For up to 10
@@ -456,7 +456,7 @@ with the `merge`, in place of `landed`: the slice has not landed.
 | `result` | Exit code | Means |
 |---|---|---|
 | `landed` | 0 | merged now |
-| `landed already` | 0 | merged before. The `landed` entry is written where the log lacks it |
+| `landed already` | 0 | merged before. The `landed` entry is written where the log lacks it, and only for the commit the log names with green checks: any other merge stops `land` with exit code 2, as no landing of the run's |
 | `parked` | 0 | a parking merged now |
 | `parked already` | 0 | a parking merged before. Its entry is written where the log lacks it |
 | `updated` | 0 | main had moved on, so GitHub was asked to bring the branch up to date. `commit` is its new head, there is no `merge`, and nothing is merged: the checks run again, and `nisse next` says when to look |
@@ -543,12 +543,13 @@ adds the question to the pull request's body under
 ```
 
 `commit` is the parking. `kept` is the commit of the work in hand,
-and is absent where there was none. `pushed` and `logged` are false
+and is empty where there was none. `pushed` and `logged` are false
 when GitHub had the commit, or the log the entry, already. Run again
 after it was cut short, it goes on from the parking on the branch.
-It stops with exit code 2 off a slice's branch, with no run open, on
-a slice whose module main has parked already, and where the docs
-check refuses what the parking would land.
+It stops with exit code 2 off a slice's branch, with no run open,
+and on a slice whose module main has parked already. Where the docs
+check refuses what the parking would land, the exit code is 1,
+`failed` is `docs`, and nothing is pushed.
 
 ## `nisse blocked --json`
 
@@ -564,7 +565,8 @@ writes the `blocked` entry.
  "step": "", "logged": true, "pr": 12}
 ```
 
-`pushed` is false where the push failed: the report is what counts.
+`pushed` is false where the push failed: the report is what counts,
+and it is made too where git could not commit the work.
 `step` names the step that `finish` gave up on in this session, as
 `quick check`, and is empty where it gave up on none. `pr` is absent
 where no pull request is open for the branch. `logged` is false
@@ -589,6 +591,8 @@ out of `connectors`. The index is written and the docs checked.
 The answer is committed on the branch `nisse/answers`, from main or
 from that branch where it holds answers main lacks, and waits there
 in one pull request with any other answer since the last landing.
+That branch is built on only while its pull request is open, and
+while it changes nothing but module docs and the index.
 The checkout is not touched. It is landed with
 `nisse land <pr> --setup`.
 
@@ -604,10 +608,11 @@ The checkout is not touched. It is landed with
 `state` is the module's after the answer. `written` is false when
 the answer was written before; then `pr` is null where main has it
 already. `opened` is false when the pull request was open already.
-It stops with exit code 2 while a run is open, for a question the
-doc does not hold once, for one decided otherwise already, for a
-number that is none of the answers, and for an account question
-answered with neither yes nor no. It stops with exit code 1, `failed` set to
+It stops with exit code 2 while a run is open, where the branch
+holds what it may not build on, for a question the doc does not hold
+once, for one decided otherwise already, for a number that is none
+of the answers, and for an account question answered with neither
+yes nor no. It stops with exit code 1, `failed` set to
 `docs`, where the docs check refuses what the answer would leave.
 
 ## `nisse done-checks --json`
