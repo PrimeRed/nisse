@@ -32,7 +32,14 @@ PHRASES = ("assign a nisse", "how is the nisse", "stop the nisse")
 TO_COME = {"limit"}
 # The session's own tools that a wake cannot do without.
 TOOLS = ("get_session", "create_session", "subscribe_pr_activity",
-         "send_later", "delete_trigger")
+         "unsubscribe_pr_activity", "send_later", "delete_trigger",
+         "list_triggers", "list_sessions", "set_session_title")
+# Where `next` closes in place of an action this kit lacks, what the
+# keeper tells the owner the kit cannot do yet.
+INSTEAD = {"send_back": "send a red pull request back",
+           "rerun": "run a failed check again",
+           "recover": "replace a helper that stopped",
+           "review": r"have\s+the analyst look"}
 
 
 def rows(text, head):
@@ -97,7 +104,8 @@ class Skill(unittest.TestCase):
                       helper.SKILL.read_text(encoding="utf-8"))
 
     def test_its_description_is_listed_whole(self):
-        # Claude Code cuts a skill's listing at 1,536 characters.
+        # Claude Code cuts a skill's listing at 1,536 characters. Well
+        # under that, every conversation on the account carries less.
         self.assertLess(len(self.fields["description"]), 700)
 
     def test_it_is_under_200_lines(self):
@@ -150,7 +158,44 @@ class Skill(unittest.TestCase):
     def test_it_gives_usage_as_next_reads_it(self):
         self.assertIn("`--usage ok`", self.body)
         self.assertIn("`--usage limit:<its resetsAt>`", self.body)
-        self.assertIsNotNone(decide.moment("1797354000"))
+        # A limit that has lifted is none: `next` would take its time
+        # all the same, and wake the keeper every minute.
+        self.assertRegex(self.body, r"only where the `status` does not\s+"
+                         r"begin `allowed` and `resetsAt` is still ahead")
+
+    def test_the_first_check_in_is_the_kits_own(self):
+        start = dict(zip(rows(self.body, "`action`"),
+                         cells(self.body, "`action`", 1)))["start"]
+        self.assertIn(f"set the check-in {decide.CHECK_IN} minutes ahead",
+                      start)
+        self.assertRegex(self.body, r"no turn of\s+yours ends without one "
+                         r"pending")
+
+    def test_a_landing_that_stopped_is_not_asked_for_again(self):
+        land = dict(zip(rows(self.body, "`action`"),
+                        cells(self.body, "`action`", 1)))["land"]
+        self.assertTrue(land.endswith("Unless it stopped, wake again"))
+        self.assertIn("`unsubscribe_pr_activity`", land)
+        self.assertIn("rounded to cents", land)
+
+    def test_it_says_what_the_kit_cannot_do_yet_for_each_close(self):
+        source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
+        stood_in = set(re.findall(r'instead_of="([a-z_]+)"', source))
+        self.assertEqual(stood_in, set(INSTEAD))
+        self.assertIn("`instead_of`", self.body)
+        for name, words in INSTEAD.items():
+            self.assertRegex(self.body, words, name)
+
+    def test_a_run_closed_before_is_not_closed_again(self):
+        self.assertIn('`"closed": true`', self.body)
+        self.assertIn('"closed": bool(written)', (
+            helper.TOOLS / "cli.py").read_text(encoding="utf-8"))
+
+    def test_what_it_reads_of_the_status_is_what_the_kit_writes(self):
+        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        for name in ("run", "last_run", "reminder", "github", "project"):
+            self.assertIn(f"`{name}`", self.body, name)
+            self.assertIn(f'"{name}": ', source, name)
 
     def test_a_started_entry_names_what_the_log_needs(self):
         line, = re.findall(r"`(tools/nisse/nisse log started [^`]+)`",
@@ -247,7 +292,8 @@ class Settings(unittest.TestCase):
         start = run.START
         asked = {name: answers for name, (answers, _) in self.given.items()}
         self.assertEqual(start["modules"], 2)
-        self.assertIn("2 (recommended)", asked["Modules this run"])
+        self.assertTrue(asked["Modules this run"].startswith(
+            "2 (recommended)"))
         self.assertIs(start["stop_at_phase_end"], True)
         self.assertTrue(asked["Stop at the end of the phase"].startswith(
             "yes (recommended)"))
@@ -300,7 +346,16 @@ class Settings(unittest.TestCase):
                       self.text)
         self.assertIn("Six do not fit one question",
                       self.given["May do, several"][0])
-        self.assertIn("the first four", self.given["From the queue, several"][0])
+        self.assertIn("the first four",
+                      self.given["From the queue, several"][0])
+
+    def test_a_first_run_is_given_every_setting(self):
+        self.assertRegex(self.text, r"Give\s+`run open` every setting then")
+
+    def test_a_changed_name_waits_with_a_net_and_is_no_wake(self):
+        said = self.text[self.text.index("## A changed name"):]
+        for words in ("`send_later`", "is not a wake", "unsubscribe"):
+            self.assertIn(words, said)
 
 
 if __name__ == "__main__":

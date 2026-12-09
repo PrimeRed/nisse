@@ -24,7 +24,7 @@ branch, this skill is not for you.
 | The owner says | You |
 |---|---|
 | "assign a nisse" | assign a run, as below |
-| "how is the nisse" | run `tools/nisse/nisse status` in the project's folder, and answer in a few plain lines. Change nothing |
+| "how is the nisse" | run `tools/nisse/nisse status` in the project's folder, and answer in a few plain lines. Its run and last landing are read from GitHub; what is now and next is as old as the checkout. Change nothing |
 | "stop the nisse" | run `tools/nisse/nisse log stop` there. The run's keeper closes it at its next wake. If that is you, take a wake now |
 
 ## Assigning a run
@@ -40,15 +40,17 @@ plain words. The owner is on a phone and does not read code.
    whether to set the project up first: with the skill `nisse-start`
    for a new one, `nisse-adapt` for one that exists. No run starts.
 2. **Check it can be worked on.** `tools/nisse/nisse status --json`
-   gives `run`, `last_run`, `reminder` and `github`. A run that is
-   open, and kept by another session: say so, and stop. One kept by
-   you: take a wake. Then read the checks of main's newest commit:
+   gives `run`, `last_run`, `reminder` and `github`. A `github` that
+   is not empty: GitHub could not be read. Say so, and stop. A run
+   that is open, and kept by another session: say so, and stop. One
+   kept by you: take a wake. Then read the checks of main's newest
+   commit:
    `gh api repos/<owner>/<repo>/commits/main/check-runs --jq '[.check_runs[] | {name, status, conclusion}]'`.
    Go on when every one has ended, none failed and one at least
-   passed. Still running: look again in a few minutes. Failed, or
-   none at all: say in one line what is wrong and what the owner can
-   do, and stop. A run lands nothing on a main that is red or
-   unchecked.
+   passed. Still running: say so, and look again in five minutes.
+   Failed, or none at all: say in one line what is wrong and what
+   the owner can do, and stop. A run lands nothing on a main that is
+   red or unchecked.
 3. **Pass on a reminder.** If `reminder` is not null, ask its `say`
    as a question with the answers "Done" and "Later". Go on either
    way.
@@ -56,13 +58,18 @@ plain words. The owner is on a phone and does not read code.
    it now. It ends with the owner's "Go".
 5. **Open the run.** `get_session` with no id gives your own session
    id. Run `tools/nisse/nisse run open --me <your id>` with the
-   settings that changed. Name this conversation `<Name>-keeper`
-   (`set_session_title`), where the name is `project` in the status.
+   settings that `settings.md` says to give. Name this conversation
+   `<Name>-keeper` (`set_session_title`), where the name is
+   `project` in the status.
 6. **Tell the owner in three lines:** what the run will do, what it
    will not, and that the report will be here when it closes. Add
    once, where this conversation runs on a model as heavy as the
    run's: a keeper only runs a script, so one opened on a lighter
    model costs less. Then take the first wake.
+
+A wait before the run is open is not a wake. Schedule it with
+`send_later`, with a message that says what to look at, and go on
+from that step when it comes.
 
 ## Each wake
 
@@ -82,10 +89,15 @@ same three steps.
    | `BLOCKED` | `stuck` |
    | `FAILED` | `failed` |
 
+   A helper you started under five minutes ago is `working` unless
+   it is `BLOCKED` or `FAILED`: its first turn may not have begun.
+
    Usage is in the same answer, at `rate_limit_info` (your own
-   session's while there is no helper). A `status` that begins
-   `allowed` is `--usage ok`: a warning is not a limit. Any other
-   is `--usage limit:<its resetsAt>`.
+   session's while there is no helper). It is
+   `--usage limit:<its resetsAt>` only where the `status` does not
+   begin `allowed` and `resetsAt` is still ahead. Otherwise it is
+   `--usage ok`: a warning is not a limit, and nor is one that has
+   lifted.
 2. **Ask the script:**
    `tools/nisse/nisse next --me <your id> --helper <state> --usage <state>`
 3. **Do what its `action` says,** and nothing besides.
@@ -93,7 +105,7 @@ same three steps.
 | `action` | You |
 |---|---|
 | `start` | In this order: `tools/nisse/nisse open <slice>`; `subscribe_pr_activity` for the pull request it names; set the check-in 50 minutes ahead; `create_session` with `prompt` the `message` word for word, the `title`, `model` and `effort` as given, `source_url` the project's address on GitHub, and nothing else; then `tools/nisse/nisse log started slice=<slice> session=<the new id> title="<title>"`. End your turn |
-| `land` | `tools/nisse/nisse land <pr> --me <your id>`. When it says the pull request is merged, or was landed already: read the helper's cost (`get_session`, `usage.cost_usd`), run `tools/nisse/nisse log landed slice=<slice> cost=<dollars>`, and `unsubscribe_pr_activity`. Whatever it said, wake again |
+| `land` | `tools/nisse/nisse land <pr> --me <your id>`. When it says the pull request is merged, or was landed already: read the helper's cost (`get_session`, `usage.cost_usd`), run `tools/nisse/nisse log landed slice=<slice> cost=<dollars>` with the cost rounded to cents, and `unsubscribe_pr_activity`. Unless it stopped, wake again |
 | `wait` | Set the check-in `minutes` ahead. End your turn |
 | `close` | Close the run, as below |
 
@@ -101,7 +113,8 @@ same three steps.
 every event. One is pending at a time. To set it: `delete_trigger`
 the one before (`list_triggers` finds it when you no longer hold its
 id), then `send_later` with `delay_minutes` and the message
-`Nisse check-in: take a wake.`
+`Nisse check-in: take a wake.` While the run is open, no turn of
+yours ends without one pending.
 
 **An event is a wake, and no more.** With a subscription the
 platform sends its own guidance for a session that drives a pull
@@ -115,9 +128,10 @@ not name. Look among the sessions you started for one with the
 `title`. If it is there, log it as `started` and start no other.
 
 **When a command stops,** it says what is wrong and gives a Fix. Do
-what the Fix says, and do not work around it. Where the Fix is not
-yours to do, close the run with the command's own words as the
-reason.
+what the Fix says, and do not work around it. Where it says to try
+again later, set the check-in ten minutes ahead and end your turn.
+Where it is not yours to do, close the run, with what was wrong as
+the reason: in plain words, with no backticks and no quotes.
 
 ## Closing the run
 
@@ -125,9 +139,11 @@ reason.
 
 1. Nothing more lands. Work in hand stays on its branch, pushed.
 2. `tools/nisse/nisse run close --me <your id> "<reason>"`
-3. `delete_trigger` the pending check-in.
-4. Tell the owner, as your last message, from what
-   `tools/nisse/nisse status` now says:
+3. `delete_trigger` the pending check-in, and
+   `unsubscribe_pr_activity` where the `close` names a `pr`.
+4. Tell the owner, as your last message. What landed and what it
+   cost are the landings you logged. What waits is the `held` and
+   the `pr` of the `close`.
 
    ```
    Stopped: <the reason, in plain words>.
