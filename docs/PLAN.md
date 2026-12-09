@@ -16,9 +16,9 @@ replace this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
-the first install; S16, tried again at the first run's close, until
-the owner says whether it arrived. S17, added since, could not be
-run from a session and stays without an answer (D38).
+the first install. S16 has its yes: the notification asked for at
+the first run's close arrived. S17, added since, could not be run
+from a session and stays without an answer (D38).
 
 This file is the map. The design of each part lives in its own doc
 under `docs/modules/`, written in the nisse's own module-doc format,
@@ -275,7 +275,7 @@ Dated 7 December 2026 unless a row gives another date.
 | D26 | The extras (D20–D24) are built after the antikron trial, not with the core |
 | D27 | One skill or three is decided by testing both against each other at packaging: the same phrases and the same helper conversations, scored on the right part answering, silence inside helpers, and what each loads |
 | D28 | The merge gate is tightened in three places: a build may not change its own module's done-check; `docs/NISSE.md` is the owner's and a helper cannot change it; a run-issue entry counts only when its author can write to the repository (8 December 2026) |
-| D29 | The keeper sends one notification to the owner's phone when a run closes, saying whether work landed or everything waits on the owner (8 December 2026). Not built until a notification has been seen to arrive: the first try did not (S16) |
+| D29 | The keeper sends one notification to the owner's phone when a run closes, saying whether work landed or everything waits on the owner (8 December 2026). It was not to be built until a notification had been seen to arrive. The first try did not; the one at the first run's close did, on 9 December 2026 (S16), so it is built with the close |
 | D30 | One slice lands unattended before the rest of the toolkit is built. The measuring, the rarer commands and the failure drills follow that first landing (8 December 2026) |
 | D34 | The keeper's script opens a slice's pull request before its helper starts, and the keeper subscribes to it. CI's result on the helper's push wakes the keeper; a helper sends no message (8 December 2026, after spike S11) |
 | D32 | A helper's first message states its goal, gives leave to push, and gives leave in advance to act on the keeper's red-check message. `nisse next` writes it (8 December 2026, after spikes S1 and S11) |

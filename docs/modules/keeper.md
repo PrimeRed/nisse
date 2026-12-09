@@ -201,11 +201,11 @@ it through the repository or not at all.
    the run issue. If a slice was deferred or the analyst left queue
    lines, it opens one pull request with them, and the keeper lands
    it through the same gate. Scheduled wakes are deleted.
-4. **One notification goes to the owner's phone** (D29), once a
-   notification has been seen to arrive. In the first try none did
-   (S16, F22), so this step is not built until one does. Its one
-   line says whether work landed or everything is waiting on the
-   owner's answers. Nothing else in a run sends one.
+4. **One notification goes to the owner's phone** (D29). One was
+   seen to arrive at the first run's close (S16, F22), so the step
+   is built with the close. Its one line says whether work landed
+   or everything is waiting on the owner's answers. Nothing else in
+   a run sends one.
 5. **The return report** is the keeper's last message, and the first
    thing it says when the owner returns:
 
@@ -313,8 +313,7 @@ opens, since that file is the owner's (D28).
    run before another slice starts, and SHALL add under 1 k tokens
    to the keeper's context.
 9. WHEN a run closes, one notification SHALL reach the owner's
-   phone, and no other step of a run SHALL send one. This line
-   waits on S16.
+   phone, and no other step of a run SHALL send one.
 
 Proved by the Phase 2 trial and its forced-failure cases.
 

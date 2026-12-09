@@ -215,8 +215,9 @@ None.
   when they may use a connected account (D33). `fixtures/api/`,
   `fixtures/records/` and `fixtures/hooks/` hold real answers and
   shapes for Phase 1's tests. Still open: S4 past the hour, S8, the
-  full S13 only if the owner asks, S15's upload from a phone, S16.
-  Slice 1 stays `todo` until those are in.
+  full S13 only if the owner asks, S15's upload from a phone. S16
+  got its yes at the first run's close. Slice 1 stays `todo` until
+  those are in.
 - **Slice 2, 8 December 2026.** The structured fixture, Tally, in
   `fixtures/structured/`. Its docs are the templates filled in. Its
   `store` module is built, with six tests, and its queue holds one
@@ -253,5 +254,5 @@ None.
   What was seen, the eight things that did not go as designed and
   the slice each is for are in
   [`trials/first-landing.md`](../../trials/first-landing.md). S16
-  was tried again at the close, and S4 past the hour and S8 stay
-  open.
+  was tried again at the close and is a yes: the notification
+  arrived. S4 past the hour and S8 stay open.

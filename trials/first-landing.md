@@ -68,6 +68,9 @@ do what the module doc says, and its 26 tests pass.
   worked on GitHub as they do on the recorded answers.
 - **The check-in caught a lost event** (below). The net under the
   events did its job.
+- **The notification arrived** (S16). The keeper asked for one some
+  minutes after the close, with the owner away from the
+  conversation, and the owner saw it on the phone.
 
 ## What did not go as designed
 
@@ -142,8 +145,6 @@ tokens a helper and are most of its cost, as the plan expected.
   already. It waits for a keeper that starts from "assign a nisse".
 - What one wake adds to the keeper's context, for the same reason:
   this keeper's conversation held the trial's work as well.
-- S16. A notification was asked for when the run closed. Whether it
-  arrived is the owner's to say.
 - S4 past the hour and S8: no helper was woken, and no limit was
   met.
 - A red pull request, a dead helper and a second keeper: the Phase 2
