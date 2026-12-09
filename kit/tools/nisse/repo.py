@@ -99,13 +99,14 @@ class At:
             return None
 
     def docs(self, folder):
-        """The docs straight under a folder, as `folder/name.md`."""
+        """The docs straight under a folder, as `folder/name.md`. A
+        link counts: a checkout would read through it, so it is a doc
+        here too, one that cannot be read."""
         listed = git(self.root, "ls-tree", "-z", self.at, f"{folder}/")
         found = []
         for entry in listed.split("\0"):
             about, _, file = entry.partition("\t")
-            if about.split()[:2] in (["100644", "blob"], ["100755", "blob"]) \
-                    and file.endswith(".md"):
+            if about.split()[1:2] == ["blob"] and file.endswith(".md"):
                 found.append(file)
         return sorted(found)
 

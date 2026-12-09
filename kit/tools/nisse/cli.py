@@ -907,14 +907,15 @@ def finish_(root):
                 "Put each back as main has it, with `git checkout "
                 "origin/main -- <path>`, or take out with `git rm` one that "
                 "the slice added") if held else []
-    changed, added = land.others(before, now, one)
+    mine = was or one       # The slice as main has it, as `land` asks.
+    changed, added = land.others(before, now, mine)
     back = "Put the line back as main has it"
     for names, rule, fix in (
-            (land.proofs(before, now, one), "its `done_check` is not what "
+            (land.proofs(before, now, mine), "its `done_check` is not what "
              "main has, or the doc cannot be read. A module's proof is its "
              "design's, and only a design slice of that module sets it",
              back),
-            (land.leaves(before, now, one), "its `connectors` are not what "
+            (land.leaves(before, now, mine), "its `connectors` are not what "
              "main has. They are the owner's leave to use a connected "
              "account, and only a design slice of that module sets them",
              back),
@@ -924,22 +925,30 @@ def finish_(root):
              "line under Built in the slice's own doc", "Put its front "
              "matter back as main has it"),
             (added, f"it is a new module doc, and {land.ADDED}",
-             "Take it out of the slice, with `git rm`")):
+             "Take the file out of the slice")):
         for other in names:
             said += told(getattr(now.named.get(other), "file",
                                  f"the doc of {other}"), rule, fix)
-    new = land.asked(before, now, one)
-    if new and module.after(one, bool(module.blocking())) != "designed":
+    new, left = land.asked(before, now, mine), module.after(
+        mine, bool(module.blocking()))
+    if new and left != "designed":
         it = "it" if len(new) == 1 else "them"
         said += told(
             module.file, f"its design names {land.accounts(new)}, and "
             f"nothing in it waits for the owner's yes. {land.WAITS[0].upper()}"
             f"{land.WAITS[1:]}",
             f"Ask the owner for {it} under Open questions, with `Blocks the "
-            "build: yes`" if module.after(one, True) == "designed" else
+            "build: yes`" if module.after(mine, True) == "designed" else
             f"Take {it} out of `connectors`, and say under Open questions "
-            f"that the design wants {it}. A module with a slice built takes "
-            "an account only with the owner present")
+            f"that the design wants {it}. This slice leaves the module "
+            f"`{left}`, which cannot wait for an answer, so it takes an "
+            "account only with the owner present")
+    if getattr(before.named.get(one.module), "state", "") == "designed" \
+            and left != "designed":
+        said += told(
+            module.file, f"this slice would leave the module `{left}`, and "
+            f"main has it `designed`: {land.ANSWER}", "Leave its state, and "
+            "the questions that block its build, as main has them")
     if said:
         return failed("rules", said)
     finish.counted(folder, asked, "rules", False)

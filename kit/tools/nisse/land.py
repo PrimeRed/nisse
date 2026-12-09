@@ -106,7 +106,7 @@ def others(before, after, one, main=None):
             rest(after.named[name]) != rest(module)
             or main is not None and module.review
             and not after.named[name].review
-            and getattr(main.named.get(name), MARK, False)))
+            and getattr(main.named.get(name), "review", False)))
     return changed, sorted(name for name in after.named
                            if name not in before.named and name != one.module)
 
@@ -120,7 +120,26 @@ OTHER = ("of another module's a slice sets only `review: true`, by an "
 ADDED = ("a slice adds no module: the plan's modules change only with the "
          "owner present, through start or adapt")
 WAITS = ("only the owner gives that leave: such a design lands as "
-         "`designed`, with its question to the owner open")
+         "`designed`, with a question that blocks the build open for the "
+         "owner")
+ANSWER = ("only the owner's answer to its open questions takes a module on "
+          "from there, written by `nisse answer`")
+
+
+def unasked(before, after, one):
+    """The accounts a design slice names and does not leave to the
+    owner: its module is not `designed`, or no question blocks its
+    build."""
+    module = after.named.get(one.module)
+    held = module and module.state == "designed" and module.blocking()
+    return [] if held else asked(before, after, one)
+
+
+def answered(before, after, one):
+    """True when a slice takes its own module out of `designed`. That
+    state waits for the owner, and no slice ends the wait."""
+    was, now = before.named.get(one.module), after.named.get(one.module)
+    return bool(was and now and was.state == "designed" != now.state)
 
 
 def diff(root, head, one):
@@ -146,11 +165,12 @@ def diff(root, head, one):
             (added, "adds the module doc", ADDED)):
         if names:
             rules.append(f"it {what} of {docs_check.listed(names)}, and {why}")
-    new, module = asked(before, after, one), after.named.get(one.module)
-    if new and module.state != "designed":
-        rules.append(
-            f"its design gives `{plan.clean(one.module)}` {accounts(new)} "
-            f"and leaves the module `{plan.clean(module.state)}`, and {WAITS}")
+    name, new = plan.clean(one.module), unasked(before, after, one)
+    if new:
+        rules.append(f"its design gives `{name}` {accounts(new)} and does "
+                     f"not leave it to the owner, and {WAITS}")
+    if answered(before, after, one):
+        rules.append(f"it takes `{name}` out of `designed`, and {ANSWER}")
     return rules, paths
 
 

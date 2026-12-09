@@ -101,8 +101,9 @@ and log when the answer can be undone. Nothing moves out of Never.
 account has, whether it needs one or not, and nobody can give or
 withhold one (F21). So the rule is in words: never, unless the
 module's doc lists the connector under `connectors:`. The owner
-approves that list with the design, and `nisse next` writes the
-leave into that helper's first message. The reviewer checks it.
+approves that list with the design, and once the module is approved
+`nisse next` writes the leave into that helper's first message. The
+reviewer checks it.
 The Never list is also enforced where it can be: `nisse land` refuses
 a diff that touches the protected paths, or that changes a module's
 `connectors` outside its design slice (see [`toolkit`](toolkit.md)).

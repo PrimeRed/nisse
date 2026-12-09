@@ -223,8 +223,9 @@ landing (D36).
    finds the command wrong parks the module with the change as the
    question. Of another module's front matter a diff may set only
    `review: true`, and it adds no module doc. A design that names
-   an account its module did not have lands as `designed`, with its
-   question to the owner open: the owner gives that leave (D33).
+   an account its module did not have lands as `designed`, behind a
+   question that blocks the build: the owner gives that leave (D33).
+   No slice takes a module on from `designed`. `nisse answer` does.
 5. **The done-check ran.** CI runs the kit's two commands as steps
    named `nisse check` and `nisse done-checks`. The second runs the
    done-check of every module whose files the diff touches. `land`
@@ -369,8 +370,9 @@ when the last slice lands.
     SHALL refuse. Proved by `tests.test_landing.Land` and
     `tests.test_landing.NotItsOwn`.
 20. WHEN a design slice's diff names a connected account its module
-    did not have and leaves the module in a state other than
-    `designed`, `nisse land` SHALL refuse. Proved by
+    did not have and does not leave the module `designed` behind a
+    question that blocks the build, or a diff takes its module out
+    of `designed`, `nisse land` SHALL refuse. Proved by
     `tests.test_landing.FinishADesign`.
 
 Each is proved by unit tests against a fixture repository and
@@ -496,8 +498,15 @@ None.
     not taken off, and `finish` sets each mark itself (D35).
   - A design slice does not approve an account it names itself: its
     module lands as `designed`, behind a question that blocks the
-    build. Left for slice 5: when the owner's answer is no, `answer`
-    takes the account out of `connectors` again.
+    build, and no later slice takes it on from there. A helper's
+    first message gives a module's accounts as leave only once the
+    module is approved. Left for slice 5: `answer` approves on the
+    answer it is given, never on a `Decided:` line it finds, and
+    takes the account out again when the answer is no.
+  - A module doc that is a link counts as a doc that cannot be read.
+  - Still its own to change: a slice's own module's list of slices.
+    A build could write in a design slice for a later helper, which
+    may then set the done-check.
   - `next` asks the gate before it says `land`. A green pull request
     that the gate refuses closes the run, until `send_back` is
     built.
@@ -529,7 +538,7 @@ None.
     diff removed, in step 8 of `land`. The three serve D24, an
     extra (D26).
 
-  Sized M: about 1,220 lines of code, 2,000 of tests.
+  Sized M: about 1,260 lines of code, 2,090 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

@@ -3109,6 +3109,16 @@ class Decide(unittest.TestCase):
         self.assertTrue(said["message"].endswith(
             "Use none of the owner's connected accounts (connectors) in "
             "this session."))
+        # An account is no leave until the module's design is approved.
+        waits = (module("a", "designed", slices=("design+", "garden",
+                                                  "build"),
+                        connectors=["Drive"]),)
+        said = self.decide(waits, [did("started", "a-1"),
+                                   did("landed", "a-1")])
+        self.assertEqual((said["slice"], said["kind"]), ("a-2", "garden"))
+        self.assertTrue(said["message"].endswith(
+            "Use none of the owner's connected accounts (connectors) in "
+            "this session."))
 
     def test_once_the_count_of_modules_is_built_the_designs_ahead_follow(
             self):

@@ -476,10 +476,11 @@ class Finish(OnASlice):
             "front matter back as main has it")
         self.assert_teaches(
             said, "docs/modules/more.md", f"it is a new module doc, and "
-            f"{ADDED}", "Take it out of the slice, with `git rm`")
+            f"{ADDED}", "Take the file out of the slice")
         self.assertEqual(len(said), 9)      # No check was run.
         self.nothing_was_kept(first)
-        # A mark taken off by hand is no rule broken: `finish` sets each.
+        # A mark put on by hand is no rule broken: `finish` sets each,
+        # and this slice names no module under `affects:`.
         for file in ("docs/modules/commands.md", "docs/modules/history.md"):
             self.git("checkout", "-q", file, at=self.work)
         for file in (".mcp.json", "sub/CLAUDE.local.md",
@@ -725,7 +726,8 @@ class FinishADesign(OnASlice):
             said, "docs/modules/history.md", "its design names the "
             "connected account `mail`, and nothing in it waits for the "
             "owner's yes. Only the owner gives that leave: such a design "
-            "lands as `designed`, with its question to the owner open",
+            "lands as `designed`, with a question that blocks the build "
+            "open for the owner",
             "Ask the owner for it under Open questions, with `Blocks the "
             "build: yes`")
         self.assertEqual(said[-1], "finish: stopped at the rules a slice "
@@ -755,11 +757,47 @@ class FinishADesign(OnASlice):
         self.checks(made, base.GREEN)
         self.assertEqual(self.land(code=1)[0], (
             f"nisse land: pull request {self.number}: its design gives "
-            "`history` the connected accounts `files` and `mail` and leaves "
-            "the module `approved`, and only the owner gives that leave: "
-            "such a design lands as `designed`, with its question to the "
-            "owner open."))
+            "`history` the connected accounts `files` and `mail` and does "
+            "not leave it to the owner, and only the owner gives that "
+            "leave: such a design lands as `designed`, with a question that "
+            "blocks the build open for the owner."))
+        # Nor does it land as `designed` with no question to block it.
+        made = self.by_hand("docs/modules/history.md", text.replace(
+            "connectors: []", "connectors: [mail]").replace(
+            "state: approved\napproved: ", "state: designed\napproved: "))
+        self.checks(made, base.GREEN)
+        self.assertIn("its design gives `history` the connected account "
+                      "`mail` and does not leave it to the owner",
+                      self.land(code=1)[0])
         self.assertEqual(self.main(), before)
+
+    def test_no_slice_takes_a_module_out_of_designed(self):
+        """D33: `designed` waits for the owner's answer."""
+        self.on_main(("docs/modules/history.md", "state: stub",
+                      "state: designed"))
+        self.take_in_main()
+        first = self.head()
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, "docs/modules/history.md", "this slice would leave the "
+            "module `approved`, and main has it `designed`: only the "
+            "owner's answer to its open questions takes a module on from "
+            "there, written by `nisse answer`", "Leave its state, and the "
+            "questions that block its build, as main has them")
+        self.assertEqual((len(said), self.head()), (3, first))
+        self.swap("docs/modules/history.md", "## 7. Open questions\n\nNone.",
+                  "## 7. Open questions\n\n" + base.QUESTION.rstrip())
+        self.finished()
+        text = (self.work / "docs/modules/history.md").read_text()
+        self.assertIn("\nstate: designed\n", text)
+        made = self.by_hand("docs/modules/history.md", text.replace(
+            "state: designed", "state: approved\napproved: 2026-12-09"))
+        self.checks(made, base.GREEN)
+        self.assertEqual(self.land(code=1)[0], (
+            f"nisse land: pull request {self.number}: it takes `history` "
+            "out of `designed`, and only the owner's answer to its open "
+            "questions takes a module on from there, written by `nisse "
+            "answer`."))
 
     def test_a_design_sets_no_other_modules_done_check(self):
         first = self.head()
@@ -1092,7 +1130,10 @@ class Land(OnASlice):
             "module: look-back", "module: more"))
         self.put("sub/.mcp.json", "{}\n")
         self.put("CLAUDE.local.md", "# Mine\n")
-        rules.append("it adds the module doc of `more`, and " + ADDED)
+        # A link is a doc too: a checkout reads through it.
+        (self.work / "docs/modules/linked.md").symlink_to("more.md")
+        rules.append("it adds the module doc of `linked` and `more`, and "
+                     + ADDED)
         # A comment is no change to what the front matter says.
         self.refused(pushed("docs/modules/look-back.md", "kind: walkthrough",
                             "kind: walkthrough  # As it was."),
@@ -1107,6 +1148,8 @@ class Land(OnASlice):
         self.on_main(("docs/modules/history.md", "review: false",
                       "review: true"))
         self.take_in_main()
+        # Taken off in the checkout, `finish` puts it back as main has it.
+        self.swap("docs/modules/history.md", "review: true", "review: false")
         self.finished()
         before = self.main()
         text = (self.work / "docs/modules/history.md").read_text()
@@ -1742,6 +1785,31 @@ class NotItsOwn(unittest.TestCase):
                          "the connected account `mail`")
         self.assertEqual(land.accounts(["files", "mail"]),
                          "the connected accounts `files` and `mail`")
+
+    def test_an_account_named_is_left_to_the_owner(self):
+        before = self.plan(alarm={"state": "stub"})
+        asks = {"state": "designed", "connectors": ["mail"]}
+        after = plan.Plan([plan.Module(
+            "alarm", "docs/modules/alarm.md", asks, "## 7. Open questions\n"
+            "\n" + base.QUESTION)])
+        self.assertEqual(land.unasked(before, after, self.DESIGN), [])
+        # With no question to block the build, or approved, it is not.
+        self.assertEqual(land.unasked(before, self.plan(alarm=asks),
+                                      self.DESIGN), ["mail"])
+        after.named["alarm"].state = "approved"
+        self.assertEqual(land.unasked(before, after, self.DESIGN), ["mail"])
+        self.assertEqual(land.unasked(before, before, self.DESIGN), [])
+
+    def test_designed_is_left_by_the_owners_answer_only(self):
+        waits = self.plan(alarm={"state": "designed"})
+        for state in ("approved", "building", "built", "parked", "stub"):
+            self.assertTrue(land.answered(waits, self.plan(
+                alarm={"state": state}), self.BUILD), state)
+        self.assertFalse(land.answered(waits, waits, self.DESIGN))
+        self.assertFalse(land.answered(self.plan(alarm={"state": "stub"}),
+                                       self.plan(alarm={}), self.DESIGN))
+        self.assertFalse(land.answered(waits, self.plan(time={}),
+                                       self.BUILD))
 
     def test_of_another_modules_front_matter_only_the_mark_is_set(self):
         before = self.plan(alarm={}, time={}, sound={"review": "true"})

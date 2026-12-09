@@ -11,6 +11,7 @@ import math
 import re
 from datetime import datetime, timedelta, timezone
 
+import docs_check
 import plan
 import repo
 
@@ -168,8 +169,11 @@ def choose(project, settings, entries):
 
 
 def message(project, title, one):
-    """The first message of the helper of a slice."""
-    accounts = project.named[one.module].connectors
+    """The first message of the helper of a slice. A module's accounts
+    are leave only once its design is approved: until then the owner
+    has not been asked (D33)."""
+    module = project.named[one.module]
+    accounts = module.connectors * (module.state in docs_check.APPROVED)
     return MESSAGE.format(
         title=title, project=plan.clean(project.name), slice=plan.slug(one),
         what=plan.clean(one.title), kind=one.kind, module=one.module,

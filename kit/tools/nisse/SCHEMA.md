@@ -183,7 +183,8 @@ The answer is one action. This kit knows four.
 is the run's `tidy_model` for a garden slice and its `model` for any
 other. `message` is the helper's first message, whole, to pass on
 unchanged. It says which of the owner's connected accounts the
-helper may use: those the module's `connectors` name, or none.
+helper may use: those the module's `connectors` name once the
+module is approved, or none.
 
 ```json
 {"action": "land", "slice": "commands-1", "pr": 12,
@@ -399,8 +400,10 @@ module; of another module's a slice sets only `review: true`, and
 takes no such mark off that main still has; and a slice adds no
 module doc. A design slice that names an account its module did not
 have must leave the module `designed`, with a question that blocks
-the build open for the owner. `nisse finish` asks the same of a
-helper's work before it is pushed, as its `rules` step.
+the build open for the owner, and no slice takes its module out of
+`designed`. `nisse finish` asks these of a helper's work before it
+is pushed, as its `rules` step, apart from the mark, which it sets
+itself.
 
 The head that GitHub makes when it
 brings a branch up to date is taken for the finished commit when it
