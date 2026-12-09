@@ -42,14 +42,15 @@ no quotes.
 The slice in the `defer` has had its tries and is set aside for this
 run. Its pull request stays open, with what was pushed. Its `why` is
 what the kit saw. After it comes the session id of the slice's last
-helper, which stopped, failed or was cut off before it could explain
-itself.
+helper. No helper of the slice said why its work never landed.
 
 Read two things of that helper's session, and nothing else:
 `get_session`, for what it cost, the context it reached and how its
 last turn ended; and `list_events` with `kinds`
-`["assistant", "result"]` and `limit` 50, for the tail of its
-record. Read no further back, and no file or pull request.
+`["assistant", "result"]` and `limit` 100, for the tail of its
+record. The limit counts events before the kinds are kept, so where
+that page holds none of them, read one page further back, with
+`before_id`. Read no more than that, and no file or pull request.
 
 Think about what went wrong and what would have prevented it: a fact
 missing from the module's doc, a check that cannot pass, the

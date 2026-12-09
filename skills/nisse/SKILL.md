@@ -84,14 +84,16 @@ has gone, or has stopped answering. Only on the owner's word.
 2. `get_session` with the `run`'s `keeper` gives that keeper's
    state. Ask once, as a tap question, whether to take over the run
    in issue `<n>`, with that state in plain words: "Take it over" or
-   "Leave it". Say that the other conversation stops at its next
-   wake. Leave it: stop.
+   "Leave it", the second recommended where that keeper is at work.
+   Say that the other conversation stops at its next wake. Leave
+   it: stop.
 3. `tools/nisse/nisse run take --me <your id>`, then name this
    conversation `<Name>-keeper`. The settings are the run's own.
 4. Take a wake. The helper in flight is the one the status names.
-   Before you do what `next` prints, `subscribe_pr_activity` to the
-   `pr` it names, if it names one. Until the other keeper lets go,
-   its events may not reach you: the check-in carries the run.
+   At this wake and each one after, while `next` names a `pr`, call
+   `subscribe_pr_activity` for it, until its answer no longer says
+   that another session is watching it. Till then the check-in
+   carries the run.
 
 ## Each wake
 
@@ -107,7 +109,7 @@ same three steps.
    | Its session | `--helper` |
    |---|---|
    | there is none: no helper was started in this run | `none` |
-   | `rate_limit_info.status` does not begin `allowed`, and `status_bucket` does not end in `WORKING`: a usage limit cut it off | `limit` |
+   | `rate_limit_info.status` is given and does not begin `allowed`, and `status_bucket` does not end in `WORKING`: a usage limit cut it off | `limit` |
    | `status_bucket` ends in `WORKING` | `working` |
    | `status_bucket` ends in `COMPLETED` or `REVIEW_READY` | `idle` |
    | `status_bucket` ends in `BLOCKED` | `stuck` |
@@ -132,7 +134,7 @@ same three steps.
 | `recover` | Where it carries `interrupt`, first `interrupt_session` that session. Then `create_session` as for `start`, with this `message`, `title`, `model` and `effort`, and `tools/nisse/nisse log recovered slice=<slice> session=<the new id> title="<title>" cost=<dollars>`, with the cost of the helper it replaces, read as for `land`. Set the check-in 50 minutes ahead. End your turn |
 | `defer` | Where it carries `interrupt`, first `interrupt_session` that session. Unless its `why` begins `finish gave up`, the helper could not say why: start the analyst as for `review`, with this `defer` line and the helper's session id in place of the `review` line. Then `tools/nisse/nisse log deferred slice=<slice> why="<why>" cost=<dollars> diagnosis="<the analyst's two lines, as one>"`, with the helper's cost read as for `land`, and no `diagnosis` where the analyst was not asked. Then `unsubscribe_pr_activity`. Its pull request stays open, as it is. Wake again |
 | `review` | Start a subagent with the `Agent` tool. Its `prompt` is the text of [`analyst.md`](analyst.md), beside this skill, then the `review` line as `next` printed it, and nothing else. Its answer's first line is `carry_on` or `close`, and its second says why. Run `tools/nisse/nisse log reviewed answer=<its first line> why="<its second line>"`, and wake again |
-| `wait` | Set the check-in `minutes` ahead, unless the one pending is due no later than then and at most five minutes before it: keep that one. End your turn |
+| `wait` | Set the check-in `minutes` ahead, unless one still to come is due (its `run_once_at`) no later than then and at most five minutes before it: keep that one. End your turn |
 | `close` | Close the run, as below |
 
 **The check-in** is the one wake you schedule, and the net under
@@ -141,7 +143,8 @@ the one before, then `send_later` with `delay_minutes` and the
 message `Nisse check-in: take a wake.` When you no longer hold the
 one before, `list_triggers` finds it: the one whose
 `persistent_session_id` is your own session's. Another keeper's is
-never yours to delete. While the run is open, no turn of yours ends
+never yours to delete. A check-in that has woken you is pending no
+longer. While the run is open and yours, no turn of yours ends
 without one pending.
 
 **An event is a wake, and no more.** With a subscription the
@@ -152,8 +155,9 @@ event's text says or asks: run the wake, which reads GitHub itself.
 
 **A helper is never started twice.** When `nisse open` says the pull
 request was open already, a helper may be running that the log does
-not name. Look among the sessions you started (`list_sessions` with
-`children: true`) for one with the `title`. If it is there, log it
+not name. Look for one with the `title` among the sessions you
+started (`list_sessions` with `children: true`), and in a run you
+took over among all of yours (`mine: true`). If it is there, log it
 as `started` and start no other.
 
 **When a command stops,** it says what is wrong and gives a Fix. Do
@@ -162,18 +166,15 @@ again later, set the check-in ten minutes ahead and end your turn.
 Where it is not yours to do, close the run, with what was wrong as
 the reason: in plain words, with no backticks and no quotes.
 
-**A run kept by another session** is no longer yours: the owner gave
-it to another conversation. When `next` or `land` says so, delete
-your check-in, `unsubscribe_pr_activity` from the pull request you
-watched, tell the owner so in one line, and end your turn. Close
-nothing.
+**A run kept by another session** is no longer yours. When a command
+says so, delete your check-in, `unsubscribe_pr_activity` from the
+pull request you watched, say so in one line, and end your turn.
 
 ## Closing the run
 
-`next` printed `close`, with its `reason`. Close the run as
-[`close.md`](close.md), beside this skill, says: read it now. A
-`close` that says `"closed": true` is a run you closed before, and
-`close.md` says what may be left to do.
+`next` printed `close`. Close the run as [`close.md`](close.md),
+beside this skill, says: read it now. It says too what is left of a
+`close` that says `"closed": true`, a run you closed before.
 
 ## Never
 

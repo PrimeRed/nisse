@@ -79,8 +79,9 @@ and `land` are refused, and an old keeper that wakes lets go of its
 check-in and its pull request and closes nothing. The new keeper
 finds the helper in flight in the run's log, and watches the pull
 request in flight. A pull request's events go to one session at a
-time (F13), so until the old keeper lets go the check-in carries
-the run.
+time (F13), so the new keeper asks for them again at each wake until
+the old keeper has let go, and the check-in carries the run
+meanwhile.
 
 ### The settings
 
@@ -152,8 +153,8 @@ it with `wait`. A rerun was not seen to send an event, so after
 
 **The check-in** is the net under everything else. It is scheduled
 before a helper starts, 50 minutes ahead, and set again at a wake
-that ends in `wait`, for the time `next` gives, unless the one
-pending already falls in the five minutes before then. One is
+that ends in `wait`, for the time `next` gives, unless one still to
+come already falls in the five minutes before then. One is
 pending at a time: setting it replaces the one before, and a keeper
 touches no check-in but its own. That catches a helper that died,
 an event that never came, and a keeper that was restarted. It also
@@ -199,8 +200,9 @@ for efficiency, why, and what would fix it. It runs:
   flagged. It then also answers one question: carry on, or close the
   run now. A run in which something is wrong for every slice stops
   spending until the owner has seen why;
-- **when a helper died** and so could not explain itself. Only then
-  does it read the tail of a helper's record.
+- **when a slice is deferred** and its helper did not explain
+  itself, as a helper does when `finish` gives up. Only then does it
+  read the tail of a helper's record.
 
 It returns at most three proposals, each with its figure, and under
 1 k tokens to the keeper. A proposal that is a missing fact becomes
@@ -310,9 +312,9 @@ opens, since that file is the owner's (D28).
   it.
 - It is triggered by "assign a nisse", "how is the nisse", "take
   over the nisse", "stop the nisse", "undo the last run", and by any
-  wake in a keeper conversation. Account skills load in helpers too (F1), so its
-  description says it is for the owner's conversations and a
-  keeper's wakes, and never for a conversation on a `nisse/…`
+  wake in a keeper conversation. Account skills load in helpers too
+  (F1), so its description says it is for the owner's conversations
+  and a keeper's wakes, and never for a conversation on a `nisse/…`
   branch.
 - "Stop the nisse" works in any of the owner's conversations, not
   only the keeper's: it logs `stop` to the run issue, and the
@@ -413,15 +415,18 @@ None.
     its age, since a new session reads working at once; a `wait`
     keeps a check-in due in the five minutes before its wake; the
     settings name the designs a run writes one phase ahead.
-  - A keeper finds its own check-in by `persistent_session_id`.
+  - A keeper finds its own check-in by `persistent_session_id`, as
+    the first run's check-ins were listed (F13).
   - Taking over is asked once, with the old keeper's state. The new
     keeper finds the helper in flight through `status`.
   - On `defer`, unless `finish` gave up, the analyst reads the
-    helper's state and the newest 50 events of its record, and the
-    keeper logs its `diagnosis`. Reading another session's events
+    helper's state and the tail of its record, and the keeper logs
+    its `diagnosis`. Reading another session's events
     has not been tried.
-  - The close pull request lands with `--setup` once green. Then one
-    notification, and the report as the last message.
+  - The close pull request lands with `--setup` once green, and is
+    left open after half an hour without. Then one notification, and
+    the report, both from `nisse report`, so a run taken over counts
+    whole.
   - Left for slice 3: the analyst's proposals and the queue lines
     they leave, publishing, and the return report.
   - Open: whether a check-in that falls inside a limit arrives (S8).

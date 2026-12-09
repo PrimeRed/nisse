@@ -201,8 +201,10 @@ class Skill(unittest.TestCase):
         said = dict(zip([cell.strip("`") for cell in
                          cells(self.body, "Its session", 1)],
                         cells(self.body, "Its session", 0)))
-        self.assertIn("`rate_limit_info.status` does not begin `allowed`",
-                      said["limit"])
+        # A session that gives no usage state is not taken for one at
+        # a limit: that would spend a try on a usage limit never met.
+        self.assertIn("`rate_limit_info.status` is given and does not "
+                      "begin `allowed`", said["limit"])
         self.assertIn("does not end in `WORKING`", said["limit"])
         # The first row that fits decides, so it comes before the
         # buckets that a helper cut off may read as.
@@ -261,7 +263,8 @@ class Skill(unittest.TestCase):
         brief = ANALYST.read_text(encoding="utf-8")
         part = brief[brief.index("## A deferral"):]
         for words in ("`get_session`", "`list_events`",
-                      '`["assistant", "result"]`', "`limit` 50",
+                      '`["assistant", "result"]`', "`limit` 100",
+                      "`before_id`",
                       "Answer in two lines, and nothing else"):
             self.assertIn(words, part)
         self.assertIn("a `review` or a `defer`", brief)
@@ -294,10 +297,14 @@ class Skill(unittest.TestCase):
         # set again the check-in it had, for almost the same minute.
         wait = dict(zip(rows(self.body, "`action`"),
                         cells(self.body, "`action`", 1)))["wait"]
-        self.assertTrue(wait.startswith("Set the check-in `minutes` ahead, "
-                                        "unless the one pending is due no "
-                                        "later than then and at most five "
-                                        "minutes before it: keep that one"))
+        self.assertTrue(wait.startswith(
+            "Set the check-in `minutes` ahead, unless one still to come is "
+            "due (its `run_once_at`) no later than then and at most five "
+            "minutes before it: keep that one"))
+        # The check-in that woke the keeper is not one to keep: with it
+        # kept, a wait of a minute would leave none at all.
+        self.assertRegex(self.body, r"A check-in that has woken you is "
+                         r"pending no\s+longer")
 
     def test_a_keeper_touches_no_check_in_but_its_own(self):
         # The account's scheduled messages are every keeper's.
@@ -311,9 +318,12 @@ class Skill(unittest.TestCase):
         self.assertIn("nothing more for it.", source)
         said = self.body[self.body.index("**A run kept by another session"):]
         said = said[:said.index("\n\n")]
-        for words in ("delete\nyour check-in", "`unsubscribe_pr_activity`",
-                      "end your turn", "Close\nnothing"):
+        for words in ("delete your check-in", "`unsubscribe_pr_activity`",
+                      "end your turn"):
             self.assertIn(words, said)
+        # Its own rule for a check-in holds only while the run is its.
+        self.assertRegex(self.body, r"While the run is open and yours, no "
+                         r"turn of yours ends\s+without one pending")
 
     def test_what_it_reads_of_the_status_is_what_the_kit_writes(self):
         source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
@@ -345,7 +355,16 @@ class Skill(unittest.TestCase):
         said = said[:said.index("\n## ")]
         self.assertIn("Only on the owner's word", said)
         self.assertIn("tap question", said)
-        self.assertIn('"Take it over" or\n   "Leave it"', said)
+        self.assertIn('"Take it over" or\n   "Leave it", the second '
+                      'recommended where that keeper is at work', said)
+        # The pull request's events go to one session at a time, so
+        # the new keeper asks for them until the old one has let go.
+        self.assertRegex(said, r"At this wake and each one after, while "
+                         r"`next` names a `pr`, call\s+`subscribe_pr_activity`"
+                         r" for it, until its answer no longer says")
+        # A helper the old keeper started is not among this one's.
+        self.assertIn("in a run you\ntook over among all of yours "
+                      "(`mine: true`)", self.body)
         # The new keeper watches the pull request in flight; its
         # events may still go to the old one, so the check-in carries
         # the run until they do not.
@@ -425,11 +444,14 @@ class Close(unittest.TestCase):
     def step(self, number):
         return dict(self.steps)[str(number)]
 
-    def test_it_is_six_steps_in_order(self):
+    def test_it_is_seven_steps_in_order(self):
         self.assertEqual([number for number, _ in self.steps],
-                         ["1", "2", "3", "4", "5", "6"])
+                         ["1", "2", "3", "4", "5", "6", "7"])
         self.assertIn('`tools/nisse/nisse run close --me <your id> '
                       '"<reason>"`', self.step(2))
+        # A keeper whose run was taken from it closes nothing.
+        self.assertRegex(self.step(2), r"kept by another session, the run "
+                         r"is not yours to\s+close")
         for tool in ("`delete_trigger`", "`unsubscribe_pr_activity`"):
             self.assertIn(tool, self.step(3))
 
@@ -446,9 +468,28 @@ class Close(unittest.TestCase):
                          r"at least\s+passed")
         self.assertIn("`updated`", said)
         self.assertIn("set the check-in ten minutes ahead", said)
+        # The wait is bounded, as an unchecked pull request is in a
+        # run: checks that never come leave it open, and the report
+        # still goes out.
+        self.assertRegex(said, r"under half\s+an hour old")
+        self.assertIn("- Anything else, or `land` stopped: leave it open",
+                      said)
+
+    def test_what_the_run_did_is_read_from_its_log(self):
+        # Whoever kept the run: a keeper that took it over logged only
+        # its own share.
+        said = self.step(5)
+        self.assertIn("`tools/nisse/nisse report --json`", said)
+        shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
+        for name in ('"rows"', '"end"', '"dollars"', '"all"'):
+            self.assertIn(name, shown)
+        report = self.step(7)
+        self.assertIn("Landed: <each row whose end is landed>", report)
+        self.assertIn("Cost: $<dollars.all>", report)
+        self.assertNotIn("you logged", self.text)
 
     def test_one_notification_goes_to_the_owners_phone(self):
-        said = self.step(5)
+        said = self.step(6)
         self.assertIn("`PushNotification`", said)
         self.assertIn("`status`\n   `proactive`", said)
         self.assertIn("under 200 characters", said)
@@ -461,11 +502,12 @@ class Close(unittest.TestCase):
                              file.read_text(encoding="utf-8"))
 
     def test_the_report_is_the_last_message(self):
-        said = self.step(6)
+        said = self.step(7)
         self.assertIn("as your last message", said)
         for line in ("Stopped:", "Landed:", "Cost: $", "Waiting:"):
             self.assertIn(line, said)
-        self.assertIn("the close pull request where it did not land", said)
+        self.assertRegex(said, r"the close pull request where\s+it did not "
+                         r"land")
 
     def test_a_run_closed_before_goes_on_only_to_its_report(self):
         said = self.text[self.text.index("## A run you closed before"):]
