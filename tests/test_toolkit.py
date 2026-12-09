@@ -2533,6 +2533,13 @@ def now(minutes=0):
                          time.gmtime(time.time() + minutes * 60))
 
 
+def lifted(when):
+    """The wake `nisse next` gives for a usage limit that lifts at
+    `when`: a few minutes after it, so that it falls outside it."""
+    return decide.stamp(decide.moment(when)
+                        + timedelta(minutes=decide.LIFTED))
+
+
 class Next(InARun):
     """`nisse next`: the keeper's one next action. 2: never `start`
     with a helper in flight. 4: only the run's keeper. 17: a run
@@ -2813,7 +2820,8 @@ class Next(InARun):
         # While its limit holds, the helper that was cut off is waited for.
         lifts = now(90)
         said = self.next("limit", f"limit:{lifts}")
-        self.assertEqual((said["action"], said["wake"]), ("wait", lifts))
+        self.assertEqual((said["action"], said["wake"]),
+                         ("wait", lifted(lifts)))
         self.assertEqual(self.next("idle", f"limit:{lifts}")["why"],
                          "usage is at a limit")
         # The fresh helper is the slice's helper from then on.
@@ -3153,25 +3161,30 @@ class Next(InARun):
             "event": "opened", "keeper": "session_keeper",
             "main": self.at("refs/heads/main")}])
 
-    def test_at_a_usage_limit_the_one_wake_is_when_it_lifts(self):
+    def test_at_a_usage_limit_the_one_wake_is_just_after_it_lifts(self):
+        # S8's fallback: a wake that fell inside the limit might not
+        # come, so it is set a few minutes after the reset.
+        self.assertEqual(decide.LIFTED, 5)
         lifts = now(180)
         said = self.next(usage=f"limit:{lifts}")
         self.assertEqual((said["action"], said["why"], said["wake"]),
-                         ("wait", "usage is at a limit", lifts))
-        self.assertIn(said["minutes"], (180, 181))
+                         ("wait", "usage is at a limit", lifted(lifts)))
+        self.assertIn(said["minutes"], (185, 186))
         seconds = str(int(time.time()) + 3600)
         self.assertIn(self.next(usage=f"limit:{seconds}")["minutes"],
-                      (60, 61))
+                      (65, 66))
         self.assertEqual(self.next(usage=f"limit:{seconds}000")["wake"],
                          self.next(usage=f"limit:{seconds}")["wake"])
         number = self.opened()
         said = self.next("limit", f"limit:{lifts}")
         self.assertEqual((said["action"], said["wake"], said["pr"]),
-                         ("wait", lifts, number))
+                         ("wait", lifted(lifts), number))
         self.assertEqual(self.next("working", f"limit:{lifts}")["wake"],
-                         lifts)
+                         lifted(lifts))
         # A limit that lifted before now still gives a wake to come.
         said = self.next("working", "limit:" + now(-5))
+        self.assertEqual((said["action"], said["minutes"]), ("wait", 1))
+        said = self.next("working", "limit:" + now(-60))
         self.assertEqual((said["action"], said["minutes"]), ("wait", 1))
         made = self.pushed()
         self.checks(made, GREEN)        # Landing waits for no limit.
@@ -3352,7 +3365,8 @@ class Decide(unittest.TestCase):
                 self.assertEqual(said["minutes"], (wake - NOON).seconds / 60
                                  + (wake - NOON).days * 1440, about)
                 if reset and reset > NOON:
-                    self.assertEqual(wake, reset, about)
+                    self.assertEqual(wake, reset + timedelta(
+                        minutes=decide.LIFTED), about)
             elif said["action"] == "close":
                 self.assertTrue(said["reason"], about)
             elif said["action"] == "start":

@@ -23,14 +23,13 @@ FOLDER = REPO / "skills" / "nisse"
 SKILL = FOLDER / "SKILL.md"
 SETTINGS = FOLDER / "settings.md"
 ANALYST = FOLDER / "analyst.md"
+CLOSE = FOLDER / "close.md"
 
 # A subcommand named as `tools/nisse/nisse <word>`, or `... run <word>`.
 COMMAND = re.compile(r"tools/nisse/nisse ((?:run )?[a-z][a-z-]*)")
 # What the owner says to open the skill.
-PHRASES = ("assign a nisse", "how is the nisse", "stop the nisse")
-# The state of a helper that the skill does not give yet: how a helper
-# cut off by a usage limit looks from outside is `keeper` 2's to build.
-TO_COME = {"limit"}
+PHRASES = ("assign a nisse", "how is the nisse", "take over the nisse",
+           "stop the nisse")
 # The session's own tools that a wake cannot do without.
 TOOLS = ("get_session", "create_session", "subscribe_pr_activity",
          "unsubscribe_pr_activity", "send_later", "delete_trigger",
@@ -115,20 +114,22 @@ class Skill(unittest.TestCase):
 
     def test_every_command_it_names_is_the_kits(self):
         have = helper.subcommands()
-        for file in (SKILL, SETTINGS):
+        for file in (SKILL, SETTINGS, CLOSE):
             named = set(COMMAND.findall(file.read_text(encoding="utf-8")))
             self.assertTrue(named)
             self.assertLessEqual(named, have, file.name)
 
     def test_it_names_every_command_a_keeper_runs(self):
-        named = set(COMMAND.findall(self.body))
+        named = set(COMMAND.findall(self.body + CLOSE.read_text(
+            encoding="utf-8")))
         self.assertLessEqual(
-            {"check", "status", "run open", "run close", "next", "open",
-             "land", "log"}, named)
+            {"check", "status", "run open", "run close", "run take",
+             "next", "open", "land", "log"}, named)
 
     def test_it_names_no_command_that_is_a_helpers(self):
-        for name in ("begin", "finish", "park", "blocked"):
-            self.assertNotIn(name, COMMAND.findall(self.body))
+        for text in (self.body, CLOSE.read_text(encoding="utf-8")):
+            for name in ("begin", "finish", "park", "blocked"):
+                self.assertNotIn(name, COMMAND.findall(text))
 
     def test_it_has_a_row_for_every_action_the_kit_answers(self):
         # When `next` learns a new action, this says to give the
@@ -156,9 +157,11 @@ class Skill(unittest.TestCase):
                 self.assertEqual(named[:len(run.NEEDS[event])],
                                  run.NEEDS[event])
                 # A helper that ends gives its cost, landed or not, for
-                # `nisse report`.
+                # `nisse report`. One that could not say why it was
+                # set aside is given the analyst's word on it.
                 ends = event in ("landed", "deferred", "recovered")
-                self.assertEqual(named, run.NEEDS[event] + ["cost"] * ends)
+                self.assertEqual(named, run.NEEDS[event] + ["cost"] * ends
+                                 + ["diagnosis"] * (event == "deferred"))
 
     def test_a_helper_that_waits_on_nobody_is_interrupted_first(self):
         said = dict(zip(rows(self.body, "`action`"),
@@ -180,16 +183,46 @@ class Skill(unittest.TestCase):
             self.assertIn(f"{name} <", line)
 
     def test_every_state_of_a_helper_it_gives_is_one_next_takes(self):
-        given = {cell.strip("`") for cell in
-                 cells(self.body, "Its `status_bucket` ends in", 1)}
-        self.assertEqual(given, set(decide.HELPERS) - TO_COME)
+        given = [cell.strip("`") for cell in
+                 cells(self.body, "Its session", 1)]
+        self.assertEqual(sorted(given), sorted(decide.HELPERS))
 
     def test_it_reads_every_state_a_session_can_be_in(self):
         # The five the platform gives a session seen from outside (F13).
-        seen = " ".join(cells(self.body, "Its `status_bucket` ends in", 0))
+        seen = " ".join(cells(self.body, "Its session", 0))
         for bucket in ("WORKING", "BLOCKED", "REVIEW_READY", "COMPLETED",
                        "FAILED"):
             self.assertIn(f"`{bucket}`", seen)
+
+    def test_a_helper_cut_off_by_a_limit_is_told_apart(self):
+        # S8 has not been run, so what a helper at a limit reads from
+        # outside has not been seen. Its own usage state is the sign:
+        # a session that a limit refused, and that is not at work.
+        said = dict(zip([cell.strip("`") for cell in
+                         cells(self.body, "Its session", 1)],
+                        cells(self.body, "Its session", 0)))
+        self.assertIn("`rate_limit_info.status` does not begin `allowed`",
+                      said["limit"])
+        self.assertIn("does not end in `WORKING`", said["limit"])
+        # The first row that fits decides, so it comes before the
+        # buckets that a helper cut off may read as.
+        order = [cell.strip("`") for cell in
+                 cells(self.body, "Its session", 1)]
+        self.assertLess(order.index("limit"), order.index("idle"))
+        self.assertLess(order.index("limit"), order.index("failed"))
+        self.assertRegex(self.body, r"The\s+first row that fits gives its "
+                         r"state")
+        # The kit waits out the limit, then gives the slice a fresh
+        # helper: S8's fallback.
+        self.assertIn("cut off by a usage limit that has lifted",
+                      decide.GONE["limit"])
+
+    def test_a_helper_is_read_by_its_state_whatever_its_age(self):
+        # The first landing: a new session reads WORKING from the
+        # moment it is made, and two that had finished in under five
+        # minutes held the run up for five more.
+        self.assertIn("whatever its age", self.body)
+        self.assertNotIn("five minutes ago", self.body)
 
     def test_it_gives_usage_as_next_reads_it(self):
         self.assertIn("`--usage ok`", self.body)
@@ -204,7 +237,7 @@ class Skill(unittest.TestCase):
                          cells(self.body, "`action`", 1)))["start"]
         self.assertIn(f"set the check-in {decide.CHECK_IN} minutes ahead",
                       start)
-        self.assertRegex(self.body, r"no turn of\s+yours ends without one "
+        self.assertRegex(self.body, r"no turn of\s+yours ends\s+without one "
                          r"pending")
 
     def test_a_landing_that_stopped_is_not_asked_for_again(self):
@@ -213,6 +246,25 @@ class Skill(unittest.TestCase):
         self.assertTrue(land.endswith("Unless it stopped, wake again"))
         self.assertIn("`unsubscribe_pr_activity`", land)
         self.assertIn("rounded to cents", land)
+
+    def test_a_helper_that_could_not_say_why_is_diagnosed(self):
+        # The analyst reads the tail of a helper's record only when it
+        # died and so could not explain itself (D14).
+        said = dict(zip(rows(self.body, "`action`"),
+                        cells(self.body, "`action`", 1)))["defer"]
+        source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
+        self.assertIn('f"finish gave up on {name} "', source)
+        self.assertIn("Unless its `why` begins `finish gave up`", said)
+        self.assertIn("start the analyst as for `review`, with this `defer` "
+                      "line and the helper's session id", said)
+        self.assertIn("no `diagnosis` where the analyst was not asked", said)
+        brief = ANALYST.read_text(encoding="utf-8")
+        part = brief[brief.index("## A deferral"):]
+        for words in ("`get_session`", "`list_events`",
+                      '`["assistant", "result"]`', "`limit` 50",
+                      "Answer in two lines, and nothing else"):
+            self.assertIn(words, part)
+        self.assertIn("a `review` or a `defer`", brief)
 
     def test_the_analysts_look_is_a_subagent_given_its_brief(self):
         said = dict(zip(rows(self.body, "`action`"),
@@ -233,8 +285,35 @@ class Skill(unittest.TestCase):
 
     def test_a_run_closed_before_is_not_closed_again(self):
         self.assertIn('`"closed": true`', self.body)
+        self.assertIn('`"closed": true`', CLOSE.read_text(encoding="utf-8"))
         self.assertIn('"closed": bool(written)', (
             helper.TOOLS / "cli.py").read_text(encoding="utf-8"))
+
+    def test_a_wait_keeps_a_check_in_that_is_due_by_then(self):
+        # The first landing: most wakes ended in `wait`, and each one
+        # set again the check-in it had, for almost the same minute.
+        wait = dict(zip(rows(self.body, "`action`"),
+                        cells(self.body, "`action`", 1)))["wait"]
+        self.assertTrue(wait.startswith("Set the check-in `minutes` ahead, "
+                                        "unless the one pending is due no "
+                                        "later than then and at most five "
+                                        "minutes before it: keep that one"))
+
+    def test_a_keeper_touches_no_check_in_but_its_own(self):
+        # The account's scheduled messages are every keeper's.
+        self.assertRegex(self.body, r"`persistent_session_id` is your own\s+"
+                         r"session's")
+
+    def test_a_run_another_keeper_took_is_left_alone(self):
+        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        self.assertIn("Only the keeper a run's issue names acts on the run.",
+                      source)
+        self.assertIn("nothing more for it.", source)
+        said = self.body[self.body.index("**A run kept by another session"):]
+        said = said[:said.index("\n\n")]
+        for words in ("delete\nyour check-in", "`unsubscribe_pr_activity`",
+                      "end your turn", "Close\nnothing"):
+            self.assertIn(words, said)
 
     def test_what_it_reads_of_the_status_is_what_the_kit_writes(self):
         source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
@@ -255,9 +334,35 @@ class Skill(unittest.TestCase):
                          run.NEEDS["landed"] + ["cost"])
 
     def test_the_run_is_opened_landed_and_closed_as_its_keeper(self):
-        for name in ("run open", "run close", "next", "land <pr>"):
+        text = self.body + CLOSE.read_text(encoding="utf-8")
+        for name in ("run open", "run close", "run take", "next",
+                     "land <pr>"):
             self.assertIn(f"`tools/nisse/nisse {name} --me <your id>",
-                          self.body, name)
+                          text, name)
+
+    def test_a_run_is_taken_over_only_on_the_owners_word(self):
+        said = self.body[self.body.index("## Taking over a run"):]
+        said = said[:said.index("\n## ")]
+        self.assertIn("Only on the owner's word", said)
+        self.assertIn("tap question", said)
+        self.assertIn('"Take it over" or\n   "Leave it"', said)
+        # The new keeper watches the pull request in flight; its
+        # events may still go to the old one, so the check-in carries
+        # the run until they do not.
+        order = [said.index(word) for word in (
+            "`get_session`", "`tools/nisse/nisse run take --me <your id>`",
+            "`<Name>-keeper`", "`subscribe_pr_activity`")]
+        self.assertEqual(order, sorted(order))
+        # A run kept by another is never taken unasked, when a run is
+        # assigned either.
+        self.assertRegex(self.body, r"kept by another session: take it "
+                         r"over, as below,\s+on the owner's word")
+        # The helper it started is found in the log, not among the
+        # sessions this conversation started.
+        self.assertIn("`tools/nisse/nisse status --json` names it, at "
+                      "`run.flight`", self.body)
+        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        self.assertIn('"flight": ', source)
 
     def test_a_helper_is_given_its_message_word_for_word(self):
         start = next(cell for name, cell in zip(
@@ -273,32 +378,100 @@ class Skill(unittest.TestCase):
             "create_session", "nisse log started")]
         self.assertEqual(order, sorted(order))
 
+    def test_the_owner_is_told_how_the_run_ends(self):
+        # The first landing: asked for one module, the run wrote the
+        # designs ahead too, and the owner had been told of two slices.
+        self.assertRegex(self.body, r"the designs it then\s+writes one "
+                         r"phase ahead")
+
     def test_it_names_the_tools_a_wake_needs(self):
         for tool in TOOLS:
             self.assertIn(f"`{tool}`", self.body, tool)
 
     def test_every_file_it_points_to_is_beside_it(self):
         linked = set(re.findall(r"\]\(([^)]+)\)", self.body))
-        self.assertEqual(linked, {SETTINGS.name, ANALYST.name})
+        self.assertEqual(linked, {SETTINGS.name, ANALYST.name, CLOSE.name})
         for name in linked:
             self.assertTrue((FOLDER / name).is_file(), name)
 
     def test_the_folder_holds_what_a_skill_is_uploaded_with(self):
         self.assertEqual(sorted(path.name for path in FOLDER.iterdir()),
-                         ["SKILL.md", "analyst.md", "settings.md"])
+                         ["SKILL.md", "analyst.md", "close.md",
+                          "settings.md"])
 
     def test_no_line_of_prose_runs_past_72_characters(self):
-        for file in (SKILL, SETTINGS, ANALYST):
+        for file in (SKILL, SETTINGS, ANALYST, CLOSE):
             for number, line in enumerate(
                     file.read_text(encoding="utf-8").split("\n"), 1):
-                if line.startswith(("|", "description: ")) \
-                        or line.strip().startswith("`"):
+                if line.strip().startswith(("|", "`")) \
+                        or line.startswith("description: "):
                     continue
                 self.assertLessEqual(len(line), 72, f"{file.name}:{number}")
 
     def test_it_has_no_em_dash(self):
-        for file in (SKILL, SETTINGS):
+        for file in (SKILL, SETTINGS, ANALYST, CLOSE):
             self.assertNotIn("—", file.read_text(encoding="utf-8"))
+
+
+class Close(unittest.TestCase):
+    """skills/nisse/close.md"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = CLOSE.read_text(encoding="utf-8")
+        cls.steps = re.findall(r"(?ms)^(\d)\. (.*?)(?=^\d\. |^## |\Z)",
+                               cls.text)
+
+    def step(self, number):
+        return dict(self.steps)[str(number)]
+
+    def test_it_is_six_steps_in_order(self):
+        self.assertEqual([number for number, _ in self.steps],
+                         ["1", "2", "3", "4", "5", "6"])
+        self.assertIn('`tools/nisse/nisse run close --me <your id> '
+                      '"<reason>"`', self.step(2))
+        for tool in ("`delete_trigger`", "`unsubscribe_pr_activity`"):
+            self.assertIn(tool, self.step(3))
+
+    def test_the_close_pull_request_lands_through_the_gate(self):
+        said = self.step(4)
+        self.assertIn("`tools/nisse/nisse land <pr> --setup`", said)
+        # `--setup` refuses while a run is open: the close comes first.
+        self.assertIn("the run is closed", said)
+        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        words = "--setup`, once the run is closed."
+        self.assertTrue(words in source, words)
+        # Green is what it is for main, and nothing less.
+        self.assertRegex(said, r"Every one has ended, none failed and one "
+                         r"at least\s+passed")
+        self.assertIn("`updated`", said)
+        self.assertIn("set the check-in ten minutes ahead", said)
+
+    def test_one_notification_goes_to_the_owners_phone(self):
+        said = self.step(5)
+        self.assertIn("`PushNotification`", said)
+        self.assertIn("`status`\n   `proactive`", said)
+        self.assertIn("under 200 characters", said)
+        example, = re.findall(r"As: `([^`]+)`", said)
+        self.assertLess(len(" ".join(example.split())), 200)
+        self.assertIn("send no other", said)
+        # Nothing else in a run sends one.
+        for file in (SKILL, SETTINGS, ANALYST):
+            self.assertNotIn("PushNotification",
+                             file.read_text(encoding="utf-8"))
+
+    def test_the_report_is_the_last_message(self):
+        said = self.step(6)
+        self.assertIn("as your last message", said)
+        for line in ("Stopped:", "Landed:", "Cost: $", "Waiting:"):
+            self.assertIn(line, said)
+        self.assertIn("the close pull request where it did not land", said)
+
+    def test_a_run_closed_before_goes_on_only_to_its_report(self):
+        said = self.text[self.text.index("## A run you closed before"):]
+        self.assertIn('`"closed": true`', said)
+        self.assertIn("run step 2 again and go on from step 4", said)
+        self.assertIn("say nothing more", said)
 
 
 class Settings(unittest.TestCase):
@@ -396,6 +569,18 @@ class Settings(unittest.TestCase):
 
     def test_a_first_run_is_given_every_setting(self):
         self.assertRegex(self.text, r"Give\s+`run open` every setting then")
+
+    def test_the_designs_ahead_are_shown_with_the_count(self):
+        self.assertIn("the run then writes the designs one phase ahead, "
+                      "where it may design", self.given["Modules this run"][0])
+        said = self.text[self.text.index("## As last time"):]
+        self.assertRegex(said, r"writes the\s+designs one phase ahead")
+        self.assertIn("`docs/INDEX.md`", said)
+        # As `next` chooses: the designs one phase ahead come once the
+        # count, or the phase, is built.
+        source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
+        self.assertIn('one.kind == "design"', source)
+        self.assertIn("one.phase <= began + 1", source)
 
     def test_a_changed_name_waits_with_a_net_and_is_no_wake(self):
         said = self.text[self.text.index("## A changed name"):]

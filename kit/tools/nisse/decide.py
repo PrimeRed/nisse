@@ -21,6 +21,8 @@ CHECKS = 10         # While a pull request's checks run.
 UNCHECKED = 20      # A finished push with no check by then closes the run.
 LISTED = 5          # A pull request just opened is listed by then.
 TURN = 5            # While a helper with no slice ends its turn.
+LIFTED = 5          # A wake at a usage limit comes this long after it
+                    # lifts, so that it falls outside it (S8's fallback).
 # A slice gets its first helper's try and this many more in a run,
 # whether it is sent back or taken up by a fresh helper. Then it is
 # deferred.
@@ -270,8 +272,10 @@ class Wake:
         self.github = github
 
     def wait(self, why, minutes=0, **more):
-        """While usage is at a limit there is one wake, when it lifts."""
-        until = max(self.reset or self.now + timedelta(minutes=minutes),
+        """While usage is at a limit there is one wake, a few minutes
+        after it lifts."""
+        until = max(self.reset + timedelta(minutes=LIFTED) if self.reset
+                    else self.now + timedelta(minutes=minutes),
                     self.now + timedelta(minutes=1))
         return {"action": "wait", "why": why, "wake": stamp(until),
                 "minutes": math.ceil((until - self.now).total_seconds() / 60),

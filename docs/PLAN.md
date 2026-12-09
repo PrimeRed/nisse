@@ -5,13 +5,13 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs.
 
-**The one next step:** Phase 2, its seventh step: `keeper` 2,
-usage limits, recovery and closing. What `toolkit` 6 left for
-`keeper` 2 and 3 is in that module's Built, and what the first
-landing asks of it is in the last table of
-[`trials/first-landing.md`](../trials/first-landing.md): findings
-2, 3 and 4. When the slice has landed, replace this line with the
-next slice in the order given in §7.
+**The one next step:** Phase 2, its eighth step: `keeper` 3,
+publishing, and the return report with its tap questions. What
+`toolkit` 6 and `keeper` 2 left for it is in their modules' Built:
+the analyst's proposals, at a review as at the close, and the queue
+lines they leave in the close pull request. When the slice has
+landed, replace this line with the next slice in the order given in
+§7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at

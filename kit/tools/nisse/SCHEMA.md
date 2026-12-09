@@ -333,9 +333,9 @@ checks run or have yet to start, 5 while a helper with no slice in
 flight ends its turn. Two waits are for GitHub to catch up: up to 5
 while its listing does not name a pull request opened a moment ago,
 and 1 while it has not said whether a green pull request can be
-merged. While usage is at a limit the wake is when it lifts. `slice`
-is given when a slice is in flight, and `pr` once its pull request
-is found.
+merged. While usage is at a limit the wake is 5 minutes after it
+lifts, so that it falls outside the limit. `slice` is given when a
+slice is in flight, and `pr` once its pull request is found.
 
 ```json
 {"action": "close", "reason": "the helper of commands-1 reports that the task or the environment is broken: CI will not start",
@@ -975,7 +975,7 @@ are left to the JSON.
 | `sent_back` | the keeper, with `nisse log`, once the helper is told | `slice`, `commit`: the head it was told about |
 | `rerun` | the keeper, with `nisse log`, once the failed jobs are asked to run again | `slice`, `commit` |
 | `landed` | `nisse land`, once for a slice. The keeper adds the cost in an entry of its own, with `nisse log landed` | `slice`. From `land`: `pr`, `commit`, the head that was checked, and `merge`, the commit main has for it. From the keeper: `cost` |
-| `deferred` | the keeper, with `nisse log`, when `next` says `defer` | `slice`, `why`; from the keeper, the helper's `cost` too |
+| `deferred` | the keeper, with `nisse log`, when `next` says `defer` | `slice`, `why`; from the keeper, the helper's `cost` too, and the analyst's `diagnosis` where the helper could not say why |
 | `parked` | `nisse park`, for the helper's parking. `nisse land` too, once it has merged it | `slice`, `pr`, `commit`, the parking, and `question`; `kept` where work was in hand; `figures` where the record was found. From `land`: `pr`, `commit` and `merge` |
 | `blocked` | `nisse blocked`, and nothing else | `slice`, `what`, `commit`, the work in hand; `pr` where one is open; `step` where `finish` gave up there; `figures` where the record was found |
 | `recovered` | the keeper, with `nisse log`, once the fresh helper is started | `slice`, `session`, `title`; from the keeper, the `cost` of the helper it replaced too |

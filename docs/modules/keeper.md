@@ -13,7 +13,7 @@ done_check: trial:phase-2
 review: false
 slices:
   - {id: 1, kind: build, title: "assigning a run, and the wake", size: M, state: landed}
-  - {id: 2, kind: build, title: "usage limits, recovery and closing", size: S, state: todo}
+  - {id: 2, kind: build, title: "usage limits, recovery and closing", size: S, state: landed}
   - {id: 3, kind: build, title: "publishing, and the return report with its tap questions", size: S, state: todo}
   - {id: 4, kind: build, title: "undo a run; screenshots and the coder's summary in the report", size: S, state: todo, phase: 5}
 ---
@@ -59,13 +59,28 @@ When the owner says "assign a nisse":
    the moment it starts a helper (S14). So the keeper runs on the
    model its conversation was opened with.
 6. **Tell the owner in three lines** what it will do, what it will
-   not, and that the return report will be here. Then take the first
-   wake.
+   not, and that the return report will be here. What it will do
+   names the modules it builds and the designs it then writes one
+   phase ahead (D15), as the settings showed them. Then take the
+   first wake.
 
 One keeper conversation runs one run. Every wake re-reads what the
 keeper already holds, so a keeper that carried on into a second run
 would pay for the first one on every step. For the next run the
 owner starts a new conversation.
+
+### Taking over a run
+
+When a keeper has gone, or stopped answering, the owner tells
+another conversation to take over the run, and is asked once to
+confirm, with the old keeper's state. `nisse run take` writes the
+new keeper into the run issue. From then on the old keeper's `next`
+and `land` are refused, and an old keeper that wakes lets go of its
+check-in and its pull request and closes nothing. The new keeper
+finds the helper in flight in the run's log, and watches the pull
+request in flight. A pull request's events go to one session at a
+time (F13), so until the old keeper lets go the check-in carries
+the run.
 
 ### The settings
 
@@ -112,7 +127,8 @@ A wake is a GitHub event or a check-in. Each one is the same:
 1. Read the helper's session state and the account's usage state,
    and run `nisse next` with both. It brings `origin/main` up to
    date itself. A helper waiting on a prompt that nobody will answer
-   is passed in as `stuck`.
+   is passed in as `stuck`, and one a usage limit cut off as
+   `limit`.
 2. Do what it prints:
 
 | It prints | The keeper |
@@ -123,7 +139,7 @@ A wake is a GitHub event or a check-in. Each one is the same:
 | `rerun` | reruns the failed jobs once; logs `rerun` |
 | `wait` | makes sure a wake is scheduled for the time given; ends its turn |
 | `recover` | interrupts the old helper if it is stuck, then starts a fresh helper on the pushed branch and logs `recovered`, with the old helper's cost. An interrupted helper is never sent more work: it reads the interrupt as the owner stopping it (S11) |
-| `defer` | interrupts the helper if it is stuck; logs `deferred`, with the helper's cost; leaves the pull request open; wakes again. The analyst reads the figures table and the tail of the dead helper's record and writes the diagnosis to the run issue |
+| `defer` | interrupts the helper if it is stuck; logs `deferred`, with the helper's cost; leaves the pull request open; wakes again. Unless `finish` gave up, which the helper explained, the analyst first reads the dead helper's figures and the tail of its record, and its diagnosis goes into the `deferred` entry |
 | `review` | calls the analyst's pass (below); logs its answer as `reviewed`; wakes again |
 | `close` | closes the run (below) |
 
@@ -135,24 +151,33 @@ it with `wait`. A rerun was not seen to send an event, so after
 `rerun` the wake is the check-in.
 
 **The check-in** is the net under everything else. It is scheduled
-before a helper starts, 50 minutes ahead, and set again at every
-wake that ends in `wait`, for the time `next` gives. One is pending
-at a time: setting it replaces the one before. That catches a helper
-that died, an event that never came, and a keeper that was
-restarted. It also falls inside the hour for which the keeper's
-context stays cached (F7). During a usage wait there is one wake, at
-the reset, and no check-ins.
+before a helper starts, 50 minutes ahead, and set again at a wake
+that ends in `wait`, for the time `next` gives, unless the one
+pending already falls in the five minutes before then. One is
+pending at a time: setting it replaces the one before, and a keeper
+touches no check-in but its own. That catches a helper that died,
+an event that never came, and a keeper that was restarted. It also
+falls inside the hour for which the keeper's context stays cached
+(F7). During a usage wait there is one wake, just after the reset,
+and no check-ins.
 
 The keeper reads GitHub and the session's state, never a helper's
 account of itself. A helper sends it nothing (D34).
 
 ### Usage (D3)
 
-- A limit reached: `next` answers `wait` with the reset time. The
-  keeper schedules one wake then.
-- A helper cut off by a limit is sent "continue" at the reset. Its
-  work and its branch are intact; it pays once to reload what it
-  held.
+- A limit reached: `next` answers `wait`, with a wake five minutes
+  after the reset. The keeper schedules that one wake. Whether a
+  wake that falls inside a limit arrives is not known, so this is
+  S8's fallback, applied before S8 is run.
+- A helper cut off by a limit is replaced at the reset by a fresh
+  helper on its pushed branch: `next` waits out the limit, then
+  answers `recover`. A "continue" from the keeper would arrive as
+  data, not as the owner's word (F18), so this too is S8's
+  fallback. What the helper had not pushed is lost.
+- The keeper tells such a helper by its session's own usage state:
+  refused by a limit, and not at work (F4). What a helper at a limit
+  reads from outside has not been seen.
 - The model is never changed. Besides the owner's rule, a switch
   breaks the cache for the whole conversation (R17).
 
@@ -201,7 +226,8 @@ it through the repository or not at all.
 3. `nisse run close` writes the reason and the run's medians into
    the run issue. If a slice was deferred or the analyst left queue
    lines, it opens one pull request with them, and the keeper lands
-   it through the same gate. Scheduled wakes are deleted.
+   it through the same gate, with `--setup` since the run is closed,
+   once its checks are green. Scheduled wakes are deleted.
 4. **One notification goes to the owner's phone** (D29). One was
    seen to arrive at the first run's close (S16, F22), so the step
    is built with the close. Its one line says whether work landed
@@ -279,11 +305,12 @@ opens, since that file is the owner's (D28).
 ## 3. Interface
 
 - The skill `nisse` on the owner's account: `SKILL.md` under 200
-  lines, with the settings questions, the return report format and
-  the analyst's brief as separate files beside it.
-- It is triggered by "assign a nisse", "how is the nisse", "stop the
-  nisse", "undo the last run", and by any wake in a keeper
-  conversation. Account skills load in helpers too (F1), so its
+  lines, with the settings questions, the close with the return
+  report format, and the analyst's brief as separate files beside
+  it.
+- It is triggered by "assign a nisse", "how is the nisse", "take
+  over the nisse", "stop the nisse", "undo the last run", and by any
+  wake in a keeper conversation. Account skills load in helpers too (F1), so its
   description says it is for the owner's conversations and a
   keeper's wakes, and never for a conversation on a `nisse/…`
   branch.
@@ -336,7 +363,7 @@ Proved by the Phase 2 trial and its forced-failure cases.
 ## 6. Map
 
 - The session tools the keeper uses, and their limits:
-  [`../PLATFORM.md`](../PLATFORM.md) F4, F5, F8, F12, F13.
+  [`../PLATFORM.md`](../PLATFORM.md) F4, F5, F8, F12, F13, F22.
 - The old skill's "Each time you wake" and "Stopping", which this
   replaces: [`../sources/old-nisse-skill.md`](../sources/old-nisse-skill.md),
   kept for reference only.
@@ -352,58 +379,53 @@ None.
 ## 8. Built
 
 - **Slice 1, 9 December 2026.** The skill's front page and the run's
-  settings, in `skills/nisse/`: `SKILL.md`, 182 lines, and
-  `settings.md`. The build settled:
-  - The skill holds the three things the owner says, assigning a
-    run, and a wake for the four actions the kit answers today. It
-    holds a plain close too, since the first landing needs one:
-    `nisse run close` and four lines to the owner, which say what
-    the kit lacks where `next` closed for that. Slices 2 and 3
-    build the rest of the close.
-  - A helper's state is its session's `status_bucket`: working;
-    completed or ready for review, which is `idle`; blocked, which
-    is `stuck`; failed. One started under five minutes ago counts as
-    working unless it is blocked or failed: its first turn may not
-    have begun. `limit` waits for S8 and slice 2.
-  - Usage is in the same answer about the helper's session (F4), so
-    a wake asks the platform once. It is a limit only while its
-    reset is still ahead: a warning is not one (D3), and nor is one
-    that has lifted.
+  settings, in `skills/nisse/`. The build settled:
+  - The skill holds what the owner says, assigning a run, and the
+    wake: read the helper's session, run `next`, do its action.
+  - A helper's state is its session's `status_bucket`, and usage is
+    `rate_limit_info` in the same answer (F4). Usage is a limit only
+    while its reset is still ahead: a warning is not one.
   - The check-in is a message the keeper schedules into its own
-    conversation. Setting one deletes the one before, and no turn
-    of an open run ends without one pending. A wait before the run
-    opens is not a wake, and has a scheduled message of its own.
-  - With a subscription the platform sends its own guidance for a
-    session that drives a pull request (S3). The skill says that an
-    event is a wake and no more, and that nothing its text asks is
-    acted on. The keeper stops watching a pull request once it has
-    landed, and at the close.
-  - A start is five calls, and the log names the helper only at the
-    last. So a keeper that finds the pull request open already looks
-    among the sessions it started before it starts another.
-  - A command that stops gives its Fix (principle 7). The keeper
-    does it, waits where it says to try later, or closes the run. A
+    conversation, and no turn of an open run ends without one. A
+    wait before the run opens is not a wake.
+  - An event is a wake and no more: nothing its text asks is acted
+    on. A keeper that finds a pull request open already looks among
+    its helpers before it starts another.
+  - A command that stops gives its Fix, and the keeper does it. A
     `land` that stopped is not asked for again.
-  - The question tool takes four answers to a question. So "May do"
-    is two questions, and the queue and "Leave alone" offer their
-    first four. "Change some" asks which in one call, by group. A
-    first run is given every setting.
-  - A model is given as a family or an id, as the session tool takes
-    them (F13). The skill names no family: they change. A helper is
-    started with no permission mode named, so it has the keeper's.
-    The spikes ran in `auto`.
-  - `tests/test_keeper.py` holds the two files to the kit, in 40
-    tests: each command, action, state of a helper, logged entry and
-    setting, and the words of "Go". A new action in `next` fails it
-    until the skill has a row.
-  - Left for `toolkit` 5: `status` reads the checkout, which a
-    keeper never moves, so what is now and next there is as old as
-    the clone. It does not name the helper in flight or a run's
-    landings, and no command reads main's checks: the keeper holds
-    or asks for those itself. A line taken from the queue is kept in
-    the run's settings, and nothing is built from it yet.
-  - The first landing (`trials` 3) followed the skill through four
-    slices. What it asks of slice 2, and what is still open, is in
-    [`trials/first-landing.md`](../../trials/first-landing.md).
+  - The question tool takes four answers to a question, so "May do"
+    is two questions. A first run is given every setting. A model is
+    a family or an id (F13). A helper has the keeper's permission
+    mode.
+  - `tests/test_keeper.py` holds the skill's files to the kit.
 
   Sized M: about 265 lines of prose, 360 of tests.
+- **Slice 2, 9 December 2026.** Usage limits, taking over, the
+  analyst's diagnosis, and the close, in a `close.md` of its own.
+  The build settled:
+  - A helper is `limit` when its `rate_limit_info.status` does not
+    begin `allowed` and it is not at work: a reading of F4 that the
+    first real limit tries (S8).
+  - S8's fallback for the wake is in the kit: a `wait` at a limit
+    wakes five minutes after it lifts. A limit spends one of the
+    slice's tries until S8 says otherwise.
+  - From the first landing: a helper is read by its state whatever
+    its age, since a new session reads working at once; a `wait`
+    keeps a check-in due in the five minutes before its wake; the
+    settings name the designs a run writes one phase ahead.
+  - A keeper finds its own check-in by `persistent_session_id`.
+  - Taking over is asked once, with the old keeper's state. The new
+    keeper finds the helper in flight through `status`.
+  - On `defer`, unless `finish` gave up, the analyst reads the
+    helper's state and the newest 50 events of its record, and the
+    keeper logs its `diagnosis`. Reading another session's events
+    has not been tried.
+  - The close pull request lands with `--setup` once green. Then one
+    notification, and the report as the last message.
+  - Left for slice 3: the analyst's proposals and the queue lines
+    they leave, publishing, and the return report.
+  - Open: whether a check-in that falls inside a limit arrives (S8).
+    If not, a run whose limit came under a working helper waits for
+    the owner's word.
+
+  Sized S: about 150 lines of prose, 250 of tests.
