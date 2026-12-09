@@ -13,7 +13,7 @@ done_check: python3 -m unittest tests.test_hooks
 review: false
 slices:
   - {id: 1, kind: build, title: "the helper skill and the reviewer", size: S, state: landed}
-  - {id: 2, kind: build, title: "the hooks, with tests", size: S, state: todo}
+  - {id: 2, kind: build, title: "the hooks, with tests", size: S, state: landed}
   - {id: 3, kind: build, title: "screenshots through the project's command", size: S, state: todo, phase: 5}
 ---
 
@@ -136,7 +136,9 @@ the run's own model. It gets the diff, the module doc and
 The helper fixes what is real. One more review is allowed after
 fixes. A hook records that the reviewer ran, and on which diff, and
 `nisse finish` requires that record and puts the review in the pull
-request.
+request. A record counts while its diff had every file the work now
+changes: fixes to those files need no other review, and a file added
+after it does.
 
 The review is a quality aid, not a gate. A helper set on cheating
 could get round it. The gates are the ones a helper cannot reach: CI
@@ -225,7 +227,9 @@ In the project's repository:
 - `.claude/settings.json`: the SessionStart, Stop and SubagentStop
   hooks, and the list of commands a helper may run without being
   asked: the kit's own, git, and GitHub's REST API (F1, S7)
-- `tools/nisse/hooks/`: the hook scripts
+- `tools/nisse/hooks/`: the hook scripts. What they keep lies in the
+  session's folder outside the checkout, beside `finish`'s count of
+  failures (F19, F20)
 
 ## 4. Acceptance
 
@@ -243,7 +247,9 @@ In the project's repository:
 6. On the fixture, a helper given only its first message SHALL
    land a slice whose pull request is green on its first CI run.
 
-1–5 are proved by unit tests; 6 by the Phase 2 trial.
+1–5 are proved by unit tests: 1 and 2 by `tests.test_hooks.Stop`,
+3 by its `SessionStart`, 4 by its `Review`, and 5 by
+`tests.test_measure.Flagged`. 6 is proved by the Phase 2 trial.
 
 ## 5. Decisions
 
@@ -271,8 +277,11 @@ In the project's repository:
   [`../RESEARCH.md`](../RESEARCH.md) R17.
 - What a subagent is given and what it shares with its conversation:
   [`../PLATFORM.md`](../PLATFORM.md) F3.
-- The shape the three files are held to:
+- The shape the three files are held to, and what the hooks do:
   [`test_hooks.py`](../../tests/test_hooks.py).
+- The review's record, and what `finish` asks of it:
+  [`review.py`](../../kit/tools/nisse/review.py), in the toolkit's
+  files.
 
 ## 7. Open questions
 
@@ -328,3 +337,41 @@ None.
     of its own.
 
   Sized S: about 210 lines of prose and settings, 250 of tests.
+- **Slice 2, 9 December 2026.** The three hooks, the review's
+  record, step 2 of `begin` and step 5 of `finish`. `SCHEMA.md`
+  holds what the two now give. The build settled:
+  - Each hook is a script of the kit, run with `python3 -B` from the
+    project's folder. It loads the kit's own code, as the command
+    does, and a fault of its own never holds a turn. Their time
+    limits are 600, 120 and 60 seconds; the setup is given 540.
+  - `begin`, `finish`, `park` and `blocked` leave the Stop hook one
+    word in the session's folder: `finished` with the commit pushed,
+    `parked`, `blocked`, or `nothing` where a subcommand found
+    nothing for the helper to do. The hook lets a turn end on any of
+    these but `finished`, and on that one while the checkout is at
+    that commit with nothing uncommitted. Its count of blocks starts
+    again with each turn. Its run of `measure` never blocks.
+  - The session-start hook runs the setup once a session: a resume
+    prints the state again but does not repeat a setup that passed.
+  - The SubagentStop hook keeps only the kit's reviewer's answers:
+    the diff's checksum and files, as git reads them, and the
+    findings. `finish` reads the files the work changes before it
+    writes the docs. A renamed file counts under its new name.
+  - `begin` asks that the settings name each hook with its script
+    there, that the session-start hook ran, and that the quick check
+    starts: it runs it once, and an exit of 126 or 127 means it
+    cannot. Each is an environment only the owner can put right, so
+    the fix is `nisse blocked`.
+  - From the first landing: the reviewer is told the run's setting
+    for choices and gives the checkout's line numbers; the skill
+    says which front matter a slice may change, and that the
+    commands run alone, with no pipe to hide how they ended.
+  - The hooks have run only in tests, given what Claude Code gives
+    them. The sessions that built them had two repositories, which
+    load none (F1), so the Phase 2 trial (`trials` 4) is their first
+    real run.
+  - `tests/test_hooks.py` holds 61 tests. The toolkit's tests start
+    each helper's hooks and review its work before `finish`.
+
+  Sized S: about 600 lines of code, 160 of prose and settings, 520
+  of tests.

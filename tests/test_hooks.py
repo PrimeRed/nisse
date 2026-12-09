@@ -1,10 +1,13 @@
 """helper: what a project's repository gives a helper.
 
-The skill, the reviewer and the list of commands a helper runs unasked
-are prose and settings, so these tests hold their shape: what Claude
-Code reads of each, and what the kit's scripts and the helper's first
-message count on. Whether a helper lands a slice with them is the
-Phase 2 trial's to prove. The hooks' own tests arrive with the hooks.
+The skill, the reviewer and the settings are prose and settings, so
+the first tests hold their shape: what Claude Code reads of each, and
+what the kit's scripts and the helper's first message count on. The
+hooks are run as Claude Code runs them, on Tally with the kit
+installed, with GitHub as the toolkit's tests stand it in: the Stop
+hook, the session-start hook, and the SubagentStop hook with the
+review record `nisse finish` asks for. Whether a helper lands a slice
+with all of it is the Phase 2 trial's to prove.
 """
 
 import json
@@ -24,7 +27,11 @@ SETTINGS = KIT / ".claude" / "settings.json"
 
 sys.dont_write_bytecode = True      # These tests leave no bytecode.
 sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(REPO / "tests"))
 import decide  # noqa: E402
+import test_landing as landing  # noqa: E402
+import test_toolkit as base  # noqa: E402
+from test_measure import Record  # noqa: E402
 
 # A subcommand the skill names as `tools/nisse/nisse <word>`.
 COMMAND = re.compile(r"tools/nisse/nisse ([a-z][a-z-]*)")
@@ -155,6 +162,24 @@ class Skill(unittest.TestCase):
     def test_it_calls_the_reviewer_by_its_name(self):
         self.assertIn(f"`{front(REVIEWER)[0]['name']}`", self.body)
 
+    def test_it_gives_the_reviewer_the_runs_setting_for_choices(self):
+        # The brief gives it on a line of its own: the first landing's
+        # reviewers were not told it (trials/first-landing.md, 5).
+        import cli
+        self.assertTrue(cli.CHOICES)
+        self.assertIn("the brief's `Choices` line", " ".join(
+            self.body.split()))
+
+    def test_it_says_which_front_matter_a_slice_may_change(self):
+        said = " ".join(self.body.split())
+        for field in ("`done_check`", "`connectors`", "`depends`",
+                      "`files`", "`sources`", "`approved`", "`affects:`"):
+            self.assertIn(field, said)
+
+    def test_it_has_each_command_run_alone(self):
+        # A pipe hides the exit code a stop is told by.
+        self.assertIn("as written and alone", " ".join(self.body.split()))
+
     def test_it_says_the_accounts_skills_are_not_for_a_helper(self):
         for name in ("`nisse`", "`nisse-start`", "`nisse-adapt`"):
             self.assertIn(name, self.body)
@@ -212,6 +237,17 @@ class Reviewer(unittest.TestCase):
         for line in shown:
             self.assertRegex(line, FINDING)
 
+    def test_it_is_told_the_runs_setting_for_choices(self):
+        said = " ".join(self.body.split())
+        self.assertIn("the run's setting for choices about what a person "
+                      "sees (`park` or `decide`)", said)
+        self.assertIn("a choice about what a person sees taken and logged, "
+                      "where the setting is `park` or was not given", said)
+
+    def test_its_line_is_the_sources_and_not_the_diffs(self):
+        self.assertIn("the line of the file as the checkout has it, never a "
+                      "line of the diff's file", " ".join(self.body.split()))
+
     def test_a_design_slice_may_set_its_own_done_check(self):
         self.assertRegex(self.body, r"`done_check` changed, other than by "
                          r"a design\s+slice of\s+that module")
@@ -235,14 +271,350 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.settings["permissions"], {"allow": [
             "Bash(tools/nisse/nisse:*)", "Bash(git:*)", "Bash(gh api:*)"]})
 
-    def test_it_names_no_hook_before_the_hooks_are_built(self):
-        # A hook whose script is not there fails in every session.
-        hooks = TOOLS / "hooks"
-        if not hooks.is_dir():
-            self.assertNotIn("hooks", self.settings)
+    def test_each_hook_is_the_kits_own_script_run_with_no_bytecode(self):
+        import cli
+        hooks = self.settings["hooks"]
+        self.assertEqual(set(hooks), set(cli.HOOKS))
+        for event, script in cli.HOOKS.items():
+            with self.subTest(event):
+                group, = hooks[event]
+                # No matcher: it runs for every one of its kind.
+                self.assertEqual(set(group), {"hooks"})
+                hook, = group["hooks"]
+                self.assertEqual(hook["type"], "command")
+                self.assertEqual(hook["command"], 'python3 -B '
+                                 '"$CLAUDE_PROJECT_DIR/tools/nisse/hooks/'
+                                 f'{script}"')
+                self.assertTrue((TOOLS / "hooks" / script).is_file())
+
+    def test_each_hook_has_time_for_its_work(self):
+        limits = {event: group[0]["hooks"][0]["timeout"]
+                  for event, group in self.settings["hooks"].items()}
+        self.assertEqual(limits, {"SessionStart": 600, "Stop": 120,
+                                  "SubagentStop": 60})
+        # The setup is stopped before the hook is, so that it says so.
+        setup = int(re.search(r"^LIMIT = (\d+)", (
+            TOOLS / "hooks" / "session_start.py").read_text(), re.M)[1])
+        self.assertLess(setup, limits["SessionStart"] - 30)
+
+    def test_every_hook_script_is_on_the_kits_list(self):
+        listed = (TOOLS / "MANIFEST").read_text(encoding="utf-8")
+        for script in (TOOLS / "hooks").iterdir():
+            self.assertIn(f"  tools/nisse/hooks/{script.name}\n", listed)
 
     def test_it_ends_as_a_text_file_does(self):
         self.assertTrue(SETTINGS.read_text(encoding="utf-8").endswith("}\n"))
+
+
+UNFINISHED = ("nisse: you may not end your turn yet: `tools/nisse/nisse "
+              "finish` has not pushed the slice commands-1, and it is not "
+              "parked or reported blocked. Finish it with `tools/nisse/nisse "
+              "finish`. A choice that is the owner's is parked with "
+              "`tools/nisse/nisse park`, and a task or an environment that "
+              "is broken is reported with `tools/nisse/nisse blocked`. Then "
+              "end your turn.")
+AGAIN = "Run `tools/nisse/nisse finish` again: it checks the work and pushes it"
+
+
+class Stop(landing.OnASlice):
+    """The Stop hook. A helper on its slice's branch ends its turn when
+    its slice is finished, parked or reported, and not before."""
+
+    def stop(self, active=False, me="session_h1", **given):
+        """The hook, as Claude Code runs it when the helper's turn
+        would end: its decision, or None where the turn may end."""
+        code, said = self.hook("stop", self.work, me, stop_hook_active=active,
+                               hook_event_name="Stop", **given)
+        self.assertEqual(code, 0)
+        return json.loads(said) if said.strip() else None
+
+    def test_a_helper_that_has_not_finished_is_held(self):
+        """1. Nothing finished, parked or reported: held."""
+        self.assertEqual(self.stop(), {"decision": "block",
+                                       "reason": UNFINISHED})
+
+    def test_once_finish_has_pushed_the_turn_may_end(self):
+        self.finish()
+        self.assertIsNone(self.stop())
+        # Run again, as the platform may, it says the same.
+        self.assertIsNone(self.stop())
+
+    def test_work_made_after_the_push_is_held_until_it_is_pushed(self):
+        """1. Work that is not pushed: held."""
+        self.finish()
+        self.put("tally/commands.py", landing.CODE + "# later\n")
+        said = self.stop()["reason"]
+        self.assertTrue(said.startswith(
+            "nisse: you may not end your turn yet: the checkout has work "
+            "that is not committed, made since `tools/nisse/nisse finish` "
+            f"pushed {self.head()[:7]}. {AGAIN}."), said)
+        self.git("commit", "-q", "-am", "later", at=self.work)
+        said = self.stop(active=True)["reason"]
+        self.assertIn(f"this checkout is at {self.at('HEAD', self.work)[:7]},"
+                      f" and `tools/nisse/nisse finish` pushed "
+                      f"{self.head()[:7]}. {AGAIN}", said)
+        self.finish()
+        self.assertIsNone(self.stop(active=True))
+
+    def test_a_parked_slice_may_end(self):
+        self.helper("park", "Should `add` print the new count?",
+                    "Yes (recommended): a person sees it took",
+                    "No: the shell's habit", "undo=yes")
+        self.assertIsNone(self.stop())
+
+    def test_a_slice_reported_blocked_may_end(self):
+        self.helper("blocked", "CI will not start")
+        self.assertIsNone(self.stop())
+
+    def test_a_slice_with_nothing_left_to_do_here_may_end(self):
+        self.landed()
+        self.assertIn("There is nothing here to finish",
+                      "\n".join(self.finish(code=2)))
+        self.assertIsNone(self.stop())
+
+    def test_another_slices_word_does_not_count(self):
+        self.helper("blocked", "CI will not start")
+        self.git("checkout", "-q", "-b", "nisse/commands-2", at=self.work)
+        self.assertEqual(self.stop()["reason"],
+                         UNFINISHED.replace("commands-1", "commands-2"))
+
+    def test_off_a_slices_branch_it_does_nothing(self):
+        """2. Another branch, or one named for no slice: nothing, and
+        nothing is asked of GitHub."""
+        for branch in ("main", "nisse/answers", "nisse/nowhere-9"):
+            with self.subTest(branch):
+                self.git("checkout", "-q", "-B", branch, at=self.work)
+                self.github(calls=[])
+                self.assertIsNone(self.stop())
+                self.assertEqual(self.held("calls"), [])
+
+    def test_it_lets_the_turn_end_after_eight_blocks_in_a_row(self):
+        self.assertTrue(self.stop(active=False))
+        for _ in range(7):
+            self.assertTrue(self.stop(active=True))
+        self.assertIsNone(self.stop(active=True))
+        # The next turn's stop starts a count of its own.
+        self.assertTrue(self.stop(active=False))
+        self.assertTrue(self.stop(active=True))
+
+    def test_every_stop_measures_the_helpers_work(self):
+        record = Record(self.scratch / "claude").request().write()
+        self.github(calls=[])
+        self.stop(transcript_path=str(record))
+        body = self.pull()["body"]
+        self.assertIn("## What the helper's work has cost so far", body)
+        self.assertIn("| Steps | 1 |", body)
+        kept = json.loads((self.scratch / "nisse-session_h1"
+                           / "measure.json").read_text())
+        self.assertEqual(kept["steps"], 1)
+
+    def test_it_leaves_nothing_in_the_checkout(self):
+        before = self.checkout(self.work)
+        self.stop()
+        self.stop(active=True)
+        self.assertEqual(self.checkout(self.work), before)
+        self.assertEqual(list(self.work.rglob("__pycache__")), [])
+
+
+class SessionStart(base.InARun):
+    """The session-start hook: every conversation begins with the state
+    in view and a working checkout."""
+
+    SETUP = "echo ready >> setup.log"
+
+    def setup(self, command):
+        self.edit("docs/NISSE.md", 'setup: ""', f"setup: {command}")
+        self.write(".gitignore", "setup.log\n")
+
+    def test_it_prints_the_status(self):
+        said = self.started().split("\n")
+        self.assertEqual(said, self.nisse("status"))
+
+    def test_it_runs_the_setup_and_says_so(self):
+        self.setup(self.SETUP)
+        said = self.started().split("\n")
+        self.assertRegex(said[-1], r"^setup: ok, in [\d.]+ s$")
+        self.assertEqual(said[:-1], self.nisse("status"))
+        self.assertEqual((self.root / "setup.log").read_text(), "ready\n")
+
+    def test_run_twice_it_leaves_the_checkout_as_one_run_did(self):
+        """3. The setup runs once in a session, a resume included."""
+        self.setup(self.SETUP)
+        self.started()
+        once = self.checkout()
+        said = self.started(source="resume")
+        self.assertEqual(said.split("\n")[-1],
+                         "setup: ran already in this session.")
+        self.assertEqual(self.checkout(), once)
+        self.assertEqual((self.root / "setup.log").read_text(), "ready\n")
+        # A session of its own readies its own checkout.
+        self.started(session="session_other")
+        self.assertEqual((self.root / "setup.log").read_text(),
+                         "ready\nready\n")
+
+    def test_a_failing_setup_is_said_and_tried_again_next_time(self):
+        self.setup("echo broken >> setup.log; exit 3")
+        said = self.started().split("\n")
+        self.assertEqual(said[:len(self.nisse("status"))],
+                         self.nisse("status"))
+        self.assertIn("setup: `echo broken >> setup.log; exit 3` failed "
+                      "(exit 3). Its last lines:", said)
+        self.assertTrue(said[-1].startswith(
+            "  Fix: it is the `setup` of docs/NISSE.md, which readies a "
+            "fresh clone. Until it passes, the checks may not start here. "
+            "All it printed: "), said[-1])
+        self.started()
+        self.assertEqual((self.root / "setup.log").read_text(),
+                         "broken\nbroken\n")
+
+    def test_it_marks_the_session_as_one_its_hooks_run_in(self):
+        self.started()
+        kept = json.loads((self.scratch / "nisse-session_test"
+                           / "hooks.json").read_text())
+        self.assertEqual(kept["source"], "startup")
+
+    def test_a_session_given_no_id_of_its_own_takes_the_hooks(self):
+        self.env.pop("CLAUDE_CODE_REMOTE_SESSION_ID")
+        run = subprocess.run(
+            [sys.executable, "-B", str(self.root / "tools" / "nisse" / "hooks"
+                                       / "session_start.py")],
+            input=json.dumps({"session_id": "abc-123", "source": "startup"}),
+            cwd=self.root, capture_output=True, text=True,
+            env=dict(self.env, CLAUDE_PROJECT_DIR=str(self.root)))
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        self.assertTrue((self.scratch / "nisse-abc-123" / "hooks.json")
+                        .is_file())
+
+    def test_what_it_prints_fits_what_the_platform_takes(self):
+        self.setup("python3 -c \"print('x' * 200 + chr(10)) \" ; exit 1")
+        self.assertLessEqual(len(self.started()), 10000)
+
+    def test_it_leaves_nothing_in_the_checkout(self):
+        before = self.checkout()
+        self.started()
+        self.assertEqual(self.checkout(), before)
+        self.assertEqual(list(self.root.rglob("__pycache__")), [])
+
+
+REVIEWED = """Findings: 1
+
+1. medium, acceptance 2, `tally/commands.py:14`: an empty tally prints
+   nothing. Print `Nothing counted yet.` as the line asks."""
+
+
+class Review(landing.OnASlice):
+    """The SubagentStop hook keeps the review, and `nisse finish` asks
+    for it."""
+
+    reviewing = False
+
+    def refused(self, rule, fix):
+        first = self.head()
+        said = self.finish(code=1)
+        self.assert_teaches(said, "review", rule, fix)
+        self.assertEqual(said[-2:], [
+            "The docs are put back as you had them.",
+            "finish: stopped at the review. Nothing was committed or "
+            "pushed."])
+        self.assertEqual((self.head(), self.writes()), (first, []))
+        self.assertIn("add and show\", size: S, state: todo}", (
+            self.work / "docs/modules/commands.md").read_text())
+        return said
+
+    def test_with_no_review_finish_refuses(self):
+        """4. No review record."""
+        self.refused("no review of this slice is recorded in this session",
+                     "Write the slice's whole diff with `git add -N . && git "
+                     "diff --merge-base origin/main --output=.git/nisse-"
+                     "review.diff`, call the subagent `nisse-reviewer` on it "
+                     "as your skill says")
+        told = self.told(code=1)
+        self.assertEqual((told["failed"], told["times"]), ("review", 2))
+
+    def test_a_review_of_an_older_diff_is_refused_until_one_sees_it_all(self):
+        """4. A record for an older diff: one without a file the work now
+        changes."""
+        self.reviewed(self.work, "session_h1")
+        self.put("tally/later.py", "LATER = 1\n")
+        self.refused("the newest review saw an older diff: the work now "
+                     "changes tally/later.py, which that diff did not",
+                     "Write the diff again with `git add -N . && git diff "
+                     "--merge-base origin/main --output=.git/nisse-review."
+                     "diff`, call `nisse-reviewer` on it once more")
+        self.reviewed(self.work, "session_h1", answer=REVIEWED)
+        self.finish()
+        body = self.pull()["body"]
+        self.assertIn("\n## The review\n\nThe kit's reviewer, "
+                      "`nisse-reviewer`, was called 2 times on this slice. "
+                      "Its last answer, on a diff of 4 files:\n\n```text\n"
+                      + REVIEWED + "\n```\n", body)
+
+    def test_fixes_to_what_the_review_saw_need_no_second_review(self):
+        self.reviewed(self.work, "session_h1", answer=REVIEWED)
+        self.put("tally/commands.py", landing.CODE + "# fixed\n")
+        self.assertEqual(self.told()["reviewed"], {"runs": 1, "findings": 1})
+
+    def test_a_review_that_reviewed_nothing_is_refused(self):
+        self.reviewed(self.work, "session_h1",
+                      answer="No review: the diff's file is empty.")
+        self.refused("the newest review reviewed nothing: No review: the "
+                     "diff's file is empty.", "Write the slice's whole diff")
+
+    def test_a_review_with_no_diff_to_read_is_refused(self):
+        self.reviewed(self.work, "session_h1", write=False)
+        self.refused("the newest review reviewed nothing: the diff's file "
+                     ".git/nisse-review.diff was missing or empty",
+                     "Write the slice's whole diff")
+
+    def test_a_review_in_another_session_does_not_count(self):
+        """A helper that takes over a slice has its own reviewed."""
+        self.reviewed(self.work, "session_h0")
+        self.refused("no review of this slice is recorded in this session",
+                     "Write the slice's whole diff")
+
+    def test_another_subagent_is_no_review(self):
+        self.git("add", "-N", ".", at=self.work)
+        self.assertEqual(self.hook(
+            "subagent_stop", self.work, "session_h1",
+            hook_event_name="SubagentStop", agent_type="Explore",
+            agent_id="a1", last_assistant_message="Findings: 0"), (0, ""))
+        self.refused("no review of this slice is recorded in this session",
+                     "Write the slice's whole diff")
+
+    def test_the_record_holds_what_the_reviewer_was_given_and_said(self):
+        self.git("add", "-N", ".", at=self.work)
+        self.assertEqual(self.hook(
+            "subagent_stop", self.work, "session_h1",
+            hook_event_name="SubagentStop", agent_type="nisse-reviewer",
+            agent_id="a7", last_assistant_message=REVIEWED,
+            agent_transcript_path="/nowhere"), (1, "") if False else (0, ""))
+        kept, = json.loads((self.scratch / "nisse-session_h1"
+                            / "review.json").read_text())
+        self.assertEqual(kept["paths"], [])         # No diff was written.
+        subprocess.run(base.REVIEW_DIFF, shell=True, cwd=self.work,
+                       check=True, capture_output=True)
+        self.hook("subagent_stop", self.work, "session_h1",
+                  hook_event_name="SubagentStop",
+                  agent_type="nisse-reviewer", agent_id="a8",
+                  last_assistant_message=REVIEWED)
+        _, kept = json.loads((self.scratch / "nisse-session_h1"
+                              / "review.json").read_text())
+        diff = (self.work / ".git" / "nisse-review.diff").read_bytes()
+        self.assertEqual(
+            {key: kept[key] for key in ("slice", "agent", "paths",
+                                        "reviewed", "findings", "answer")},
+            {"slice": "commands-1", "agent": "a8", "paths": [
+                "docs/modules/commands.md", "tally/commands.py",
+                "tests/test_commands.py"], "reviewed": True, "findings": 1,
+             "answer": REVIEWED})
+        import hashlib
+        self.assertEqual(kept["diff"], hashlib.sha256(diff).hexdigest())
+
+    def test_off_a_slices_branch_nothing_is_kept(self):
+        self.git("checkout", "-q", "-B", "main", at=self.work)
+        self.reviewed(self.work, "session_h1")
+        self.assertFalse((self.scratch / "nisse-session_h1"
+                          / "review.json").exists())
 
 
 if __name__ == "__main__":

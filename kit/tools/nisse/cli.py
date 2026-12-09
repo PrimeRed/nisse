@@ -32,6 +32,7 @@ import pulls
 import questions
 import report
 import repo
+import review as reviews
 import run as runs
 
 HOME = Path(__file__).resolve().parents[2]      # The folder the kit is in.
@@ -64,6 +65,63 @@ def keep(name, text):
         return str(path)
     except OSError:
         return ""
+
+
+# What the hooks and a helper's subcommands share, in the session's
+# own folder (F19, F20).
+LIVE = "hooks.json"     # The session-start hook ran in this session.
+ENDED = "ended.json"    # What a helper's subcommand last told it.
+# The kit's hooks, by the event Claude Code runs each on.
+HOOKS = {"SessionStart": "session_start.py", "Stop": "stop.py",
+         "SubagentStop": "subagent_stop.py"}
+
+
+def kept(name):
+    """What the session's folder keeps under a name, or nothing."""
+    try:
+        found = json.loads((scratch() / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def keep_json(name, data):
+    try:
+        (scratch() / name).write_text(json.dumps(data), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def hooked(text):
+    """What a hook was given, and the project it runs in. A hook whose
+    session gives it no id of its own takes the one it was given, so
+    that it shares the session's folder with the subcommands."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    session = data.get("session_id")
+    if isinstance(session, str) and session and not (
+            os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
+            or os.environ.get("CLAUDE_CODE_SESSION_ID")):
+        os.environ["CLAUDE_CODE_SESSION_ID"] = session
+    where = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd")
+    return data, project(where if isinstance(where, str) and where
+                         else None)
+
+
+def ended(asked, word, commit=""):
+    """Tell the Stop hook how a helper's subcommand left the slice:
+    `finished` at a commit, `parked`, `blocked`, or `nothing` here to
+    do."""
+    keep_json(ENDED, {"slice": asked, "word": word, "commit": commit})
+
+
+def ending(asked):
+    """How a helper's subcommand last left this slice, or nothing."""
+    said = kept(ENDED)
+    return said if said.get("slice") == asked else {}
 
 
 def told(file, rule, fix):
@@ -132,10 +190,14 @@ def check_kit(root):
             for file, rule in kit.verify(HOME)]
 
 
-def ran(root, command, name):
+TIMED_OUT = 124        # The exit code of a command stopped at its limit.
+
+
+def ran(root, command, name, limit=None):
     """Run one of the project's own commands: its exit code, how long
     it took, the file that keeps all it printed when it failed, and
-    its last lines.
+    its last lines. A command still running after `limit` seconds is
+    stopped, and ends with the code `timeout` gives.
 
     What it prints goes to a file outside the checkout, never through a
     pipe: a pipe would wait on anything the command left running.
@@ -148,29 +210,33 @@ def ran(root, command, name):
     except OSError:
         kept = tempfile.TemporaryFile()
     with kept:
-        run = subprocess.run(
-            command, shell=True, cwd=root, stdin=subprocess.DEVNULL,
-            stdout=kept, stderr=subprocess.STDOUT,
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
-                     PYTHONUNBUFFERED="1"))
+        try:
+            code = subprocess.run(
+                command, shell=True, cwd=root, stdin=subprocess.DEVNULL,
+                stdout=kept, stderr=subprocess.STDOUT, timeout=limit,
+                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
+                         PYTHONUNBUFFERED="1")).returncode
+        except subprocess.TimeoutExpired:
+            code = TIMED_OUT
+            kept.write(f"\nStopped after {limit} seconds.\n".encode())
         kept.seek(max(0, kept.seek(0, os.SEEK_END) - 8000))
         output = kept.read().decode("utf-8", "replace")
     whole = kept.name if isinstance(kept.name, str) else ""
-    if not run.returncode and whole:
+    if not code and whole:
         os.unlink(whole)
         whole = ""
     last = [re.sub(r"[^\x20-\x7e\xa0-\uffff]", "?", line)[:160]
             for line in output.splitlines() if line.strip()][-10:]
-    return {"command": command, "exit": run.returncode,
+    return {"command": command, "exit": code,
             "seconds": round(time.monotonic() - start, 1),
             "output": whole}, last
 
 
-def checked(root, what, command, fix):
+def checked(root, what, command, fix, limit=None):
     """One of the project's own checks, run: its result, its last
     lines, and the lines to print. Only a failure's lines are passed
     on."""
-    result, last = ran(root, command, re.sub(r"[^\w-]+", "-", what))
+    result, last = ran(root, command, re.sub(r"[^\w-]+", "-", what), limit)
     if not result["exit"]:
         return result, last, [f"{what}: ok, in {result['seconds']} s"]
     whole = result["output"]
@@ -908,6 +974,65 @@ def taken_up(root, name, issue, pull, branch, head, title, body):
     return commit
 
 
+SETTINGS = ".claude/settings.json"
+UNGUARDED = ("Do not work around it: the environment is broken, and only "
+             "the owner can put it right. Run `tools/nisse/nisse blocked "
+             "\"<what this line says>\"`, and end your turn")
+
+
+def unhooked(root):
+    """What keeps the kit's hooks from guarding this session: each is
+    to be named in the project's settings with its script there, and
+    the session-start hook to have run in this session."""
+    try:
+        settings = json.loads((root / SETTINGS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        settings = None
+    if not isinstance(settings, dict):
+        return [f"{SETTINGS} is not there or cannot be read, so the kit's "
+                "hooks are not installed"]
+    hooks = settings.get("hooks")
+    hooks = hooks if isinstance(hooks, dict) else {}
+    found = []
+    for event, script in HOOKS.items():
+        path = f"tools/nisse/hooks/{script}"
+        groups = hooks.get(event) if isinstance(hooks.get(event),
+                                                list) else []
+        named = any(isinstance(one, dict) and isinstance(
+            one.get("command"), str) and path in one["command"]
+            for group in groups if isinstance(group, dict)
+            and isinstance(group.get("hooks"), list)
+            for one in group["hooks"])
+        if not named or not (root / path).is_file():
+            found.append(f"the kit's {event} hook is not installed: "
+                         f"{SETTINGS} does not name {path}, or the script "
+                         "is not there")
+    if not found and not kept(LIVE):
+        found.append("the kit's hooks did not run in this session: its "
+                     "session-start hook left no mark. A session runs a "
+                     "project's hooks only when it was started with that "
+                     "one repository")
+    return found
+
+
+def unstarted(root):
+    """Whether the project's quick check cannot start here at all: a
+    command the shell cannot find or run is a broken environment,
+    whatever the work does. A check that starts and fails is the
+    work's."""
+    setting = plan.front(root / "docs" / "NISSE.md")[0].get("quick_check")
+    command = plan.word(setting)
+    if setting and not command:
+        return ["the `quick_check` of docs/NISSE.md is not one command"]
+    if not command:
+        return []
+    result, _ = ran(root, command, "begin-quick-check")
+    return [plan.clean(
+        f"the quick check `{command}` cannot start here: the shell ended "
+        f"it with {result['exit']}, as it does for a command it cannot "
+        "find or run")] if result["exit"] in (126, 127) else []
+
+
 def begin(root, args):
     """Put a helper on its slice's branch, and print its brief: copied
     from the module doc, never composed."""
@@ -933,11 +1058,16 @@ def begin(root, args):
     one = now.slice(asked)
     was = plan.read(repo.At(root, f"origin/{repo.MAIN}")).slice(asked) or one
     if not one or was.state != "todo":
+        ended(asked, "nothing")
         return stop(step, [(
             f"{asked} {not_todo(was)}" if one else
             f"the docs on the branch {branch} have no slice {asked}",
             "There is nothing here for you to build. Say so, and end your "
             "turn")])
+    # The hooks guard the helper, and the checks start (step 2).
+    broken = unhooked(root) + unstarted(root)
+    if broken:
+        return stop(step, [(rule, UNGUARDED) for rule in broken])
     module = now.named[one.module]
     must = [file for file in ("CLAUDE.md", module.file, "docs/RULES.md")
             if docs_check.present(root / file, Path.is_file)]
@@ -1041,7 +1171,8 @@ DEFER = ("Do not try again, and do not work around it. Run `tools/nisse/"
          "your turn")
 THE = {"rules": "the rules a slice keeps", "quick check": "the quick check",
        "full check": "the full check", "done-check": "the done-check",
-       "docs": "the docs"}
+       "docs": "the docs", "review": "the review"}
+UNREVIEWED = ("garden",)    # The kinds of slice that are not reviewed.
 COMMIT = ("{title}\n\nFinished with `tools/nisse/nisse finish`: the checks "
           "passed on this work.")
 
@@ -1107,12 +1238,14 @@ def finish_(root, args=()):
     try:
         there = repo.fetch(root, on)
     except repo.Missing as error:
+        ended(asked, "nothing")
         return stop(step, [(str(error), "The run's keeper opens a slice's "
                             "branch before its helper starts. Do not push "
                             f"the branch yourself. {SAY}")])
     base = plan.read(repo.At(root, f"origin/{repo.MAIN}"))
     was = base.slice(asked)
     if (was and was.state == "landed") or module.state == "parked":
+        ended(asked, "nothing")
         return stop(step, [(
             f"{asked} has landed already, as main has it" if was
             and was.state == "landed" else
@@ -1127,6 +1260,7 @@ def finish_(root, args=()):
             "and run it again")])
     pull = next(iter(pulls.of(name, on, "open")), None)
     if not pull:
+        ended(asked, "nothing")
         return stop(step, [(
             f"no pull request is open for the branch {on}",
             "The run's keeper opens a slice's pull request before its "
@@ -1140,6 +1274,7 @@ def finish_(root, args=()):
     head = repo.sha(root, "HEAD")
     if len(logged) >= 7 and head.startswith(logged) and there == head \
             and not repo.git(root, "status", "--porcelain").strip():
+        ended(asked, "finished", head)
         return 0, [f"finish: nothing has changed since {head[:7]} was "
                    f"pushed to pull request {pull['number']} and logged. "
                    f"{END}."], dict(
@@ -1262,6 +1397,10 @@ def finish_(root, args=()):
             return failed("done-check", said)
         lines += said
     finish.counted(folder, asked, "done-check", False)
+    # The files the helper's own work changes, before `finish` writes
+    # the docs: what the review has to have seen.
+    reviewed = one.kind not in UNREVIEWED
+    work = reviews.work(root) if reviewed else None
     # The states, the index, and then the docs check on what they give.
     changes, state, review, wrong = finish.states(
         now, base, one, datetime.now(timezone.utc).strftime("%Y-%m-%d"))
@@ -1298,6 +1437,17 @@ def finish_(root, args=()):
             f"`{one.module}` {one.id} landed, and are put back as you had "
             "them.")] * bool(kept))
     finish.counted(folder, asked, "docs", False)
+    # The review: one in this session, of a diff that has every file the
+    # work changes (D9). Fixes to those files after it are the helper's.
+    held = reviews.read(folder, asked) if reviewed else []
+    said = [line for rule, fix in (reviews.wanted(held, work) if reviewed
+                                   else []) for line in told(
+        "review", rule, fix)]
+    if said:
+        put_back(root, kept)
+        return failed("review", said + [
+            "The docs are put back as you had them."])
+    finish.counted(folder, asked, "review", False)
     # The figures. A slice over a ceiling waits for its helper's own
     # word on why, while what it holds is still cached (D14).
     figures, over = figured(root, one, issue and runs.Run(issue), record())
@@ -1321,7 +1471,9 @@ def finish_(root, args=()):
     if pushed:
         repo.push(root, on)
     about.update(commit=head, pushed=pushed, state=state, review=review,
-                 checks=shown(), figures=figures, flagged=over)
+                 checks=shown(), reviewed=reviews.summed(held),
+                 figures=figures, flagged=over)
+    ended(asked, "finished", head)
     if not issue:
         rule = (f"{head[:7]} is pushed to pull request {pull['number']}, "
                 "and no run is open, so there is no log to write it to and "
@@ -1334,7 +1486,8 @@ def finish_(root, args=()):
     whole = pulls.read(name, pull["number"])[0] or pull
     pulls.describe(name, whole, finish.body(
         whole.get("body"), finish.found(head, checks, docs + ".")
-        + finish.costs(figures, over, words), runs.SIGNED))
+        + reviews.told(held) + finish.costs(figures, over, words),
+        runs.SIGNED))
     logs = pushed or not (len(logged) >= 7 and head.startswith(logged))
     if logs and over:
         runs.write(name, issue["number"], {
@@ -1800,11 +1953,13 @@ def park(root, args):
     try:
         there = repo.fetch(root, on)
     except repo.Missing as error:
+        ended(asked, "nothing")
         return stop(step, [(str(error), f"{NO_BRANCH}. {SAY}")])
     base = plan.read(repo.At(root, main))
     was, module = base.slice(asked), base.named.get(one.module)
     nothing = f"There is nothing here to park. {SAY}"
     if not was or was.state != "todo" or module.state == "parked":
+        ended(asked, "nothing")
         return stop(step, [(
             f"the docs on main have no slice {asked}" if not was else
             f"{asked} {not_todo(was)}, as main has it" if was.state != "todo"
@@ -1819,6 +1974,7 @@ def park(root, args):
             "and run it again")])
     pull = next(iter(pulls.of(name, on, "open")), None)
     if not pull:
+        ended(asked, "nothing")
         return stop(step, [(
             f"no pull request is open for the branch {on}",
             "The run's keeper opens a slice's pull request before its "
@@ -1837,6 +1993,7 @@ def park(root, args):
         # on from it, and nothing else is added to it.
         if question not in mine.questions() \
                 or repo.git(root, "status", "--porcelain").strip():
+            ended(asked, "parked", repo.sha(root, "HEAD"))
             return stop(step, [(
                 f"this branch parks `{one.module}` already, behind the "
                 "question \"" + plan.clean("; ".join(mine.questions()))
@@ -1884,6 +2041,7 @@ def park(root, args):
     pushed = commit != there
     if pushed:
         repo.push(root, on)
+    ended(asked, "parked", commit)
     about.update(commit=commit, pushed=pushed, kept=kept if work else "")
     lines = [f"  Your work in hand is kept in the branch's history, as "
              f"{kept[:7]}. None of it is in what lands."] * work
@@ -1956,6 +2114,7 @@ def blocked(root, args):
         else f"committed in this checkout, as {head[:7]}, and could not be "
         "pushed") + "."
     spent = finish.counted(scratch(), asked, "", False)
+    ended(asked, "blocked", head)
     about = {"slice": asked, "branch": on, "what": what, "commit": head,
              "pushed": there == head, "step": spent}
     seen = runs.Issues(name, known(name))

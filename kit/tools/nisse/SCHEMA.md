@@ -399,6 +399,14 @@ logged is left for its keeper to land.
 helper's checkout on the slice's branch and gives the slice's
 details, copied from its module doc.
 
+Before the details it asks whether the helper is guarded: that
+`.claude/settings.json` names the kit's three hooks and their
+scripts are there, that the session-start hook ran in this session,
+and that the project's quick check can start, which a command the
+shell ends with 126 or 127 cannot. Where one is not so, it stops
+with exit code 2, and `fix` says to report it with `nisse blocked`:
+the environment is broken, and only the owner can put it right.
+
 ```json
 {"slice": "history-1", "module": "history", "kind": "design",
  "title": "the design of history", "size": "S",
@@ -430,22 +438,27 @@ why the module is marked and what the look is for.
 `nisse finish`, for a helper on its slice's branch, once the slice
 is built. In turn, and stopping at the first that fails: what
 `nisse land` would refuse in the slice's diff, the project's quick
-check, its full check, the module's done-check, and the docs. For
-the docs it writes the slice as `landed` and the module's new state,
-sets `review: true` on each module that the slice's entry under
-Built names on an `affects:` line, writes the index and runs the
-docs check. A fix's line leaves `docs/QUEUE.md` and a look's mark
-comes off: that is how each says it has landed. Then it measures the
-helper's work, commits everything, pushes the branch, writes what it
-found and the figures into the pull request's body, and writes the
-`pr` entry.
+check, its full check, the module's done-check, the docs and the
+review. For the docs it writes the slice as `landed` and the
+module's new state, sets `review: true` on each module that the
+slice's entry under Built names on an `affects:` line, writes the
+index and runs the docs check. A fix's line leaves `docs/QUEUE.md`
+and a look's mark comes off: that is how each says it has landed.
+For the review it asks for a record of the kit's reviewer, which
+the SubagentStop hook keeps: one that answered in this session, on
+a diff of this slice that had every file the helper's work now
+changes. Fixes to those files after it need no other. A garden
+slice is not reviewed. Then it measures the helper's work, commits
+everything, pushes the branch, writes what it found, the review and
+the figures into the pull request's body, and writes the `pr`
+entry.
 
 ```json
 {"slice": "commands-1", "branch": "nisse/commands-1", "pr": 12,
  "url": "https://github.com/owner/tally/pull/12",
  "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
  "pushed": true, "logged": true, "state": "building",
- "review": ["first-count"],
+ "review": ["first-count"], "reviewed": {"runs": 1, "findings": 0},
  "checks": [{"step": "quick check",
              "command": "python3 -m unittest discover -s tests -t .",
              "exit": 0, "seconds": 0.4, "output": ""}],
@@ -464,7 +477,10 @@ found and the figures into the pull request's body, and writes the
 ```
 
 `state` is the module's, as the docs now say. `review` names the
-modules this call marked to be looked over. `checks` holds the quick
+modules this call marked to be looked over. `reviewed` counts the
+reviews of this slice in this session, and gives the findings the
+newest of them counted; it is null for a garden slice. `checks`
+holds the quick
 check, the full check and the done-check, in that order. `exit` is
 null for one that was not run: the project names none, the
 done-check is a trial's (`trial:<name>`), or the slice is a design
@@ -499,8 +515,9 @@ entry before the `pr` entry.
 
 A step that fails gives this, with exit code 1, and nothing is
 committed or pushed. Docs that fail their check are put back as they
-were. `failed` is `rules`, `quick check`, `full check`, `done-check`
-or `docs`. `checks` holds the checks that
+were, and so are the docs `finish` wrote when the review is wanting.
+`failed` is `rules`, `quick check`, `full check`, `done-check`,
+`docs` or `review`. `checks` holds the checks that
 were run, the failed one last. `times` counts that step's failures
 in a row, for this slice in this session: a pass sets it back. At
 the third the exit code is 2, `deferred` is true, and `stopped` and
@@ -511,7 +528,9 @@ that session and gives `slice`, `branch`, `failed`, `deferred`,
 The pull request's body keeps what `nisse open` wrote. Under the
 line `<!-- nisse finish -->` stands what the newest `finish` found:
 the commit, each check with its command, the last lines the
-done-check printed, and what the docs now say.
+done-check printed, and what the docs now say. Under `## The review`
+follow how often the kit's reviewer was called on the slice, and its
+last answer.
 
 An `affects:` line stands in the slice's entry under Built, as
 `affects: history, look-back`. It names the other modules whose

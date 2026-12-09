@@ -107,9 +107,14 @@ class OnASlice(base.InARun):
         self.number = self.opened(self.SLICE)
         self.branch = f"nisse/{self.SLICE}"
         self.work = self.clone()
+        self.started(self.work, "session_h1")
         self.helper("begin", self.SLICE)
         self.build()
         self.github(calls=[], sent=[])
+
+    # The helper has its work reviewed before each `finish`, as its skill
+    # has it, unless a test says otherwise.
+    reviewing = True
 
     def ground(self):
         """What main holds before the slice is opened, beyond Tally as it
@@ -118,6 +123,8 @@ class OnASlice(base.InARun):
     def helper(self, *args, code=0, me="session_h1"):
         """The command as the helper runs it: in its own session, from
         the kit of its own checkout."""
+        if args[:1] == ("finish",) and self.reviewing:
+            self.reviewed(self.work, me)
         self.session(me)
         try:
             return self.nisse(*args, code=code, at=self.work,
@@ -264,10 +271,13 @@ class Finish(OnASlice):
             f"- done-check: passed, `{PROOF}`"])
         # The done-check's last lines are its evidence.
         self.assertEqual(found[10:12], ["", "  ```text"])
-        self.assertRegex(found[-9], r"^  Ran 1 test in [\d.]+s$")
-        self.assertEqual(found[-8:], [
+        self.assertRegex(found[-17], r"^  Ran 1 test in [\d.]+s$")
+        self.assertEqual(found[-16:], [
             "  OK", "  ```", "", "`commands` 1 is landed and `commands` is "
-            "building.", "", "## What it cost", "",
+            "building.", "", "## The review", "",
+            "The kit's reviewer, `nisse-reviewer`, was called once on this "
+            "slice. Its last answer, on a diff of 3 files:", "",
+            "```text", "Findings: 0", "```", "", "## What it cost", "",
             "Not measured: no record of this session was found."])
 
     def test_as_json_it_gives_the_commit_and_each_check(self):
@@ -278,6 +288,7 @@ class Finish(OnASlice):
              "pr": self.number, "commit": self.head(), "pushed": True,
              "logged": True, "state": "building", "review": [],
              "url": f"https://github.com/tally/tally/pull/{self.number}",
+             "reviewed": {"runs": 1, "findings": 0},
              "figures": None, "flagged": []})
         self.assertEqual(
             [(one["step"], one["command"], one["exit"], one["output"])
@@ -609,9 +620,11 @@ class Finish(OnASlice):
             "committed or pushed."])
         self.nothing_was_kept(first)
         # A slice that is not finished does not say that it has landed.
+        # Its new files are marked for git, as the review's diff marks
+        # them.
         self.assertEqual(
             self.git("status", "--porcelain", at=self.work).split(),
-            ["??", "tally/commands.py", "??", "tests/test_commands.py"])
+            ["A", "tally/commands.py", "A", "tests/test_commands.py"])
 
     def test_the_last_slice_leaves_its_module_built(self):
         self.on_main(("docs/modules/commands.md", "remove and reset\", size: "

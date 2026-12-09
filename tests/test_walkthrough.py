@@ -43,6 +43,8 @@ class Walkthrough(base.InARun):
         self.assertEqual(self.next("working")["action"], "wait")
         # The helper reads its brief, builds, and finishes.
         self.work = self.clone()
+        self.assertIn("In flight: commands-1, with Tally-helper 1",
+                      self.started(self.work, "session_h1"))
         brief = self.helper("begin", "commands-1")
         self.assertIn("begin: on the branch nisse/commands-1, with nothing "
                       "built on it yet.", brief)
@@ -51,6 +53,8 @@ class Walkthrough(base.InARun):
         doc = self.work / "docs" / "modules" / "commands.md"
         text = doc.read_text()
         doc.write_text(text[:text.index("## 8. Built")] + BUILT)
+        # The kit's reviewer looks the diff over, and its hook keeps that.
+        self.reviewed(self.work, "session_h1")
         done = self.helper("finish")
         made = self.at("refs/heads/nisse/commands-1")
         self.assertEqual(timed(done), [
@@ -62,6 +66,12 @@ class Walkthrough(base.InARun):
             "logged in the run's issue 7. "
             f"https://github.com/tally/tally/pull/{number}", END])
         self.assertEqual(self.git("status", "--porcelain", at=self.work), "")
+        self.assertIn("## The review\n\nThe kit's reviewer, `nisse-reviewer`, "
+                      "was called once on this slice.",
+                      self.held("pulls")[0]["body"])
+        # The helper ends its turn, and the Stop hook lets it.
+        self.assertEqual(self.hook("stop", self.work, "session_h1",
+                                   stop_hook_active=False), (0, ""))
         # CI runs the kit's two commands on the pushed commit, as steps.
         self.assertEqual(self.helper("check")[-3:-1],
                          ["docs check: ok", "kit: ok, version 0.1.0"])

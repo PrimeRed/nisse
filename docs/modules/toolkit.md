@@ -160,8 +160,8 @@ detail to a task the first message gave. It cannot give the task
 1. Checks out `nisse/<module>-<slice id>`, the branch the keeper
    opened with `nisse open`, with whatever an earlier helper pushed
    to it.
-2. Confirms the Stop hook is installed and that the checks start.
-   Otherwise: `nisse blocked`.
+2. Confirms the hooks are installed and ran in this session, and
+   that the checks start. Otherwise: `nisse blocked`.
 3. Prints the brief, copied and never composed: the slice (module,
    title, kind), the acceptance lines it covers and the done-check,
    the must-read by path, and, for a design slice, the module's
@@ -303,8 +303,8 @@ CI and adapt knows which version a project has.
 
 Slices 1 to 4 build what one unattended landing needs, slice 5 what
 a run does when the work cannot land, and slice 6 the analyst's
-figures. Step 2 of `begin` and step 5 of `finish` wait for the
-helper's hooks and review record (`helper` 2).
+figures. Step 2 of `begin` and step 5 of `finish` came with the
+helper's hooks and review record, in `helper` 2.
 
 ## 3. Interface
 

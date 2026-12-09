@@ -630,6 +630,7 @@ class ParkingLeftOpen(slices.OnASlice):
                       title="Tally-helper 2"))
         later = self.clone("later")
         self.work = later
+        self.started(later, "session_h2")
         self.helper("begin", "commands-1", me="session_h2")
         self.assertEqual((later / "tally/commands.py").read_text(),
                          slices.CODE)

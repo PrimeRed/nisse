@@ -74,6 +74,10 @@ None.
 NO_RUN = ("Run:  none. No GitHub repository is this folder's origin, so no "
           "run can be open here.")
 
+# The command a helper's skill gives for the review's diff.
+REVIEW_DIFF = ("git add -N . && git diff --merge-base origin/main "
+               "--output=.git/nisse-review.diff")
+
 # How many files the kit has, by its own list.
 FILES = len((TOOLS / "MANIFEST").read_text(encoding="utf-8").splitlines())
 
@@ -114,6 +118,53 @@ class Installed(unittest.TestCase):
             CLAUDE_CODE_REMOTE_SESSION_ID="session_test",
             PATH=f"{stand_in.parent}{os.pathsep}{ENV.get('PATH', '')}")
         self.nisse("index")
+
+    def hook(self, name, at=None, session=None, **given):
+        """Run one of the kit's hooks as Claude Code runs it: its script,
+        in the project's folder, with what it is given as JSON on its
+        input. Gives its exit code and what it printed. It says nothing
+        on the error stream."""
+        at = at or self.root
+        session = session or self.env["CLAUDE_CODE_REMOTE_SESSION_ID"]
+        run = subprocess.run(
+            [sys.executable, "-B", str(at / "tools" / "nisse" / "hooks"
+                                       / f"{name}.py")],
+            input=json.dumps(dict({"session_id": session, "cwd": str(at)},
+                                  **given)),
+            cwd=at, capture_output=True, text=True, env=dict(
+                self.env, CLAUDE_PROJECT_DIR=str(at),
+                CLAUDE_CODE_REMOTE_SESSION_ID=session))
+        self.assertEqual(run.stderr, "", run.stdout)
+        return run.returncode, run.stdout
+
+    def started(self, at=None, session=None, source="startup"):
+        """A session starts in the project, and its hooks run: what the
+        session-start hook printed."""
+        code, said = self.hook("session_start", at, session, source=source,
+                               hook_event_name="SessionStart")
+        self.assertEqual(code, 0, said)
+        return said.rstrip("\n")
+
+    def reviewed(self, at=None, session=None, answer="Findings: 0",
+                 write=True):
+        """The helper writes its diff as its skill says, and the kit's
+        reviewer answers: what the SubagentStop hook is given."""
+        at = at or self.root
+        if write:
+            subprocess.run(REVIEW_DIFF, shell=True, cwd=at, check=True,
+                           capture_output=True, env=self.env)
+        self.reviews = getattr(self, "reviews", 0) + 1
+        record = (self.scratch / "records" / f"agent-{self.reviews}.jsonl")
+        record.parent.mkdir(exist_ok=True)
+        record.write_text(json.dumps({
+            "type": "assistant", "isSidechain": True, "message": {
+                "role": "assistant", "content": [
+                    {"type": "text", "text": answer}]}}) + "\n")
+        code, said = self.hook(
+            "subagent_stop", at, session, hook_event_name="SubagentStop",
+            agent_type="nisse-reviewer", agent_id=f"a{self.reviews}",
+            agent_transcript_path=str(record), stop_hook_active=False)
+        self.assertEqual((code, said), (0, ""))
 
     def nisse(self, *args, code=0, at=None, command=None):
         """What `nisse` prints, as lines. It must exit with `code` and
@@ -4149,11 +4200,64 @@ class Begin(InARun):
     """`nisse begin`: a helper's first step. It puts the helper on the
     slice's branch and prints the brief, copied from the module doc."""
 
-    def begin(self, where, *args, code=0):
-        """Run by a helper, in its own clone and from its own kit."""
+    def begin(self, where, *args, code=0, hooked=True):
+        """Run by a helper, in its own clone and from its own kit, in a
+        session whose hooks ran when it started."""
+        self.hooked = getattr(self, "hooked", set())
+        if hooked and where not in self.hooked:
+            self.started(where, "session_h1")
+            self.hooked.add(where)
         self.session("session_h1")
         return self.nisse("begin", *args, code=code, at=where,
                           command=where / "tools" / "nisse" / "nisse")
+
+    UNGUARDED = ("Do not work around it: the environment is broken, and "
+                 "only the owner can put it right. Run `tools/nisse/nisse "
+                 "blocked \"<what this line says>\"`, and end your turn")
+
+    def test_a_session_whose_hooks_did_not_run_is_not_begun(self):
+        """Step 2: the hooks are live, or the helper reports it."""
+        self.nisse("open", "commands-1")
+        helper = self.clone()
+        self.stops(self.begin(helper, "commands-1", code=2, hooked=False),
+                   "nisse begin", "the kit's hooks did not run in this "
+                   "session: its session-start hook left no mark. A session "
+                   "runs a project's hooks only when it was started with "
+                   "that one repository", self.UNGUARDED)
+        self.assertEqual(self.begin(helper, "commands-1"), BRIEF)
+
+    def test_hooks_that_are_not_installed_are_named(self):
+        self.nisse("open", "commands-1")
+        helper = self.clone()
+        settings = helper / ".claude" / "settings.json"
+        held = json.loads(settings.read_text())
+        del held["hooks"]["Stop"]
+        settings.write_text(json.dumps(held))
+        self.stops(self.begin(helper, "commands-1", code=2), "nisse begin",
+                   "the kit's Stop hook is not installed: "
+                   ".claude/settings.json does not name tools/nisse/hooks/"
+                   "stop.py, or the script is not there", self.UNGUARDED)
+        settings.unlink()
+        self.stops(self.begin(helper, "commands-1", code=2), "nisse begin",
+                   ".claude/settings.json is not there or cannot be read, so "
+                   "the kit's hooks are not installed", self.UNGUARDED)
+
+    def test_a_quick_check_that_cannot_start_is_a_broken_environment(self):
+        self.on_main(("docs/NISSE.md", "quick_check: python3 -m unittest "
+                      "discover -s tests -t .", "quick_check: no-such-tool "
+                      "--quick"))
+        self.nisse("open", "commands-1")
+        helper = self.clone()
+        self.stops(self.begin(helper, "commands-1", code=2), "nisse begin",
+                   "the quick check `no-such-tool --quick` cannot start "
+                   "here: the shell ended it with 127, as it does for a "
+                   "command it cannot find or run", self.UNGUARDED)
+        # One that starts and fails is the work's to put right.
+        settings = helper / "docs" / "NISSE.md"
+        self.commit(helper, "docs/NISSE.md", settings.read_text().replace(
+            "quick_check: no-such-tool --quick", "quick_check: exit 1"))
+        self.assertTrue(self.begin(helper, "commands-1")[0].startswith(
+            "begin: on the branch nisse/commands-1"))
 
     def test_it_puts_the_helper_on_the_branch_and_prints_the_brief(self):
         self.nisse("open", "commands-1")
@@ -4447,6 +4551,7 @@ class SchemaOfARun(InARun):
         said = json.loads(self.nisse("open", "history-1", "--json")[0])
         self.assertEqual(shape(said), shape(shown()["open"][0]))
         helper = self.clone()
+        self.started(helper)
         said = json.loads(self.nisse(
             "begin", "history-1", "--json", at=helper,
             command=helper / "tools" / "nisse" / "nisse")[0])
