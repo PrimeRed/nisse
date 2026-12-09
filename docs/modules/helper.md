@@ -104,8 +104,8 @@ module's doc lists the connector under `connectors:`. The owner
 approves that list with the design, and `nisse next` writes the
 leave into that helper's first message. The reviewer checks it.
 The Never list is also enforced where it can be: `nisse land` refuses
-a diff that touches the protected paths (see
-[`toolkit`](toolkit.md)).
+a diff that touches the protected paths, or that changes a module's
+`connectors` outside its design slice (see [`toolkit`](toolkit.md)).
 
 ### Kinds of slice
 

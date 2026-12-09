@@ -15,21 +15,27 @@ import repo
 
 # What a slice may not change. These change only with the owner
 # present, through start or adapt.
-PROTECTED = ("tools/nisse/", ".claude/", "CLAUDE.md", ".github/workflows/",
+PROTECTED = ("tools/nisse/", ".claude/", ".github/workflows/",
              "docs/sources/", "docs/NISSE.md")
-OWNERS = ("the kit (tools/nisse/ and .claude/), CLAUDE.md, the CI workflows "
-          "(.github/workflows/), the shelf (docs/sources/) and docs/NISSE.md "
-          "change only with the owner present, through start or adapt")
+# Files Claude Code reads from a project as it does `.claude/`: guarded
+# in every folder.
+ANYWHERE = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json")
+OWNERS = ("the kit (tools/nisse/ and .claude/), CLAUDE.md, CLAUDE.local.md, "
+          ".mcp.json, the CI workflows (.github/workflows/), the shelf "
+          "(docs/sources/) and docs/NISSE.md change only with the owner "
+          "present, through start or adapt")
 # The steps of CI that a green run must hold, by their names.
 STEPS = ("nisse check", "nisse done-checks")
+# Of another module's front matter a slice sets one field, to `true`.
+MARK = "review"
 
 
 def guarded(path):
-    """True for a path a slice may not change. `CLAUDE.md` and
-    `.claude/` are guarded in any folder, the rest where the project's
-    own folder has them."""
+    """True for a path a slice may not change. `.claude/` and the
+    files of `ANYWHERE` are guarded in any folder, the rest where the
+    project's own folder has them."""
     parts = path.split("/")
-    return ".claude" in parts or parts[-1] == "CLAUDE.md" or any(
+    return ".claude" in parts or parts[-1] in ANYWHERE or any(
         path.startswith(one) or path == one[:-1] if one.endswith("/")
         else path == one for one in PROTECTED)
 
@@ -44,20 +50,82 @@ def listed(paths, most=3):
     return plan.clean(", ".join(paths[:most])) + more
 
 
-def proofs(before, after, one):
+def proofs(before, after, one, field="done_check"):
     """The modules whose done-check a slice changed and may not: one
     that differs between the two plans, and one whose doc is gone or
     cannot be read. Only a design slice sets a done-check, and only
-    its own module's (D28)."""
+    its own module's (D28). The same goes for another `field`."""
     return sorted(
         name for name, module in before.named.items()
         if not (one.kind == "design" and name == one.module) and getattr(
-            after.named.get(name), "done_check", None) != module.done_check)
+            after.named.get(name), field, None) != getattr(module, field))
+
+
+def leaves(before, after, one):
+    """The modules whose `connectors` a slice changed and may not. They
+    are the owner's leave to use a connected account, given with the
+    design (D33, D35). A doc that is gone is told of as its proof."""
+    return [name for name in proofs(before, after, one, "connectors")
+            if name in after.named]
+
+
+def asked(before, after, one):
+    """The accounts a design slice gives its own module that the module
+    did not have. Only the owner gives that leave (D33), so such a
+    design is not approved by the slice that wrote it: it lands as
+    `designed`, with its question to the owner open."""
+    if one.kind != "design":
+        return []
+    return sorted(
+        set(getattr(after.named.get(one.module), "connectors", []))
+        - set(getattr(before.named.get(one.module), "connectors", [])))
+
+
+def accounts(names):
+    return (f"the connected account{'s' * (len(names) > 1)} "
+            f"{docs_check.listed(names)}")
+
+
+def others(before, after, one, main=None):
+    """What a slice did to the front matter of modules that are not its
+    own (D35): the modules whose it changed, and the module docs it
+    added. A slice may mark another module to be looked over, and no
+    more. With `main`, the plan as main has it, taking a mark off that
+    main still has counts as a change; `nisse finish` asks without it,
+    since it sets each mark itself. A done-check, `connectors` and a
+    doc that is gone are told of by their own rules."""
+    apart = (MARK, "done_check", "connectors")
+
+    def rest(module):
+        return {key: value for key, value in module.fields.items()
+                if key not in apart}
+
+    changed = sorted(
+        name for name, module in before.named.items()
+        if name != one.module and name in after.named and (
+            rest(after.named[name]) != rest(module)
+            or main is not None and module.review
+            and not after.named[name].review
+            and getattr(main.named.get(name), MARK, False)))
+    return changed, sorted(name for name in after.named
+                           if name not in before.named and name != one.module)
+
+
+PROOF = ("a module's proof is its design's: only a design slice of that "
+         "module sets it")
+LEAVE = ("they are the owner's leave to use a connected account: only a "
+         "design slice of that module sets them")
+OTHER = ("of another module's a slice sets only `review: true`, by an "
+         "`affects:` line under Built in its own doc")
+ADDED = ("a slice adds no module: the plan's modules change only with the "
+         "owner present, through start or adapt")
+WAITS = ("only the owner gives that leave: such a design lands as "
+         "`designed`, with its question to the owner open")
 
 
 def diff(root, head, one):
     """What the diff of a slice's pull request may not hold, as rules:
-    a protected path, and a done-check that is not the slice's to
+    a protected path, and front matter that is not the slice's to
     change. Also the paths it changed."""
     try:
         fork, paths = repo.changed(root, head)
@@ -67,13 +135,22 @@ def diff(root, head, one):
     held = protected(paths)
     if held:
         rules.append(f"it changes {listed(held)}, and {OWNERS}")
-    moved = proofs(plan.read(repo.At(root, fork)),
-                   plan.read(repo.At(root, head)), one)
-    if moved:
+    before, after = plan.read(repo.At(root, fork)), plan.read(
+        repo.At(root, head))
+    changed, added = others(before, after, one, plan.read(
+        repo.At(root, f"origin/{repo.MAIN}")))
+    for names, what, why in (
+            (proofs(before, after, one), "changes the done-check", PROOF),
+            (leaves(before, after, one), "changes the connectors", LEAVE),
+            (changed, "changes the front matter", OTHER),
+            (added, "adds the module doc", ADDED)):
+        if names:
+            rules.append(f"it {what} of {docs_check.listed(names)}, and {why}")
+    new, module = asked(before, after, one), after.named.get(one.module)
+    if new and module.state != "designed":
         rules.append(
-            f"it changes the done-check of {docs_check.listed(moved)}, and "
-            "a module's proof is its design's: only a design slice of that "
-            "module sets it")
+            f"its design gives `{plan.clean(one.module)}` {accounts(new)} "
+            f"and leaves the module `{plan.clean(module.state)}`, and {WAITS}")
     return rules, paths
 
 

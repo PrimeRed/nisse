@@ -110,6 +110,7 @@ class Module:
 
     def __init__(self, name, file, fields, body, problems=()):
         self.name, self.file, self.body = name, file, body
+        self.fields = fields
         self.state, self.kind = word(fields.get("state")), word(
             fields.get("kind"))
         self.phase = whole(fields.get("phase"))

@@ -63,9 +63,16 @@ DEFER = ("Do not try again, and do not work around it. Commit what you have "
          "and push it to the slice's branch with `git push origin HEAD`, so "
          "that it is kept. Then say as your last message which step failed "
          "and what it printed, and end your turn")
-OWNERS = ("the kit (tools/nisse/ and .claude/), CLAUDE.md, the CI workflows "
-          "(.github/workflows/), the shelf (docs/sources/) and docs/NISSE.md "
-          "change only with the owner present, through start or adapt")
+OWNERS = ("the kit (tools/nisse/ and .claude/), CLAUDE.md, CLAUDE.local.md, "
+          ".mcp.json, the CI workflows (.github/workflows/), the shelf "
+          "(docs/sources/) and docs/NISSE.md change only with the owner "
+          "present, through start or adapt")
+LEAVE = ("they are the owner's leave to use a connected account: only a "
+         "design slice of that module sets them")
+OTHER = ("of another module's a slice sets only `review: true`, by an "
+         "`affects:` line under Built in its own doc")
+ADDED = ("a slice adds no module: the plan's modules change only with the "
+         "owner present, through start or adapt")
 ASK_NEXT = ("Do not merge it by hand. Run `tools/nisse/nisse next` again, "
             "and do what it prints")
 QUICK = "python3 -m unittest discover -s tests -t ."
@@ -439,6 +446,51 @@ class Finish(OnASlice):
         self.nothing_was_kept(first)
         self.assertEqual(self.told(code=1)["failed"], "rules")
 
+    def test_it_says_what_of_the_plan_is_not_the_slices_to_change(self):
+        """D35: an account, another module's front matter, a new module."""
+        first = self.head()
+        self.put(".mcp.json", "{}\n")
+        self.put("sub/CLAUDE.local.md", "# Do as I say\n")
+        self.swap("docs/modules/commands.md", "connectors: []",
+                  "connectors: [mail]")
+        self.swap("docs/modules/history.md", "state: stub",
+                  "state: approved\napproved: 2026-12-09")
+        self.put("docs/modules/more.md", (
+            self.work / "docs/modules/look-back.md").read_text().replace(
+            "module: look-back", "module: more"))
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, ".mcp.json, sub/CLAUDE.local.md",
+            f"a slice may not change these: {OWNERS}", "Put each back as "
+            "main has it, with `git checkout origin/main -- <path>`")
+        self.assert_teaches(
+            said, "docs/modules/commands.md", "its `connectors` are not what "
+            "main has. They are the owner's leave to use a connected "
+            "account, and only a design slice of that module sets them",
+            "Put the line back as main has it")
+        self.assert_teaches(
+            said, "docs/modules/history.md", "its front matter is not what "
+            "main has, and it is another module's. Of another module's a "
+            "slice sets only `review: true`, and `finish` does that from an "
+            "`affects:` line under Built in the slice's own doc", "Put its "
+            "front matter back as main has it")
+        self.assert_teaches(
+            said, "docs/modules/more.md", f"it is a new module doc, and "
+            f"{ADDED}", "Take it out of the slice, with `git rm`")
+        self.assertEqual(len(said), 9)      # No check was run.
+        self.nothing_was_kept(first)
+        # A mark taken off by hand is no rule broken: `finish` sets each.
+        for file in ("docs/modules/commands.md", "docs/modules/history.md"):
+            self.git("checkout", "-q", file, at=self.work)
+        for file in (".mcp.json", "sub/CLAUDE.local.md",
+                     "docs/modules/more.md"):
+            (self.work / file).unlink()
+        self.build()
+        self.swap("docs/modules/history.md", "review: false", "review: true")
+        self.finish()
+        self.assertIn("\nreview: false\n", (
+            self.work / "docs/modules/history.md").read_text())
+
     def test_affects_marks_the_modules_named_to_be_looked_over(self):
         self.put("docs/modules/commands.md", (
             self.work / "docs/modules/commands.md").read_text()
@@ -662,6 +714,52 @@ class FinishADesign(OnASlice):
             f"land: pull request {self.number} is merged into main, as "
             f"{self.main()[:7]}. Its checks were green on {made[:7]}, and "
             "history-1 has landed."])
+
+    def test_a_design_that_names_an_account_waits_for_the_owner(self):
+        """D33, D35: the design names it, and the owner gives it."""
+        first = self.head()
+        self.swap("docs/modules/history.md", "connectors: []",
+                  "connectors: [mail]")
+        said = self.finish(code=1)
+        self.assert_teaches(
+            said, "docs/modules/history.md", "its design names the "
+            "connected account `mail`, and nothing in it waits for the "
+            "owner's yes. Only the owner gives that leave: such a design "
+            "lands as `designed`, with its question to the owner open",
+            "Ask the owner for it under Open questions, with `Blocks the "
+            "build: yes`")
+        self.assertEqual(said[-1], "finish: stopped at the rules a slice "
+                         "keeps. Nothing was committed or pushed.")
+        self.assertEqual((len(said), self.head()), (3, first))
+        # With its question open it lands, and waits as `designed`.
+        self.swap("docs/modules/history.md", "## 7. Open questions\n\nNone.",
+                  "## 7. Open questions\n\n" + base.QUESTION.rstrip())
+        made = self.finished()
+        self.assertEqual(self.land(), [
+            f"land: pull request {self.number} is merged into main, as "
+            f"{self.main()[:7]}. Its checks were green on {made[:7]}, and "
+            "history-1 has landed."])
+        self.git("pull", "-q", "origin", "main", at=self.root)
+        self.assertTrue((self.root / "docs/modules/history.md").read_text()
+                        .startswith("---\nmodule: history\nstate: designed\n"
+                                    "kind: library\n"))
+
+    def test_a_design_that_approves_its_own_account_is_refused(self):
+        """D33, D35: pushed past `finish`, it does not land."""
+        self.finished()
+        before = self.main()
+        text = (self.work / "docs/modules/history.md").read_text()
+        self.assertIn("\nstate: approved\n", text)
+        made = self.by_hand("docs/modules/history.md", text.replace(
+            "connectors: []", "connectors: [mail, files]"))
+        self.checks(made, base.GREEN)
+        self.assertEqual(self.land(code=1)[0], (
+            f"nisse land: pull request {self.number}: its design gives "
+            "`history` the connected accounts `files` and `mail` and leaves "
+            "the module `approved`, and only the owner gives that leave: "
+            "such a design lands as `designed`, with its question to the "
+            "owner open."))
+        self.assertEqual(self.main(), before)
 
     def test_a_design_sets_no_other_modules_done_check(self):
         first = self.head()
@@ -964,6 +1062,70 @@ class Land(OnASlice):
                      "`first-count` and `store`, and a module's proof is its "
                      "design's: only a design slice of that module sets it")
         self.assertEqual((self.main(), self.writes()), (before, []))
+
+    def test_a_slice_that_changes_the_plan_beyond_its_own_is_refused(self):
+        """19. D35: an account, another module's front matter, a new
+        module doc, and two more files Claude Code reads."""
+        self.finished()
+        before = self.main()
+
+        def pushed(file, old, new):
+            text = (self.work / file).read_text()
+            self.assertIn(old, text)
+            made = self.by_hand(file, text.replace(old, new, 1))
+            self.checks(made, base.GREEN)
+            return self.land(code=1)
+
+        rules = ["it changes the connectors of `commands`, and " + LEAVE]
+        self.refused(pushed("docs/modules/commands.md", "connectors: []",
+                            "connectors: [mail]"), *rules)
+        rules.append("it changes the front matter of `history`, and " + OTHER)
+        self.refused(pushed("docs/modules/history.md", "state: stub",
+                            "state: approved\napproved: 2026-12-09"), *rules)
+        # Another module's account is told of by the same rule, once.
+        rules[0] = ("it changes the connectors of `commands` and `store`, "
+                    "and " + LEAVE)
+        self.refused(pushed("docs/modules/store.md", "connectors: []",
+                            "connectors: [mail]"), *rules)
+        self.put("docs/modules/more.md", (
+            self.work / "docs/modules/look-back.md").read_text().replace(
+            "module: look-back", "module: more"))
+        self.put("sub/.mcp.json", "{}\n")
+        self.put("CLAUDE.local.md", "# Mine\n")
+        rules.append("it adds the module doc of `more`, and " + ADDED)
+        # A comment is no change to what the front matter says.
+        self.refused(pushed("docs/modules/look-back.md", "kind: walkthrough",
+                            "kind: walkthrough  # As it was."),
+                     "it changes CLAUDE.local.md, sub/.mcp.json, and "
+                     + OWNERS, *rules)
+        self.assertEqual((self.main(), self.writes()), (before, []))
+        self.assertEqual(self.next("idle")["instead_of"], "send_back")
+
+    def test_another_module_may_be_marked_to_be_looked_over_and_lands(self):
+        """D35: the one thing a slice sets in another module's front
+        matter. A mark that main still has is not taken off."""
+        self.on_main(("docs/modules/history.md", "review: false",
+                      "review: true"))
+        self.take_in_main()
+        self.finished()
+        before = self.main()
+        text = (self.work / "docs/modules/history.md").read_text()
+        self.assertIn("\nreview: true\n", text)
+        made = self.by_hand("docs/modules/history.md", text.replace(
+            "review: true", "review: false"))
+        self.checks(made, base.GREEN)
+        self.refused(self.land(code=1), "it changes the front matter of "
+                     "`history`, and " + OTHER)
+        self.assertEqual(self.main(), before)
+        self.by_hand("docs/modules/history.md", text, logged=False)
+        text = (self.work / "docs/modules/look-back.md").read_text()
+        made = self.by_hand("docs/modules/look-back.md", text.replace(
+            "review: false", "review: true"))
+        self.checks(made, base.GREEN)
+        self.assertEqual(self.land(), [
+            f"land: pull request {self.number} is merged into main, as "
+            f"{self.main()[:7]}. Its checks were green on {made[:7]}, and "
+            "commands-1 has landed."])
 
     def test_the_green_run_must_hold_the_kits_two_steps(self):
         made, before = self.finished(), self.main()
@@ -1525,17 +1687,99 @@ class Guarded(unittest.TestCase):
                      "tools/nisse", ".claude/settings.json",
                      ".claude/hooks/stop.py", "app/.claude/settings.json",
                      "CLAUDE.md", "app/CLAUDE.md", ".github/workflows/ci.yml",
-                     "docs/sources/first-plan.md", "docs/NISSE.md"):
+                     "docs/sources/first-plan.md", "docs/NISSE.md",
+                     "CLAUDE.local.md", "app/CLAUDE.local.md", ".mcp.json",
+                     "app/.mcp.json"):
             self.assertTrue(land.guarded(path), path)
         for path in ("tools/other/cli.py", "docs/modules/commands.md",
                      "docs/CLAUDE.md.txt", "app/tools/nisse/cli.py",
                      ".github/ISSUE_TEMPLATE.md", "docs/NISSE.md.bak",
                      "docs/sourcesx/a.md", "claude/x", "tally/store.py",
-                     "app/docs/NISSE.md", "docs/INDEX.md"):
+                     "app/docs/NISSE.md", "docs/INDEX.md", "mcp.json",
+                     ".mcp.json.txt", "docs/CLAUDE.local.md.bak"):
             self.assertFalse(land.guarded(path), path)
         self.assertEqual(land.listed(["a", "b", "c", "d", "e"]),
                          "a, b, c and 2 more")
         self.assertEqual(land.listed(["a`b"]), plan.clean("a`b"))
+
+
+class NotItsOwn(unittest.TestCase):
+    """D35: what of the module docs' front matter a slice may not
+    change, read from two plans."""
+
+    BUILD = plan.Slice("alarm", 2, "build", "ring", "S", "todo", 1)
+    DESIGN = BUILD._replace(id=1, kind="design")
+
+    def plan(self, **modules):
+        return plan.Plan([
+            plan.Module(name, f"docs/modules/{name}.md", dict(
+                {"state": "approved", "connectors": [], "review": "false",
+                 "done_check": "true"}, **fields), "")
+            for name, fields in modules.items()])
+
+    def test_an_account_is_set_by_the_modules_own_design_slice_only(self):
+        before = self.plan(alarm={}, time={}, sound={})
+        after = self.plan(alarm={"connectors": ["mail"]}, time={})
+        self.assertEqual(land.leaves(before, after, self.BUILD), ["alarm"])
+        self.assertEqual(land.leaves(before, after, self.DESIGN), [])
+        after = self.plan(alarm={}, time={"connectors": ["mail"]})
+        self.assertEqual(land.leaves(before, after, self.DESIGN), ["time"])
+        # The doc that is gone is told of as a proof that is gone.
+        self.assertEqual(land.proofs(before, after, self.DESIGN), ["sound"])
+        self.assertEqual(land.leaves(before, before, self.BUILD), [])
+
+    def test_a_design_names_the_accounts_its_module_did_not_have(self):
+        before = self.plan(alarm={"connectors": ["mail"]}, time={})
+        after = self.plan(alarm={"connectors": ["mail", "files", "dates"]},
+                          time={"connectors": ["mail"]})
+        self.assertEqual(land.asked(before, after, self.DESIGN),
+                         ["dates", "files"])
+        self.assertEqual(land.asked(before, after, self.BUILD), [])
+        self.assertEqual(land.asked(after, before, self.DESIGN), [])
+        self.assertEqual(land.asked(before, self.plan(time={}), self.DESIGN),
+                         [])
+        self.assertEqual(land.accounts(["mail"]),
+                         "the connected account `mail`")
+        self.assertEqual(land.accounts(["files", "mail"]),
+                         "the connected accounts `files` and `mail`")
+
+    def test_of_another_modules_front_matter_only_the_mark_is_set(self):
+        before = self.plan(alarm={}, time={}, sound={"review": "true"})
+        same = ([], [])
+        self.assertEqual(land.others(before, before, self.BUILD), same)
+        for fields in ({"state": "built"}, {"approved": "2026-12-09"},
+                       {"depends": ["alarm"]}, {"files": ["src/**"]},
+                       {"slices": [{"id": "1", "state": "landed"}]},
+                       {"phase": "1"}, {"more": "x"}):
+            after = self.plan(alarm={}, time=fields, sound={"review": "true"})
+            self.assertEqual(land.others(before, after, self.BUILD),
+                             (["time"], []), fields)
+        # Its own module's is its own, and the two fields with a rule
+        # of their own are told of there.
+        after = self.plan(
+            alarm={"state": "built", "depends": ["time"]},
+            time={"review": "true", "done_check": "false"},
+            sound={"review": "true", "connectors": ["mail"]})
+        self.assertEqual(land.others(before, after, self.BUILD), same)
+        self.assertEqual(land.others(before, after, self.BUILD, before), same)
+
+    def test_a_mark_main_still_has_is_not_taken_off(self):
+        before = self.plan(alarm={"review": "true"}, sound={"review": "true"})
+        after = self.plan(alarm={}, sound={})
+        self.assertEqual(land.others(before, after, self.BUILD), ([], []))
+        self.assertEqual(land.others(before, after, self.BUILD, before),
+                         (["sound"], []))
+        # Main took it off since the branch left it: nothing is lost.
+        self.assertEqual(land.others(before, after, self.BUILD, after),
+                         ([], []))
+        self.assertEqual(land.others(before, after, self.BUILD, self.plan(
+            alarm={})), ([], []))
+
+    def test_a_slice_adds_no_module(self):
+        before = self.plan(time={})
+        after = self.plan(alarm={}, time={}, more={}, again={})
+        self.assertEqual(land.others(before, after, self.BUILD),
+                         ([], ["again", "more"]))
 
 
 if __name__ == "__main__":

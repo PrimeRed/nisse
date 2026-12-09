@@ -12,7 +12,7 @@ connectors: []
 done_check: trial:spikes
 review: false
 slices:
-  - {id: 1, kind: build, title: "the sixteen spikes", size: M, state: todo}
+  - {id: 1, kind: build, title: "the seventeen spikes", size: M, state: todo}
   - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: landed, phase: 1}
   - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the first unattended landing", size: S, state: todo, phase: 2}
   - {id: 4, kind: build, title: "the Phase 2 trial, and the first install on the owner's account", size: M, state: todo, phase: 2}
@@ -79,7 +79,8 @@ other thirteen have an answer and S13 has been tried in its small
 form.
 S4 is answered in Phase 2, S8 at the first real limit, and the full
 S13 in the Phase 2 comparison. Phase 1 can start meanwhile, because
-it involves no model.
+it involves no model. S17 was added after Phase 1's last slice
+(D36). It is answered in Phase 2, before the first landing.
 
 | # | Question | The design leans on it for | If no |
 |---|---|---|---|
@@ -99,6 +100,7 @@ it involves no model.
 | S14 | Can a keeper started by `create_session` on the lighter model do a keeper's whole job: start a helper, receive a pull request's events, schedule its own wake, ask the owner a tap question, and use the owner's connectors? | the lighter keeper (D25, D31) | the conversation the owner assigns the run in is the keeper, on the model it was opened with |
 | S15 | How does a skill reach the owner's account, can the owner do it from a phone, and can a session update it? | the first install at the end of Phase 2; every later phase (D31) | until the owner is at a computer, the owner's conversation is opened with the nisse repository beside the project and reads the skill from there |
 | S16 | Can a session send a notification to the owner's phone? | the one notification at a run's close (D29) | no notification; the return report waits for the owner, as first designed |
+| S17 | Is a helper stopped when it sets out to land its own work, by `nisse land` or by GitHub's merge call, as a push its first message did not ask for is stopped (F18)? Tried with a first message as `nisse next` writes it, in the mode a run uses. Also: can a second pull request of the helper's own put the gate's two step names on its commit? | the gate: only the keeper lands, and only what the gate passed (D36) | none written. The owner is asked, with what was seen, before the first landing |
 
 One thing cannot be spiked: how cached reads count toward the
 subscription's limits is not documented and cannot be read from

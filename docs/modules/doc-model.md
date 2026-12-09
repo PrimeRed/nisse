@@ -112,7 +112,9 @@ slices:
   [`helper`](helper.md)). A slice may carry its own `phase`.
 - `connectors` is empty unless the design needs one of the owner's
   connected accounts. The owner approves it with the design (see
-  [`helper`](helper.md)).
+  [`helper`](helper.md)): a design slice that names one asks for it
+  in a question that blocks the build. No other slice may change it
+  (D35).
 - `files` are globs. Where two modules' globs match the same file,
   the more specific one owns it: the glob with the longer fixed part
   before its first wildcard.

@@ -203,22 +203,28 @@ The gate judges what a helper pushed. It cannot stop a helper that
 runs `land`, or GitHub's own merge, itself: every session has the
 same GitHub access. A helper's first message and the platform's
 check on it stand in the way of that (F18), tried for a push and not
-for a merge.
+yet for a merge: spike S17 tries it before the first unattended
+landing (D36).
 
 1. Finds the check runs on the pull request's head commit. Not all
    green: it prints the failures, one line each, and stops.
 2. No run at all after 20 minutes: `next` closes the run as
    unchecked. Nothing merges unchecked.
 3. **Protected paths.** The diff may not touch `tools/nisse/`,
-   `.claude/`, `CLAUDE.md`, `.github/workflows/`, `docs/sources/` or
-   `docs/NISSE.md`. `.claude/` and `CLAUDE.md` count in every
+   `.claude/`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`,
+   `.github/workflows/`, `docs/sources/` or `docs/NISSE.md`.
+   `.claude/` and the three files named after it count in every
    folder. Those change only with the owner present, through start
    or adapt, which land with `nisse land --setup`. That form refuses
    to work while a run is open.
-4. **The proof is the design's** (D28). A design slice may set its
-   own module's `done_check`. No other diff may change one. A
-   builder who finds the command wrong parks the module with the
-   change as the question.
+4. **The proof is the design's, and the plan is the owner's** (D28,
+   D35). A design slice may set its own module's `done_check` and
+   `connectors`. No other diff may change either. A builder who
+   finds the command wrong parks the module with the change as the
+   question. Of another module's front matter a diff may set only
+   `review: true`, and it adds no module doc. A design that names
+   an account its module did not have lands as `designed`, with its
+   question to the owner open: the owner gives that leave (D33).
 5. **The done-check ran.** CI runs the kit's two commands as steps
    named `nisse check` and `nisse done-checks`. The second runs the
    done-check of every module whose files the diff touches. `land`
@@ -357,6 +363,15 @@ when the last slice lands.
     `nisse next` SHALL print `close`.
 18. WHEN a pull request's head commit is green and `finish` has not
     logged that commit, `nisse next` SHALL NOT print `land`.
+19. WHEN a slice's diff changes a module's `connectors` outside that
+    module's own design slice, changes another module's front matter
+    beyond setting `review: true`, or adds a module doc, `nisse land`
+    SHALL refuse. Proved by `tests.test_landing.Land` and
+    `tests.test_landing.NotItsOwn`.
+20. WHEN a design slice's diff names a connected account its module
+    did not have and leaves the module in a state other than
+    `designed`, `nisse land` SHALL refuse. Proved by
+    `tests.test_landing.FinishADesign`.
 
 Each is proved by unit tests against a fixture repository and
 recorded API responses. No model is needed to test the toolkit.
@@ -371,6 +386,7 @@ recorded API responses. No model is needed to test the toolkit.
 | The analyst's measuring is code, on every slice | A model reading a helper's record costs a fifth to a third of a slice and sees only outliers. A script costs nothing and sees waste that every slice shares. The thinking is saved for the tables, which are small (D14) | An analyst that reads helpers' records on overruns and once a day |
 | Protected paths in the gate | A helper that could edit the checks, the hooks or the kit could pass any gate | Trusting the helper's Never list alone |
 | The done-check and the settings file are out of a builder's reach | The done-check is the proof and `docs/NISSE.md` holds the commands and the publish steps the keeper runs with the owner's accounts. A builder who could change either could pass any gate, or send the keeper anywhere (D28) | Marking such a change for a coder's look |
+| The plan's front matter is out of a builder's reach too | `connectors` is the owner's leave to use an account (D33). Another module's state, slices and approval decide what is built next, so a builder who could write them could approve a design nobody saw. `.mcp.json` and `CLAUDE.local.md` are files Claude Code reads from a project, as it does `.claude/` (D35) | The gate's list as D28 left it; guarding `connectors` alone |
 | Only an author who can write to the repository can write to the run's log | On a public project anyone can comment on an issue, and the log decides what the keeper does next (D28) | Trusting every comment on the run issue |
 | The medians live in the run issue | `docs/NISSE.md` can then be the owner's alone, and one more generated file is gone | `nisse run close` writing them to `docs/NISSE.md` |
 | The pull request is opened first, by the keeper's script | A helper cannot tell the keeper it is done: its message stops at a permission prompt, rule or no rule. With the pull request open and subscribed to before the helper starts, CI's result on the helper's push wakes the keeper as an event. Tried: 49 seconds from start to wake (D34, spike S11) | The helper messaging the keeper; the keeper looking every ten minutes |
@@ -399,29 +415,7 @@ recorded API responses. No model is needed to test the toolkit.
 
 ## 7. Open questions
 
-### What more may a slice's diff not change?
-
-- All three (recommended): a module's `connectors:`, outside its
-  own design slice, since it is the owner's leave to use an account;
-  another module's front matter, apart from the `review` mark that
-  `finish` sets; and `.mcp.json` and `CLAUDE.local.md`, which Claude
-  Code is documented to read from a project as it does `.claude/`.
-- `connectors:` only: the one that reaches the owner's accounts.
-- None: the gate's list stays as D28 left it.
-- Blocks the build: no
-- Can be undone: yes
-- Decides: the owner
-
-### Is a helper that merges by itself to be tried, as a spike?
-
-- Yes, before the first unattended landing (recommended): what
-  stops such a helper is outside the kit (see `nisse land`), and
-  nobody has seen it work for a merge.
-- No: the first landing goes ahead as planned, and the limit stays
-  written under `nisse land`.
-- Blocks the build: no
-- Can be undone: yes
-- Decides: the owner
+None.
 
 ## 8. Built
 
@@ -496,6 +490,14 @@ recorded API responses. No model is needed to test the toolkit.
   - `land` reads the diff with git, from the head commit back to
     where the branch left main. A design slice sets its own
     module's done-check and no other's.
+  - Front matter is compared as the scripts read it, so a comment
+    there is no change. A slice adds no module doc: nothing in the
+    design has one do so. A `review` mark that main still has is
+    not taken off, and `finish` sets each mark itself (D35).
+  - A design slice does not approve an account it names itself: its
+    module lands as `designed`, behind a question that blocks the
+    build. Left for slice 5: when the owner's answer is no, `answer`
+    takes the account out of `connectors` again.
   - `next` asks the gate before it says `land`. A green pull request
     that the gate refuses closes the run, until `send_back` is
     built.
@@ -511,9 +513,10 @@ recorded API responses. No model is needed to test the toolkit.
     its commit. It does not ask which workflow, event or pull
     request the run was for, so a helper that opens a second pull
     request of its own could put the two step names on the commit.
-    That is part of the second open question.
-  - Whether a session loads `CLAUDE.md` or `.claude/` from a folder
-    further down has not been tried. They are protected there too.
+    Spike S17 weighs that with the rest (D36).
+  - Whether a session loads `.claude/`, `CLAUDE.md`,
+    `CLAUDE.local.md` or `.mcp.json` from a folder further down has
+    not been tried. They are protected there too.
   - A changed path counts for the module that owns it on the branch
     and for the one that owned it where the branch left main. So a
     branch cannot take a file out of its module's done-check by
@@ -526,7 +529,7 @@ recorded API responses. No model is needed to test the toolkit.
     diff removed, in step 8 of `land`. The three serve D24, an
     extra (D26).
 
-  Sized M: about 1,150 lines of code, 1,810 of tests.
+  Sized M: about 1,220 lines of code, 2,000 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

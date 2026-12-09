@@ -351,14 +351,13 @@ is no other module is a failure of the docs step.
 `nisse land <pr> --me <session>`, for the run's keeper, once
 `nisse next` has said `land`. It asks, in turn: that the pull
 request's head is the commit `finish` logged; that its checks are
-green; that its diff touches no protected path and changes no
-module's `done_check`, apart from a design slice's own module's;
-that the docs of its head
-say the slice has landed; that the run which checked it holds the
-steps `nisse check` and `nisse done-checks`, both passed; and that
-main has not moved on. Then it merges, with the head commit as the
-guard, and writes the `landed` entry. The keeper's own checkout is
-not touched.
+green; that its diff touches no protected path, and changes no
+front matter that is not the slice's to change; that the docs of
+its head say the slice has landed; that the run which checked it
+holds the steps `nisse check` and `nisse done-checks`, both passed;
+and that main has not moved on. Then it merges, with the head commit
+as the guard, and writes the `landed` entry. The keeper's own
+checkout is not touched.
 
 `nisse land <pr> --setup` lands what start or adapt wrote, with the
 owner present. It stops while a run is open. It asks only for the
@@ -391,8 +390,19 @@ has for it. `slice` is null with `--setup`.
 
 `refused` holds each rule that said no. The protected paths are
 `tools/nisse/`, `.github/workflows/`, `docs/sources/` and
-`docs/NISSE.md` in the project's own folder, and `.claude/` and
-`CLAUDE.md` in every folder. The head that GitHub makes when it
+`docs/NISSE.md` in the project's own folder, and `.claude/`,
+`CLAUDE.md`, `CLAUDE.local.md` and `.mcp.json` in every folder.
+
+Of the module docs' front matter, as the scripts read it: a module's
+`done_check` and `connectors` change only in a design slice of that
+module; of another module's a slice sets only `review: true`, and
+takes no such mark off that main still has; and a slice adds no
+module doc. A design slice that names an account its module did not
+have must leave the module `designed`, with a question that blocks
+the build open for the owner. `nisse finish` asks the same of a
+helper's work before it is pushed, as its `rules` step.
+
+The head that GitHub makes when it
 brings a branch up to date is taken for the finished commit when it
 is a merge of that commit with main that holds just what git's own
 merge of the two gives.
