@@ -30,6 +30,8 @@ that and nothing else.
   working on. Its Map section says where else to look.
 - `docs/PLATFORM.md`: what cloud sessions can and cannot do. Cite it;
   do not rely on memory of the product.
+- `docs/INDEX.md`: each module's state, generated. `docs/NISSE.md`:
+  this repository's settings for the docs check, the owner's.
 - `docs/RESEARCH.md`, `docs/IDEAS.md`: reference, opened when a doc
   points there.
 - `docs/sources/old-nisse-skill.md`: the skill this plan replaces,
@@ -74,6 +76,12 @@ Each module doc's `files:` field is the exact list.
 
 ## Checks
 
-`python3 -m unittest discover tests` runs every unit test. CI runs
-it on each push to `main` and on each pull request. From the end of
-Phase 1, CI also runs `kit/tools/nisse/nisse check` on these docs.
+`python3 -m unittest discover tests` runs every unit test, in about
+four minutes. `kit/tools/nisse/nisse check` checks these docs. CI
+runs both on each push to `main` and on each pull request.
+
+`docs/INDEX.md` is written by `kit/tools/nisse/nisse index`, never
+by hand, and the check fails when it is stale. Run it after any
+change to a module doc's front matter, and commit the file. Its
+"Now" is read from the docs' states. The order of this build is
+`docs/PLAN.md`'s, so the one next step is still the line there.

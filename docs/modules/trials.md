@@ -229,3 +229,12 @@ None.
   calls arrives with the toolkit. Filling the templates in showed
   that a project may need no setup, so `templates/NISSE.md`, which
   is doc-model's, now lets `setup` be left empty.
+- **The Phase 1 trial, 9 December 2026.** Passed. 387 unit tests
+  run in about four minutes, with no model and no network: the
+  toolkit's are on the structured fixture, with a stand-in for
+  GitHub that answers as the recorded responses do. The
+  walkthrough, `tests/test_walkthrough.py`, takes one slice from
+  the first `next` through `open`, `begin`, `finish` and `land` to
+  main, in six writes to GitHub, all REST. This repository's CI
+  runs them on every push to `main`, with `nisse check` on these
+  docs, and was green on the commit that closed the phase.

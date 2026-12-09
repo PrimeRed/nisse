@@ -1,15 +1,13 @@
 # The plan to build the nisse
 
 Status: approved by the owner on 7 December 2026. Phase 0 was run
-on 8 December 2026. Phase 1's seven slices landed by 9 December
-2026, and its walkthrough runs with no model involved.
+on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
+slices landed, its walkthrough runs with no model involved, and CI
+checks these docs.
 
-**The one next step:** close Phase 1, as §5 and §7 say it ends: a
-`docs/NISSE.md` here with the `limits` the owner has raised, a
-`docs/INDEX.md` written by `nisse index`, `nisse check` on these
-docs in this repository's CI, and the Phase 1 trial entered in
-`trials`. When that has landed, replace this line with Phase 2's
-first slice, `helper` 1, and go on in the order given in §7.
+**The one next step:** Phase 2, its first slice: `helper` 1: the
+helper skill and the reviewer. When it has landed, replace this line
+with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
@@ -155,18 +153,18 @@ Two are not: the reviewer, a subagent inside the helper, and the
 analyst, a script with one short thinking pass that the keeper
 calls. A script can be a nisse too.
 
-| Module | What it is | State | Phase | Depends on |
-|---|---|---|---|---|
-| [`trials`](modules/trials.md) | spikes, fixtures, trials and removal tests | building | 0 on | nothing |
-| [`doc-model`](modules/doc-model.md) | the documents a project gets, the module-doc format, the shelf, and what the docs check enforces | built | 1 | nothing |
-| [`toolkit`](modules/toolkit.md) | the `nisse` command: the scripts that decide, gate and measure | building | 1 | doc-model |
-| [`helper`](modules/helper.md) | what runs inside a helper: its skill, reviewer and hooks | approved | 2 | toolkit |
-| [`keeper`](modules/keeper.md) | the skill that runs a run | approved | 2 | toolkit, helper |
-| [`adapt`](modules/adapt.md) | the skill that brings an existing project, plan or idea into line | approved | 3, 5 | doc-model, toolkit, helper, keeper |
-| [`start`](modules/start.md) | the skill that sets a new project up | approved | 4 | doc-model, toolkit, helper, keeper |
+| Module | What it is | Phase | Depends on |
+|---|---|---|---|
+| [`trials`](modules/trials.md) | spikes, fixtures, trials and removal tests | 0 on | nothing |
+| [`doc-model`](modules/doc-model.md) | the documents a project gets, the module-doc format, the shelf, and what the docs check enforces | 1 | nothing |
+| [`toolkit`](modules/toolkit.md) | the `nisse` command: the scripts that decide, gate and measure | 1 | doc-model |
+| [`helper`](modules/helper.md) | what runs inside a helper: its skill, reviewer and hooks | 2 | toolkit |
+| [`keeper`](modules/keeper.md) | the skill that runs a run | 2 | toolkit, helper |
+| [`adapt`](modules/adapt.md) | the skill that brings an existing project, plan or idea into line | 3, 5 | doc-model, toolkit, helper, keeper |
+| [`start`](modules/start.md) | the skill that sets a new project up | 4 | doc-model, toolkit, helper, keeper |
 
-Until this repository has a `docs/INDEX.md` of its own, at the end
-of Phase 1, this table is the index.
+Each module's state, and how many of its slices have landed, is in
+[`INDEX.md`](INDEX.md), which `nisse index` writes.
 
 Where each part lives:
 
@@ -227,8 +225,9 @@ phase's walkthrough.
 
 This repository is not itself run by the nisse. It is built by hand
 in ordinary sessions that push to `main`, one slice at a time, and
-its plan is kept larger than a project's would be. From the end of
-Phase 1 its CI runs `nisse check` on its own module docs.
+its plan is kept larger than a project's would be. Its CI runs
+`nisse check` on its own docs, with its caps in
+[`NISSE.md`](NISSE.md).
 
 After roll-out, one part is switched off on a fixture every few
 months and after each new model, to see whether it still pays
@@ -276,6 +275,7 @@ Dated 7 December 2026 unless a row gives another date.
 | D31 | Phase 0 also checks that a lighter keeper started as a session of its own can do a keeper's job, and how a skill reaches the owner's account. A first install on the account is made at the end of Phase 2, before antikron (8 December 2026) |
 | D35 | The merge gate is tightened in three more places: a module's `connectors` change only in that module's own design slice; of another module's front matter a slice sets only the `review` mark; `.mcp.json` and `CLAUDE.local.md` are protected as `.claude/` is (9 December 2026) |
 | D36 | A helper that lands its own work is tried as a spike, S17, before the first unattended landing. No script can stop such a helper: every session has the same GitHub access (9 December 2026) |
+| D37 | A slice changes nothing in its own module's list of slices but its own state. Start or adapt writes the list, with the owner present (9 December 2026) |
 
 ## 9. Risks
 
@@ -286,7 +286,7 @@ Dated 7 December 2026 unless a row gives another date.
 | Reading on demand misses a rule | rules are enforced by checks that teach; the review checks the result against the module's criteria |
 | A helper dies, or claims success it did not reach | the 50-minute check-in and `recover`; the gate is CI, the done-check inside CI and the protected paths |
 | A helper weakens the checks it must pass | `nisse land` runs from the keeper's own checkout and refuses diffs to the kit, the hooks, CI, `CLAUDE.md` and `docs/NISSE.md`, and a build that changes its own done-check (D28) |
-| A helper gives itself an account, or rewrites the plan around its slice | `nisse land` refuses a diff that changes `connectors` outside the module's design slice, or another module's front matter beyond the `review` mark (D35) |
+| A helper gives itself an account, or rewrites the plan around its slice | `nisse land` refuses a diff that changes `connectors` outside the module's design slice, or another module's front matter beyond the `review` mark (D35), or its own module's list of slices (D37) |
 | A helper lands its own work, past the gate | only its first message and the platform's check on it stand in the way (F18); S17 tries that before the first unattended landing (D36) |
 | A stranger writes into the run's log on a public project | an entry counts only when its author can write to the repository (D28) |
 | The skills are needed on real projects before packaging | S15 finds how a skill reaches the account; a first install is made at the end of Phase 2 (D31) |

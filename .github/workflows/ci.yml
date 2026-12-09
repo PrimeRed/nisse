@@ -10,5 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: nisse check
+        run: kit/tools/nisse/nisse check
       - name: unit tests
         run: python3 -m unittest discover tests

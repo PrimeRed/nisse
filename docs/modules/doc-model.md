@@ -341,9 +341,9 @@ Left for others:
   patterns) have no template.
 - This repository's `docs/PLAN.md` is kept larger than a project's
   would be, and on 8 December 2026 the owner raised the cap of
-  `docs/modules/toolkit.md` to 36 KB. So this repository needs a
-  `limits` setting of its own before its CI runs the check. Until
-  then that doc is held to 36 KB by hand.
+  `docs/modules/toolkit.md` to 36 KB. Both are named under `limits`
+  in this repository's [`docs/NISSE.md`](../NISSE.md), and its CI
+  runs the check.
 
 The second slice was sized M and came to about 1,650 lines, half of
 them tests. No other figures: this repository is built by hand,
