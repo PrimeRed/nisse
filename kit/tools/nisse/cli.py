@@ -17,12 +17,16 @@ import sys
 import tempfile
 import time
 import traceback
+from datetime import datetime, timezone
 from pathlib import Path
 
+import decide
 import docs_check
 import github
 import kit
 import plan
+import pulls
+import repo
 import run as runs
 
 HOME = Path(__file__).resolve().parents[2]      # The folder the kit is in.
@@ -405,7 +409,8 @@ def run_open(root, args):
         # As last time: as the newest closed run that can be read had it.
         last = next((runs.Run(one).settings for one in seen.closed()
                      if runs.Run(one).settings), None)
-        settings, problems = runs.settle(pairs, last, list(now.named))
+        settings, problems = runs.settle(pairs, last, list(now.named),
+                                         now.defects)
         if problems:
             return stop(step, problems)
         issue, opened = runs.open_issue(repo, now.name, me, settings), True
@@ -499,6 +504,201 @@ def log(root, args):
         "issue": issue["number"], "written": written, "entry": entry}
 
 
+# nisse next, nisse open, nisse begin
+
+NEXT = ("Run it as `tools/nisse/nisse next --me <your session id> --helper "
+        "<" + "|".join(decide.HELPERS) + "> --usage <ok|limit:<when it "
+        "lifts>>`. The time is as the session's figures give it: ISO 8601, "
+        "or seconds since 1970")
+SWITCHED_OFF = "the run was switched off"
+# What `nisse open` writes: the branch's first commit, and the pull
+# request's title and body.
+FIRST = ("{title}\n\nThe first commit of this slice's branch. It changes "
+         "nothing, so that the slice's pull request is open before the "
+         "work starts.")
+PULL = ("The slice `{module}` {id} of {project}: {what} ({kind}). Its "
+        "helper pushes the work to this branch, and the run's keeper lands "
+        "it once its checks are green. The run's log is #{run}.")
+ROOM = 30       # The most lines of a module's acceptance a brief prints.
+DONE = {"landed": "has landed already", "deferred": "was deferred"}
+
+
+def on_main(root):
+    """The plan as GitHub's main has it now, read with no checkout."""
+    repo.fetch(root)
+    return plan.read(repo.At(root, f"origin/{repo.MAIN}"))
+
+
+def the_slice(step, args, whose):
+    """The slice a subcommand was given, as `commands-1`, or the lines
+    that stop it."""
+    asked = plan.clean(args[0]).strip() if len(args) == 1 else ""
+    return asked, [] if asked else [(
+        "it was not told which slice, or was told more than that",
+        f"Run it as `tools/nisse/nisse {step.split()[1]} <slice>`, with the "
+        f"slice {whose} names, as `commands-1`")]
+
+
+def next_(root, args):
+    """The keeper's one next action. It changes nothing on GitHub."""
+    step = "nisse next"
+    given, rest = options(args, "me", "helper", "usage")
+    me, helper, usage = (given.get(name, "") for name in
+                         ("me", "helper", "usage"))
+    reset = decide.moment(usage[6:]) if usage.startswith("limit:") else None
+    wrong = (f"`{plan.clean(rest[0])}` is no argument of its" if rest else
+             "it was not told which session is the keeper" if not me else
+             "it was not told what the helper's session is doing: "
+             f"`--helper` is `{helper}`" if helper not in decide.HELPERS
+             else "it was not told whether usage is at a limit: `--usage` "
+             f"is `{usage}`" if usage != "ok" and not reset else "")
+    if wrong:
+        return stop(step, [(wrong, NEXT)])
+    name = github.repository(root)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    seen = runs.Issues(name, known(name))
+    issue = seen.open()[0]
+    last = None if issue else next(iter(seen.closed()), None)
+    it = runs.Run(issue or last) if issue or last else None
+    if not it or it.keeper != me:
+        return stop(step, [(
+            f"the run in issue {it.number} is kept by "
+            f"{it.keeper or 'nobody its body names'}, not by {me}"
+            if issue else "no run is open that this session keeps",
+            "Only the keeper a run's issue names acts on the run. Do "
+            "nothing more for it. A run is opened with `tools/nisse/nisse "
+            "run open`, on the owner's word")])
+    entries = seen.entries(it.number)
+    if not issue:       # Closed by hand, or by this keeper before now.
+        written = next((plan.clean(one.get("reason", "")) for one in entries
+                        if one["event"] == "closed"), "")
+        action = {"action": "close", "closed": bool(written),
+                  "reason": written or f"{SWITCHED_OFF}: its issue was "
+                  "closed by hand"}
+    elif any(one["event"] == "stop" for one in entries):
+        action = {"action": "close", "reason": SWITCHED_OFF}
+    elif not it.settings:
+        return stop(step, [(
+            f"the settings of the run in issue {it.number} cannot be read: "
+            "its body is not what `nisse run open` wrote",
+            "The owner closes that issue by hand, and a new run is opened "
+            "with `tools/nisse/nisse run open`")])
+    else:
+        action = decide.decide(
+            on_main(root), it.settings, entries, helper, reset,
+            datetime.now(timezone.utc), pulls.Seen(name))
+    return 0, [json.dumps(action)], action
+
+
+def open_(root, args):
+    """Make a slice's branch and open its pull request, before its
+    helper starts. Nothing in this checkout is touched."""
+    step = "nisse open"
+    asked, problems = the_slice(step, args, "`nisse next`")
+    name = github.repository(root)
+    if problems:
+        return stop(step, problems)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    issue = runs.Issues(name, known(name)).open()[0]
+    if not issue:
+        return stop(step, [(
+            "no run is open, and a slice's pull request is opened for a run",
+            "A run's keeper runs it, once `tools/nisse/nisse next` has "
+            "said `start`. `tools/nisse/nisse status` says what is open")])
+    now = on_main(root)
+    one = now.slice(asked)
+    if not one or one.state != "todo":
+        return stop(step, [(
+            f"{asked} {DONE[one.state]}" if one else
+            f"`{asked}` is no slice of this project",
+            "Open the slice that `tools/nisse/nisse next` names with "
+            "`start`, by its module and its id, as `commands-1`")])
+    branch = repo.BRANCHES + asked
+    title = plan.clean(f"{one.module} {one.id}: {one.title}")
+    head = repo.remote(root, branch)
+    made = not head
+    if made:
+        head = repo.start(root, branch, FIRST.format(title=title))
+    pull = None if made else next(iter(pulls.of(name, branch, "open")), None)
+    opened = not pull
+    if opened:
+        body = PULL.format(
+            module=one.module, id=one.id, project=plan.clean(now.name),
+            what=plan.clean(one.title), kind=one.kind, run=issue["number"])
+        try:
+            pull = pulls.create(name, branch, title, body + runs.SIGNED)
+        except github.Refused as error:     # Opened in the meantime.
+            pull = next(iter(pulls.of(name, branch, "open")), None)
+            if error.status != 422 or not pull:
+                raise
+            opened = False
+    return 0, [
+        f"open: pull request {pull['number']} is "
+        f"{'open' if opened or made else 'open already'} for {asked}, on "
+        f"the branch {branch}. {pull['url']}"], {
+        "slice": asked, "branch": branch, "pr": pull["number"],
+        "url": pull["url"], "commit": pull["head"] or head,
+        "opened": opened or made}
+
+
+def begin(root, args):
+    """Put a helper on its slice's branch, and print its brief: copied
+    from the module doc, never composed."""
+    step = "nisse begin"
+    asked, problems = the_slice(step, args, "your first message")
+    if not problems and not plan.read(root).slice(asked):
+        problems = [(f"`{asked}` is no slice of this project",
+                     "Give the slice your first message names, by its "
+                     "module and its id, as `commands-1`")]
+    if problems:
+        return stop(step, problems)
+    branch = repo.BRANCHES + asked
+    try:
+        head, built = repo.checkout(root, branch)
+    except repo.Missing as error:
+        return stop(step, [(
+            str(error), "The run's keeper opens a slice's branch before its "
+            "helper starts. Do not make the branch yourself: say that it "
+            "is missing, and end your turn")])
+    now = plan.read(root)
+    one = now.slice(asked)
+    if not one or one.state != "todo":
+        return stop(step, [(
+            f"{asked} {DONE[one.state]}" if one else
+            f"the docs on the branch {branch} have no slice {asked}",
+            "There is nothing here for you to build. Say so, and end your "
+            "turn")])
+    module = now.named[one.module]
+    must = [file for file in ("CLAUDE.md", module.file, "docs/RULES.md")
+            if docs_check.present(root / file, Path.is_file)]
+    sources = module.sources if one.kind == "design" else []
+    accept = dict(docs_check.sections(module.body)).get("Acceptance", "")
+    accept = accept.split("\n") if accept else []
+    lines = [
+        f"begin: on the branch {branch}, with " + (
+            "nothing built on it yet." if not built else
+            f"{built} commit{'s' * (built > 1)} of work on it already."),
+        f"Slice: {plan.line(one)}",
+        f"Done-check: {plan.clean(module.done_check) or 'none is named'}",
+        "Must-read:", *(f"  {file}" for file in must)]
+    if sources:
+        lines += ["Sources, on the shelf:",
+                  *(f"  {plan.clean(source)}" for source in sources)]
+    if len(accept) > ROOM:
+        lines.append(f"Acceptance: {len(accept)} lines, too many to print "
+                     f"here. They are in {module.file}, under Acceptance.")
+    elif accept:
+        lines += [f"Acceptance, as {module.file} has it:",
+                  *(f"  {line}".rstrip() for line in accept)]
+    return 0, lines, {
+        "slice": asked, "module": one.module, "kind": one.kind,
+        "title": one.title, "size": one.size, "branch": branch,
+        "commit": head, "commits": built, "done_check": module.done_check,
+        "must_read": must, "sources": sources, "acceptance": accept}
+
+
 COMMANDS = {
     "check": (check, "the docs check, the kit's checksums and the quick "
               "check. Writes nothing"),
@@ -514,8 +714,16 @@ COMMANDS = {
                   "<session>` and the reason, in quotes"),
     "log": (log, "appends one entry to the run issue. Takes the event and "
             "its fields, each as `name=value`"),
+    "next": (next_, "decides the keeper's next action and prints it as "
+             "JSON. Takes `--me <session>`, `--helper <state>` and `--usage "
+             "<state>`"),
+    "open": (open_, "makes a slice's branch and opens its pull request, "
+             "for the keeper. Takes the slice, as `commands-1`"),
+    "begin": (begin, "puts a helper on its slice's branch and prints its "
+              "brief. Takes the slice, as `commands-1`"),
 }
-TAKES = ("run open", "run close", "log")    # These take arguments.
+# These take arguments.
+TAKES = ("run open", "run close", "log", "next", "open", "begin")
 
 
 def run(args):
@@ -541,6 +749,12 @@ def run(args):
         return stop(f"nisse {name}", [(
             str(error), "Run it again in a minute: what it did before it "
             f"stopped is not done twice. {BROKEN}")], 3)
+    except repo.Failed as error:
+        return stop(f"nisse {name}", [(
+            str(error), "Put right what git names, and run it again: what "
+            "it did before it stopped is not done twice. If git still says "
+            "the same, the environment is broken. Do not work around it: "
+            "report these words")], 3)
     except Exception:       # A fault of the kit's own must still teach.
         kept = keep(f"{name.replace(' ', '-')}-fault.txt",
                     traceback.format_exc())
@@ -555,8 +769,10 @@ def run(args):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
-    as_json = "--json" in args
-    code, lines, data = run([arg for arg in args if arg != "--json"])
+    asked = [arg for arg in args if arg != "--json"]
+    # The keeper's next action is read by a script's rules: always JSON.
+    as_json = len(asked) < len(args) or asked[:1] == ["next"]
+    code, lines, data = run(asked)
     # However much there is to say, a screen is all that is printed.
     lines = [line if len(line) <= WIDE else line[:WIDE] + " ..."
              for line in "\n".join(lines).split("\n")]

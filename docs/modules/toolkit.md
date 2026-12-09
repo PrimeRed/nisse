@@ -14,7 +14,7 @@ review: false
 slices:
   - {id: 1, kind: build, title: "check, index, status, and the kit's own checksums", size: M, state: landed}
   - {id: 2, kind: build, title: "the run issue: run open and close, log", size: S, state: landed}
-  - {id: 3, kind: build, title: "next and begin, for the plain path: start, land, wait, close", size: M, state: todo}
+  - {id: 3, kind: build, title: "next and begin, for the plain path: start, land, wait, close", size: M, state: landed}
   - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: todo}
   - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: todo, phase: 2}
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: todo, phase: 2}
@@ -284,10 +284,12 @@ CI and adapt knows which version a project has.
 
 Slices 1 to 4 build what one unattended landing needs. The rest
 follows it, in Phase 2: `park`, `blocked`, `answer` and `run take`;
-`next`'s `send_back`, `rerun`, `recover` and `review`; `begin`'s
-check of the Stop hook; and steps 5 and 6 of `finish`. Until each is
-built, `next` answers `close` with the reason wherever it would have
-answered one of those four.
+`next`'s `send_back`, `rerun`, `recover` and `review`, its fix
+slices from the queue, and its look over a `review: true` module
+that has no design slice; `begin`'s check of the Stop hook; and
+steps 5 and 6 of `finish`. Until each is built, `next` answers
+`close` with the reason wherever it would have answered one of
+those four, and names which.
 
 ## 3. Interface
 
@@ -395,17 +397,51 @@ None.
     build slice waits for its own phase. Ready slices come by their
     own phase, then their modules' order.
   - In a project only `tools/nisse/` must hold nothing unlisted.
-  - Left for slice 3: the look over a `review: true` module with no
-    design slice; fix and garden slices.
+  - Left for slice 5: the look over a `review: true` module with no
+    design slice; fix slices.
 
   Sized M: about 830 lines of code, 1,100 of tests.
 - **Slice 2, 8 December 2026.** `run open`, `run close`, `log`, and
   the run in `status`. `SCHEMA.md` holds what the build settled.
-  The run is read by its number: a listing lags. Left: `queue` held
-  to the queue (slice 3), `run take`, deferred states (5), medians
-  (6).
+  The run is read by its number: a listing lags. Left: `run take`,
+  deferred states (5), medians (6).
 
   Sized S: about 810 lines of code, 1,280 of tests.
+- **Slice 3, 9 December 2026.** `next`, `open` and `begin`, for the
+  plain path. `SCHEMA.md` holds their forms. The build settled:
+  - `open` had no slice of its own. It is built here, since `begin`
+    checks out the branch it makes.
+  - `next` brings `origin/main` up to date itself and reads the
+    docs there with no checkout. It prints JSON always, when it
+    stops too.
+  - One slice is in flight at a time: from its `started` or `pr`
+    entry until the log or the docs on main say it landed.
+  - `land` is given only for the commit the newest `pr` entry names.
+    Green is every check ended, none failed, and one at least
+    passed. A finished push with no check 20 minutes on closes the
+    run as unchecked.
+  - A `wait` wakes in 50 minutes under a working helper and in 10
+    while checks run. While usage is at a limit it wakes when the
+    limit lifts.
+  - A module counts for the run once a slice of it landed in this
+    run and its state is `built`. The phase a run stops at the end
+    of is the one it began in. Past either, only the designs one
+    phase ahead are started.
+  - A garden slice a module doc lists is always ready.
+  - `begin` prints the module's whole Acceptance section, up to 30
+    lines, and past that says where it is: no field says which
+    lines a slice covers. A branch the clone has already is kept as
+    it is.
+  - `queue` is held to the open defect lines of the queue.
+  - Left for slice 4: `finish` writes the `pr` entry `next` waits
+    for, once for every push.
+  - Left for slice 5, with the rest of `next`: a fix taken from the
+    queue and the look over a `review: true` module with no design
+    slice. Neither has a row in a module doc, so each needs a name
+    that `finish` and `land` share. Also a helper cut off by a limit
+    that has lifted (S8).
+
+  Sized M: about 820 lines of code, 1,450 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

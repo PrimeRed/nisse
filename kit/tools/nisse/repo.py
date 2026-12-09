@@ -1,0 +1,138 @@
+"""The project's git repository, as a run uses it.
+
+Every git command a run needs is run here: what `origin/main` holds,
+a slice's branch with its empty first commit, and a helper's checkout
+of that branch. Only `checkout` changes the files of a working tree,
+and only `nisse begin` asks for it.
+"""
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+MAIN = "main"
+BRANCHES = "nisse/"         # A slice's branch is `nisse/<module>-<id>`.
+# Git never stops to ask for a name or a password, and it answers in
+# the words this file looks for.
+ASKS_NOTHING = {"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+
+
+class Failed(Exception):
+    """A git command that did not do what was asked, in git's words."""
+
+
+class Missing(Failed):
+    """A branch that GitHub does not have."""
+
+
+def git(root, *args, ok=(0,)):
+    """What one git command prints. It fails in git's own words."""
+    try:
+        run = subprocess.run(
+            ["git", "-C", str(root), *args], stdin=subprocess.DEVNULL,
+            capture_output=True, timeout=300,
+            env=dict(os.environ, **ASKS_NOTHING))
+    except FileNotFoundError:
+        raise Failed("git cannot be run: it is not installed") from None
+    except subprocess.TimeoutExpired:
+        raise Failed(f"`git {args[0]}` gave no answer in five "
+                     "minutes") from None
+    if run.returncode not in ok:
+        said = [line.strip() for line in run.stderr.decode(
+            "utf-8", "replace").splitlines() if line.strip()]
+        told = next((line for line in said if line.startswith(
+            ("fatal:", "error:"))), said[-1] if said else "")
+        raise Failed(f"`git {args[0]}` failed: " + (re.sub(
+            r"[\x00-\x1f\x7f`]", " ", told)[:300]
+            or f"it ended with {run.returncode}"))
+    return run.stdout.decode("utf-8", "replace")
+
+
+def sha(root, name):
+    """The commit a name stands for in this clone, or nothing."""
+    return git(root, "rev-parse", "--verify", "--quiet",
+               f"{name}^{{commit}}", ok=(0, 1, 128)).strip()
+
+
+def remote(root, branch):
+    """The commit GitHub has for a branch, or nothing."""
+    said = git(root, "ls-remote", "origin", f"refs/heads/{branch}").split()
+    return said[0] if said else ""
+
+
+def fetch(root, branch=MAIN):
+    """Bring `origin/<branch>` up to date with GitHub, and give its
+    commit. Nothing in the working tree changes."""
+    try:
+        git(root, "fetch", "--quiet", "origin",
+            f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+    except Failed as error:
+        if "couldn't find remote ref" not in str(error):
+            raise
+        raise Missing(f"GitHub has no branch `{branch}` for this "
+                      "project") from None
+    return sha(root, f"origin/{branch}")
+
+
+class At:
+    """A project's files as a commit has them, read with no checkout."""
+
+    def __init__(self, root, name):
+        self.root, self.at, self.name = root, name, Path(root).name
+
+    def text(self, file):
+        try:
+            return git(self.root, "cat-file", "blob", f"{self.at}:{file}")
+        except Failed:
+            return None
+
+    def docs(self, folder):
+        """The docs straight under a folder, as `folder/name.md`."""
+        try:
+            listed = git(self.root, "ls-tree", "-z", self.at, f"{folder}/")
+        except Failed:
+            return []
+        found = []
+        for entry in listed.split("\0"):
+            about, _, file = entry.partition("\t")
+            if about.split()[:2] in (["100644", "blob"], ["100755", "blob"]) \
+                    and file.endswith(".md"):
+                found.append(file)
+        return sorted(found)
+
+
+def start(root, branch, message):
+    """Make a slice's branch on GitHub: one commit that changes
+    nothing, on top of main as GitHub has it. Gives the commit the
+    branch has. No file and no branch of this clone is touched."""
+    base = sha(root, f"origin/{MAIN}")
+    tree = git(root, "rev-parse", f"{base}^{{tree}}").strip()
+    commit = git(root, "commit-tree", tree, "-p", base,
+                 "-m", message).strip()
+    try:
+        git(root, "push", "--quiet", "origin",
+            f"{commit}:refs/heads/{branch}")
+    except Failed:
+        there = remote(root, branch)
+        if not there:
+            raise
+        return there            # Made in the meantime: it is there.
+    return commit
+
+
+def checkout(root, branch):
+    """Put a helper's working tree on a slice's branch. A branch this
+    clone has already is kept as it is, with what was built on it.
+    Gives the commit it is at, and how many commits the branch has
+    beyond its empty first one."""
+    fetch(root)
+    fetch(root, branch)
+    on = git(root, "symbolic-ref", "--quiet", "--short", "HEAD",
+             ok=(0, 1, 128)).strip()
+    if not sha(root, f"refs/heads/{branch}"):
+        git(root, "checkout", "--quiet", "-b", branch, f"origin/{branch}")
+    elif on != branch:
+        git(root, "checkout", "--quiet", branch)
+    count = git(root, "rev-list", "--count", "HEAD", f"^origin/{MAIN}")
+    return sha(root, "HEAD"), max(0, int(count.strip() or 0) - 1)

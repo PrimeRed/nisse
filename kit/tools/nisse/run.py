@@ -46,8 +46,8 @@ SETTINGS = {
                          "as `stop_at_phase_end=yes` or `=no`",
     "may_do": "the kinds of slice the run may do, of "
               + ", ".join(docs_check.KINDS) + ", as `may_do=design,build`",
-    "queue": "the defect lines of docs/QUEUE.md the run takes in, each "
-             "one given whole, as `queue=\"store: what is wrong\"`",
+    "queue": "the open defect lines of docs/QUEUE.md the run takes in, "
+             "each one given whole, as `queue=\"store: what is wrong\"`",
     "choices": "what becomes of a choice about what the user sees, as "
                "`choices=park` or `choices=decide`",
     "model": "the model that builds and reviews, by its id, as "
@@ -232,14 +232,6 @@ def write(repo, number, entry):
         "body": f"{say(entry)}\n```json\n{json.dumps(entry)}\n```{SIGNED}"})
 
 
-def sliced(text, project):
-    """True when the text names a slice of the project, as `commands-1`
-    and in no other way, so that a slice has one name in the log."""
-    name, _, number = text.rpartition("-")
-    module = project.named.get(name)
-    return bool(module and number in [str(one.id) for one in module.slices])
-
-
 def entry(event, pairs, project):
     """The entry `nisse log` was asked for, and what is wrong with the
     asking: a list of (rule, fix)."""
@@ -265,7 +257,7 @@ def entry(event, pairs, project):
         elif name == "cost" and not COST.fullmatch(text):
             wrong.append((f"`cost` is `{text}`", "Give the cost in dollars "
                           "as a plain number, as `cost=4.20`"))
-        elif name == "slice" and not sliced(text, project):
+        elif name == "slice" and not project.slice(text):
             wrong.append((f"`slice` is `{text}`, and no module doc has "
                           "such a slice", "Name the slice by its module "
                           "and its id, as `slice=commands-1`"))
@@ -282,9 +274,10 @@ def entry(event, pairs, project):
     return made, wrong
 
 
-def check(settings, modules=None):
+def check(settings, modules=None, defects=None):
     """The names of a run's settings that do not hold what they should.
-    Given the project's modules, `leave_alone` is held to them."""
+    Given the project's modules, `leave_alone` is held to them, and
+    given its open defects, `queue` is held to those."""
 
     def words(name, among=None):
         value = settings.get(name)
@@ -303,7 +296,7 @@ def check(settings, modules=None):
                                         bool),
         "may_do": words("may_do", docs_check.KINDS)
         and bool(settings["may_do"]),
-        "queue": words("queue"),
+        "queue": words("queue", defects),
         "choices": settings.get("choices") in ("park", "decide"),
         "model": text("model"),
         "tidy_model": text("tidy_model"),
@@ -326,8 +319,9 @@ def given(pairs):
         elif name in ("may_do", "leave_alone"):
             found[name] = found.get(name, []) + [
                 word.strip() for word in text.split(",") if word.strip()]
-        elif name == "queue":
-            found[name] = found.get(name, []) + [text] * bool(text)
+        elif name == "queue":       # As the queue is read: on one line.
+            found[name] = found.get(name, []) + [" ".join(text.split())] \
+                * bool(text)
         elif name in found:
             wrong.append(pair)
         elif name == "modules":
@@ -354,10 +348,11 @@ def describe(settings):
                                 for name in SETTINGS if name in settings))
 
 
-def settle(pairs, before, modules):
+def settle(pairs, before, modules, defects):
     """The settings a new run gets: the kit's starting ones, then the
     last run's, then those given now. With what is wrong: a list of
-    (rule, fix)."""
+    (rule, fix). A line the last run took from the queue is taken
+    again only while the queue still has it."""
     found, wrong = given(pairs)
     problems = [
         (f"`{plan.clean(pair)}` is not a setting with its value, each "
@@ -366,13 +361,15 @@ def settle(pairs, before, modules):
     settings = dict(START)
     settings.update({name: value for name, value in (before or {}).items()
                      if name in SETTINGS})
+    settings["queue"] = [line for line in settings["queue"]
+                         if line in defects]
     if "model" in found and settings.get("tidy_model") == settings.get(
             "model"):
         settings.pop("tidy_model", None)    # It followed the model: it does.
     settings.update(found)
     if "model" in settings:
         settings.setdefault("tidy_model", settings["model"])
-    for name in check(settings, modules):
+    for name in check(settings, modules, defects):
         if name == "tidy_model" and "model" not in settings:
             continue        # It follows the model, which is said once.
         problems.append((

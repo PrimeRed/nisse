@@ -1,11 +1,11 @@
 # The plan to build the nisse
 
 Status: approved by the owner on 7 December 2026. Phase 0 was run
-on 8 December 2026. Phase 1 is being built: its first five slices
-landed on 8 December 2026.
+on 8 December 2026. Phase 1 is being built: its first six slices
+landed by 9 December 2026.
 
-**The one next step:** Phase 1, its sixth slice: `toolkit` 3: next
-and begin, for the plain path: start, land, wait, close. When it has
+**The one next step:** Phase 1, its seventh slice: `toolkit` 4:
+finish, land and done-checks, on GitHub's REST API. When it has
 landed, replace this line with the next slice in the order given in
 §7.
 

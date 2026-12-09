@@ -9,6 +9,7 @@ With no state it fails, so that no test reaches the real GitHub.
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -20,6 +21,7 @@ START = {
     "repo": "tally/tally", "delete_branch_on_merge": True,
     "has_issues": True, "push": True, "labels": [], "issues": [],
     "comments": {}, "branches": [], "pulls": [], "permissions": {},
+    "checks": {}, "git": "",
     "lag": 0, "down": "", "refuse": {}, "calls": [], "sent": [], "ticks": 0}
 LONGEST = 65536     # The most characters GitHub takes in a body.
 
@@ -58,6 +60,42 @@ def comment(one):
     shaped.update(id=one["id"], body=one["body"], created_at=one["at"],
                   author_association=one.get("author_association", "OWNER"))
     shaped["user"] = dict(shaped["user"], login=one.get("login", "owner"))
+    return shaped
+
+
+def head(state, one):
+    """The head commit of a pull request. While it is open that is the
+    commit of its branch, where the test gave GitHub a repository of
+    git's to hold the branches. Once closed it is the commit the test
+    names, or the branch's where it names none."""
+    if state["git"] and (one.get("state") == "open" or not one.get("sha")):
+        run = subprocess.run(
+            ["git", "--git-dir", state["git"], "rev-parse", "--verify",
+             "--quiet", f"refs/heads/{one['ref']}"],
+            capture_output=True, text=True)
+        return run.stdout.strip() or one.get("sha", "")
+    return one.get("sha", "")
+
+
+def pull(state, one, form):
+    """A pull request in the form GitHub gives: in a listing, read by
+    its number, or just opened. A test may say it comes from a copy of
+    the repository (`fork`) or aims at another branch (`base`)."""
+    shaped = recorded(form)
+    shaped = dict(shaped[0] if isinstance(shaped, list) else shaped)
+    home = one.get("fork", state["repo"])
+    shaped.update(
+        number=one["number"], state=one.get("state", "closed"),
+        title=one.get("title", ""), body=one.get("body", ""),
+        html_url=f"https://github.com/{state['repo']}/pull/{one['number']}",
+        merged_at="2026-12-08T17:20:38Z" if one.get("merged") else None,
+        head=dict(shaped["head"], ref=one["ref"], sha=head(state, one),
+                  label=f"{home.split('/')[0]}:{one['ref']}",
+                  repo=dict(shaped["head"]["repo"], full_name=home)),
+        base=dict(shaped["base"], ref=one.get("base", "main")))
+    if "mergeable" in shaped:       # A listing does not say.
+        shaped.update(merged=bool(one.get("merged")), mergeable=one.get(
+            "mergeable", None if form == "pulls-create" else True))
     return shaped
 
 
@@ -136,13 +174,47 @@ def answer(state, method, path, query, sent):
         return 200, [dict(shaped, name=one["name"], commit=dict(
             shaped["commit"], sha=one["sha"])) for one in state["branches"]]
     elif (method, path) == ("GET", "/pulls"):
-        shaped = recorded("pulls-list-closed")[0]
-        return 200, [dict(
-            shaped, number=one["number"], head=dict(
-                shaped["head"], ref=one["ref"], sha=one["sha"]),
-            merged_at="2026-12-08T17:20:38Z" if one["merged"] else None)
-            for one in state["pulls"]
-            if query.get("state") == "closed"]
+        # A listing lags: a pull request a test hides is left out of
+        # that many listings.
+        asked = query.get("state", "open")
+        hidden = [one for one in state["pulls"] if one.get("hidden", 0) > 0]
+        for one in hidden:
+            one["hidden"] -= 1
+        listed = [pull(state, one, "pulls-list-closed")
+                  for one in state["pulls"] if one not in hidden
+                  and asked in ("all", one.get("state", "closed"))]
+        listed = [one for one in listed if query.get("head") in (
+            None, one["head"]["label"])]
+        listed.sort(key=lambda one: one["number"],
+                    reverse=query.get("direction", "desc") == "desc")
+        return 200, listed
+    elif (method, path) == ("POST", "/pulls"):
+        there = not state["git"] or head(state, {
+            "ref": sent["head"], "state": "open"})
+        if not there or any(one["ref"] == sent["head"] and one.get(
+                "state") == "open" for one in state["pulls"]):
+            return 422, {"message": "Validation Failed"}
+        state["pulls"].append({
+            "number": max([one["number"] for one in state["issues"]]
+                          + [one["number"] for one in state["pulls"]]
+                          + [0]) + 1,
+            "ref": sent["head"], "base": sent["base"], "state": "open",
+            "merged": False, "title": sent["title"], "body": sent["body"]})
+        return 201, pull(state, state["pulls"][-1], "pulls-create")
+    elif method == "GET" and re.fullmatch(r"/pulls/\d+", path):
+        found = [one for one in state["pulls"]
+                 if one["number"] == int(path[7:])]
+        if found:
+            return 200, pull(state, found[0], "pull-get")
+    elif method == "GET" and re.fullmatch(r"/commits/\w+/check-runs", path):
+        # A test gives a commit's check runs, or names a recorded answer.
+        held = state["checks"].get(path.split("/")[2], [])
+        if isinstance(held, str):
+            return 200, recorded(held)
+        shaped = recorded("check-runs-green")["check_runs"][0]
+        runs = [dict(shaped, head_sha=path.split("/")[2], **one)
+                for one in held]
+        return 200, {"total_count": len(runs), "check_runs": runs}
     return 404, {"message": "Not Found", "status": "404"}
 
 

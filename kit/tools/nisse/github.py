@@ -34,17 +34,23 @@ class Refused(Failed):
 
 def repository(root):
     """`owner/name` of the GitHub repository that is the project's
-    origin, or nothing."""
+    origin, or nothing. The origin's address counts as it is written,
+    and then as git rewrites it (`insteadOf`)."""
     if not (root / ".git").exists():
         return ""
-    try:
-        run = subprocess.run(
-            ["git", "-C", str(root), "remote", "get-url", "origin"],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    found = ORIGIN.fullmatch(run.stdout.decode("utf-8", "replace").strip())
-    return f"{found[1]}/{found[2]}" if found and not run.returncode else ""
+    for asked in (["config", "--get", "remote.origin.url"],
+                  ["remote", "get-url", "origin"]):
+        try:
+            run = subprocess.run(
+                ["git", "-C", str(root), *asked], stdin=subprocess.DEVNULL,
+                capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        found = ORIGIN.fullmatch(
+            run.stdout.decode("utf-8", "replace").strip())
+        if found and not run.returncode:
+            return f"{found[1]}/{found[2]}"
+    return ""
 
 
 def fetch(repo, method="GET", path="", send=None, **query):

@@ -55,7 +55,7 @@ say.
 {"run": {"issue": 14, "url": "https://github.com/owner/tally/issues/14",
          "keeper": "session_01",
          "settings": {"modules": 2, "stop_at_phase_end": true,
-                      "may_do": ["build", "fix"], "queue": ["store: a count written as 3.0 is refused"],
+                      "may_do": ["build", "fix"], "queue": ["store: a count written as `3.0` is refused, though it is a whole number."],
                       "choices": "park", "model": "<id>",
                       "tidy_model": "<id>", "effort": "high",
                       "leave_alone": ["look-back"]},
@@ -119,7 +119,7 @@ had it, and on a first run it has its starting value.
 {"issue": 14, "url": "https://github.com/owner/tally/issues/14",
  "opened": true, "keeper": "session_01",
  "settings": {"modules": 2, "stop_at_phase_end": true,
-              "may_do": ["build", "fix"], "queue": ["store: a count written as 3.0 is refused"],
+              "may_do": ["build", "fix"], "queue": ["store: a count written as `3.0` is refused, though it is a whole number."],
               "choices": "park", "model": "<id>", "tidy_model": "<id>",
               "effort": "high", "leave_alone": ["look-back"]},
  "reminder": {"setting": "delete_branch_on_merge", "left": 3,
@@ -157,10 +157,117 @@ are under "The run issue" below.
 `written` is false when the same entry is the newest one already,
 and for a `stop` when the run has been told to stop before.
 
+## `nisse next --json`
+
+`nisse next --me <session> --helper <none|working|idle|stuck|failed|limit>
+--usage <ok|limit:<when it lifts>>`, for the run's keeper. It prints
+one JSON object with or without `--json`, when it stops too, and it
+changes nothing. `--helper` is what the keeper sees of the helper's
+session: `none` when there is none, `stuck` when it waits on a
+question nobody will answer, `limit` when a usage limit cut it off.
+The time a limit lifts is given as the session's figures have it:
+ISO 8601, or seconds since 1970.
+
+The answer is one action. This kit knows four.
+
+```json
+{"action": "start", "slice": "commands-1", "module": "commands",
+ "kind": "build", "title": "Tally-helper 1", "model": "<id>",
+ "effort": "high",
+ "message": "You are Tally-helper 1, a helper of the nisse on Tally. ..."}
+```
+
+`title`, `model` and `effort` are for the helper's session. `model`
+is the run's `tidy_model` for a garden slice and its `model` for any
+other. `message` is the helper's first message, whole, to pass on
+unchanged. It says which of the owner's connected accounts the
+helper may use: those the module's `connectors` name, or none.
+
+```json
+{"action": "land", "slice": "commands-1", "pr": 12,
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a"}
+```
+
+`commit` is the head of the pull request. It is the commit `finish`
+logged, and its checks are green: every one has ended, none failed,
+and one at least passed.
+
+```json
+{"action": "wait", "why": "the checks of pull request 12 are running",
+ "wake": "2026-12-09T10:14:00Z", "minutes": 10,
+ "slice": "commands-1", "pr": 12}
+```
+
+`wake` is when the keeper runs `nisse next` again, and `minutes` is
+how far off that is, rounded up: 50 under a working helper, 10 while
+checks run or have yet to start, 5 while a helper with no slice in
+flight ends its turn. While usage is at a limit the wake is when it
+lifts. `slice` and `pr` are given when a slice is in flight.
+
+```json
+{"action": "close", "reason": "the helper of commands-1 has stopped and left no finished push, and recovering a slice is not built into this kit yet",
+ "instead_of": "recover", "slice": "commands-1", "pr": 12}
+```
+
+`reason` is one line, for `nisse run close` to write. `slice` and
+`pr` are given when the run closes over a slice in flight.
+`instead_of` is given where a complete kit would have answered
+`send_back`, `rerun`, `recover` or `review`, and names which: until
+those are built the run closes there. A close for nothing being
+ready adds `held`, as `[{"module": "history", "why": "it is
+parked"}]`, with every module that waits. A close for a run whose
+issue is closed already adds `closed`: true when its reason was
+written, and false when the issue was closed by hand and
+`nisse run close` has still to write it.
+
+A pull request whose finished push got no check in 20 minutes closes
+the run as unchecked. The 20 minutes count from the `pr` entry.
+
+## `nisse open --json`
+
+`nisse open <slice>`, for the run's keeper, once `nisse next` has
+said `start`. It makes the slice's branch on GitHub, with one first
+commit that changes nothing, and opens its pull request into main.
+The keeper's own checkout is not touched.
+
+```json
+{"slice": "commands-1", "branch": "nisse/commands-1", "pr": 12,
+ "url": "https://github.com/owner/tally/pull/12",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "opened": true}
+```
+
+`opened` is false when the pull request was open already. `commit`
+is the head of the pull request.
+
+## `nisse begin --json`
+
+`nisse begin <slice>`, for a helper, as its first step. It puts the
+helper's checkout on the slice's branch and gives the slice's
+details, copied from its module doc.
+
+```json
+{"slice": "history-1", "module": "history", "kind": "design",
+ "title": "the design of history", "size": "S",
+ "branch": "nisse/history-1",
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a", "commits": 0,
+ "done_check": "python3 -m unittest tests.test_history",
+ "must_read": ["CLAUDE.md", "docs/modules/history.md", "docs/RULES.md"],
+ "sources": ["docs/sources/first-plan.md#looking-back"],
+ "acceptance": ["1. WHEN a count changes, ..."]}
+```
+
+`commits` counts the commits of work on the branch, beyond its first
+one. `must_read` names the files that are there. `sources` is the
+module's, for a design slice, and empty for any other. `acceptance`
+is every line under the module doc's Acceptance heading, as written:
+the lines for a person leave them out, and say where they are, when
+there are more than 30.
+
 ## `nisse manifest --json`
 
 ```json
-{"file": "tools/nisse/MANIFEST", "written": false, "files": 9}
+{"file": "tools/nisse/MANIFEST", "written": false, "files": 12}
 ```
 
 ## `tools/nisse/MANIFEST`
@@ -201,7 +308,7 @@ fenced JSON block, the first in the body:
 | `modules` | how many modules the run builds, from 1 up | 2 |
 | `stop_at_phase_end` | whether the run stops once the phase is built. On the command line: `yes` or `no` | yes |
 | `may_do` | the kinds of slice the run may do, of design, build, fix, pin, garden, release | all six |
-| `queue` | the defect lines of `docs/QUEUE.md` the run takes in, each whole | none |
+| `queue` | the open defect lines of `docs/QUEUE.md` the run takes in, each whole and on one line. A line the queue no longer has is refused, and one kept from the last run is dropped | none |
 | `choices` | what becomes of a choice about what the user sees: `park` or `decide` | `park` |
 | `model` | the model that builds and reviews, by its id | nothing: it must be given |
 | `tidy_model` | the model for tidy-up slices, by its id | the same as `model` |
@@ -234,8 +341,8 @@ fields: they are when GitHub got the entry, and who wrote it.
 | Event | Written by | Names |
 |---|---|---|
 | `opened` | `nisse run open`, and nothing else | `keeper` |
-| `started` | the keeper, with `nisse log` | `slice`, `session`, `title` |
-| `pr` | `nisse finish` | `slice`, `pr`, `commit` |
+| `started` | the keeper, with `nisse log`, once the helper's session is started | `slice`, `session`, `title` |
+| `pr` | `nisse finish`, for each finished push | `slice`, `pr`, `commit`: the commit pushed, whole or its first seven characters at least |
 | `flagged` | fixed when it is built | |
 | `sent_back` | fixed when it is built | |
 | `rerun` | fixed when it is built | |

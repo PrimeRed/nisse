@@ -1,9 +1,9 @@
 """What a project's module docs say comes next.
 
 Only the docs are read, so the same docs always give the same answer.
-`nisse index` and `nisse status` ask here, and so will `nisse next`.
-What a run adds is not known here: its settings, its count of modules
-and the defects it took from the queue.
+`nisse index`, `nisse status` and `nisse next` ask here. What a run
+adds is not known here: its settings, its count of modules and the
+defects it took from the queue.
 """
 
 import copy
@@ -18,6 +18,7 @@ import docs_check
 
 DESIGNED = ["designed", "approved", "building", "built"]
 SHELF = "docs/sources"
+SETTINGS, QUEUE = "docs/NISSE.md", "docs/QUEUE.md"
 NUMBER = re.compile(r"[0-9]{1,9}")
 
 Slice = namedtuple("Slice", "module id kind title size state phase")
@@ -43,17 +44,65 @@ def clean(text):
     return re.sub(r"[\x00-\x1f\x7f]", " ", text)
 
 
-def front(path):
+def slug(one):
+    """A slice's one name: its module and its id, as `commands-1`."""
+    return f"{one.module}-{one.id}"
+
+
+class Folder:
+    """A project's files as its folder has them. `repo.At` gives the
+    same two answers for a commit."""
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.name = self.root.name
+
+    def text(self, file):
+        """A file's text, or None for one that cannot be read."""
+        try:
+            path = self.root / file
+            if not path.is_file():
+                return None
+            return path.read_bytes().decode("utf-8", "replace")
+        except (OSError, ValueError):
+            return None
+
+    def docs(self, folder):
+        """The docs straight under a folder, as `folder/name.md`."""
+        try:
+            paths = sorted((self.root / folder).glob("*.md"))
+        except (OSError, ValueError):
+            paths = []
+        return [f"{folder}/{path.name}" for path in paths
+                if docs_check.present(path, Path.is_file)]
+
+
+def parse(text):
     """A doc's front matter, the text below it, and what could not be
-    read, however broken it is."""
-    try:
-        if not path.is_file():
-            raise OSError(path)
-        text = path.read_bytes().decode("utf-8", "replace")
-    except (OSError, ValueError):
+    read, however broken it is. None is a doc that cannot be read."""
+    if text is None:
         return {}, "", ["it cannot be read"]
     fields, body, problems = docs_check.read(text)
     return fields or {}, body, problems
+
+
+def front(path):
+    """`parse`, for a file by its path."""
+    path = Path(path)
+    return parse(Folder(path.parent).text(path.name))
+
+
+def defects(text):
+    """The open defect lines of docs/QUEUE.md, each whole and on one
+    line, as `<module>: <what is wrong>`."""
+    part = dict(docs_check.sections(text or "")).get("Defects", "")
+    found = []
+    for item in re.split(r"^[-*] +", docs_check.blank(
+            docs_check.FENCE, part), flags=re.M)[1:]:
+        line = " ".join(item.split("\n\n")[0].split())
+        if re.match(r"[^\s:]+: \S", line) and line not in found:
+            found.append(line)
+    return found
 
 
 class Module:
@@ -67,6 +116,8 @@ class Module:
         self.order = whole(fields.get("order"))
         self.depends = words(fields.get("depends"))
         self.sources = words(fields.get("sources"))
+        self.connectors = words(fields.get("connectors"))
+        self.done_check = word(fields.get("done_check"))
         self.review = fields.get("review") == "true"
         rows = fields.get("slices")
         rows = rows if isinstance(rows, list) else []
@@ -143,8 +194,8 @@ class Plan:
     id. `waiting` gives every other module's reason.
     """
 
-    def __init__(self, modules, name=""):
-        self.name = name
+    def __init__(self, modules, name="", defects=()):
+        self.name, self.defects = name, list(defects)
         self.modules = sorted(modules, key=lambda module: (
             module.phase, module.order, module.name))
         self.named = {module.name: module for module in self.modules}
@@ -196,6 +247,8 @@ class Plan:
                 return f"`{name}` holds it back: that module {other.stuck()}"
         if self.loops(module):
             return "it depends on itself, by way of what it depends on"
+        if first.kind == "garden":      # Docs brought in line: always.
+            return ""
         if first.kind == "design":
             if module.state != "stub" and not module.review:
                 return (f"its state is `{module.state}`, and a design slice "
@@ -223,6 +276,13 @@ class Plan:
                    for one in other.slices):
                 return f"`{name}` is built first"
         return ""
+
+    def slice(self, name):
+        """The slice a name stands for, as `commands-1`, or nothing."""
+        module, _, number = word(name).rpartition("-")
+        return next((one for one in getattr(self.named.get(module),
+                                            "slices", [])
+                     if str(one.id) == number), None)
 
     @property
     def now(self):
@@ -255,21 +315,17 @@ class Plan:
 
 
 def read(root):
-    """The plan of the project at `root`."""
-    root = Path(root)
-    settings = front(root / "docs" / "NISSE.md")[0]
+    """The plan of the project at `root`: its folder, or its files as
+    a commit has them (`repo.At`)."""
+    files = root if hasattr(root, "docs") else Folder(root)
+    settings = parse(files.text(SETTINGS))[0]
     folder = (word(settings.get("module_docs")) or "docs/modules").strip("/")
-    modules = []
-    try:
-        docs = sorted((root / folder).glob("*.md"))
-    except (OSError, ValueError):
-        docs = []
-    for path in docs:
-        if path.name.lower() != "readme.md" and docs_check.present(
-                path, Path.is_file):
-            modules.append(Module(path.stem, f"{folder}/{path.name}",
-                                  *front(path)))
-    return Plan(modules, word(settings.get("name")) or root.name)
+    modules = [Module(posixpath.basename(file)[:-3], file,
+                      *parse(files.text(file)))
+               for file in files.docs(folder)
+               if posixpath.basename(file).lower() != "readme.md"]
+    return Plan(modules, word(settings.get("name")) or files.name,
+                defects(files.text(QUEUE)))
 
 
 def line(one):
