@@ -21,7 +21,8 @@ START = {
     "repo": "tally/tally", "delete_branch_on_merge": True,
     "has_issues": True, "push": True, "labels": [], "issues": [],
     "comments": {}, "branches": [], "pulls": [], "permissions": {},
-    "checks": {}, "git": "",
+    "checks": {}, "git": "", "jobs": "run-jobs-green", "update": "",
+    "merges": "",
     "lag": 0, "down": "", "refuse": {}, "calls": [], "sent": [], "ticks": 0}
 LONGEST = 65536     # The most characters GitHub takes in a body.
 
@@ -77,6 +78,52 @@ def head(state, one):
     return one.get("sha", "")
 
 
+def git(state, *args):
+    """One git command in the repository GitHub holds, as GitHub."""
+    who = {f"GIT_{role}_{part}": value
+           for role in ("AUTHOR", "COMMITTER")
+           for part, value in (("NAME", "GitHub"),
+                               ("EMAIL", "noreply@github.com"))}
+    return subprocess.run(
+        ["git", "--git-dir", state["git"], "-c", "commit.gpgsign=false",
+         *args], capture_output=True, text=True, env=dict(os.environ, **who))
+
+
+def merged_tree(state, ours, theirs):
+    """The tree of two commits merged, or nothing where they conflict."""
+    run = git(state, "merge-tree", "--write-tree", ours, theirs)
+    return "" if run.returncode else run.stdout.split("\n")[0]
+
+
+def join(state, ours, theirs, message, ref):
+    """Merge two commits, and put the branch `ref` on the result."""
+    made = git(state, "commit-tree", merged_tree(state, ours, theirs),
+               "-p", ours, "-p", theirs, "-m", message).stdout.strip()
+    git(state, "update-ref", f"refs/heads/{ref}", made)
+    return made
+
+
+def files(state, one):
+    """The files a pull request changes, in the form GitHub gives. A
+    test names them, or they are read from the branch as git has it."""
+    shaped = recorded("pull-files")[0]
+    if "files" in one or not state["git"]:
+        return [dict(shaped, **each) for each in one.get("files", [])]
+    now = head(state, one)
+    base = git(state, "merge-base", "refs/heads/main", now).stdout.strip()
+    said = git(state, "diff", "--numstat", "--no-renames", "-z", base,
+               now).stdout
+    found = []
+    for entry in said.split("\0")[:-1]:
+        more, less, name = entry.split("\t", 2)
+        more, less = (0 if count == "-" else int(count)
+                      for count in (more, less))
+        found.append(dict(shaped, filename=name, additions=more,
+                          deletions=less, changes=more + less,
+                          status="modified"))
+    return found
+
+
 def pull(state, one, form):
     """A pull request in the form GitHub gives: in a listing, read by
     its number, or just opened. A test may say it comes from a copy of
@@ -94,8 +141,15 @@ def pull(state, one, form):
                   repo=dict(shaped["head"]["repo"], full_name=home)),
         base=dict(shaped["base"], ref=one.get("base", "main")))
     if "mergeable" in shaped:       # A listing does not say.
-        shaped.update(merged=bool(one.get("merged")), mergeable=one.get(
-            "mergeable", None if form == "pulls-create" else True))
+        can = None if form == "pulls-create" else True
+        if form == "pull-get" and state["git"] and one.get("state") == "open":
+            can = bool(merged_tree(state, "refs/heads/main",
+                                   shaped["head"]["sha"]))
+        shaped.update(merged=bool(one.get("merged")),
+                      mergeable=one.get("mergeable", can),
+                      merge_commit_sha=one.get("merge_sha"),
+                      changed_files=one.get("changed_files",
+                                            len(files(state, one))))
     return shaped
 
 
@@ -201,11 +255,19 @@ def answer(state, method, path, query, sent):
             "ref": sent["head"], "base": sent["base"], "state": "open",
             "merged": False, "title": sent["title"], "body": sent["body"]})
         return 201, pull(state, state["pulls"][-1], "pulls-create")
-    elif method == "GET" and re.fullmatch(r"/pulls/\d+", path):
+    elif re.fullmatch(r"/pulls/\d+(/[\w-]+)?", path):
         found = [one for one in state["pulls"]
-                 if one["number"] == int(path[7:])]
+                 if one["number"] == int(path.split("/")[2])]
         if found:
-            return 200, pull(state, found[0], "pull-get")
+            return a_pull(state, found[0], method, path.split("/")[3:], sent)
+    elif method == "GET" and re.fullmatch(r"/actions/runs/\d+/jobs", path):
+        # A test names a recorded answer, or gives the steps of the job.
+        said = recorded("run-jobs-green")
+        if isinstance(state["jobs"], str):
+            return 200, recorded(state["jobs"])
+        job = said["jobs"][0]
+        return 200, dict(said, jobs=[dict(job, steps=[
+            dict(job["steps"][0], **step) for step in state["jobs"]])])
     elif method == "GET" and re.fullmatch(r"/commits/\w+/check-runs", path):
         # A test gives a commit's check runs, or names a recorded answer.
         held = state["checks"].get(path.split("/")[2], [])
@@ -218,6 +280,52 @@ def answer(state, method, path, query, sent):
                       in (("per_page", 30), ("page", 1)))
         return 200, {"total_count": len(runs),
                      "check_runs": runs[(page - 1) * size:page * size]}
+    return 404, {"message": "Not Found", "status": "404"}
+
+
+def a_pull(state, one, method, what, sent):
+    """GitHub's answer to a call on one pull request."""
+    now = head(state, one)
+    if method == "GET" and not what:
+        return 200, pull(state, one, "pull-get")
+    if method == "PATCH" and not what:
+        one.update({name: sent[name] for name in ("title", "body")
+                    if name in sent})
+        return 200, pull(state, one, "pull-get")
+    if method == "GET" and what == ["files"]:
+        return 200, files(state, one)
+    if method == "PUT" and what == ["update-branch"]:
+        if sent.get("expected_head_sha", now) != now:
+            return 422, {"message": "expected head sha didn't match "
+                         "current head ref."}
+        if not git(state, "merge-base", "--is-ancestor", "refs/heads/main",
+                   now).returncode:
+            return 422, {"message": "There are no new commits on the base "
+                         "branch."}
+        if not merged_tree(state, now, "refs/heads/main"):
+            return 422, {"message": "merge conflict between base and head"}
+        if state["update"] != "never":      # A test may have GitHub dawdle.
+            join(state, now, "refs/heads/main",
+                 f"Merge branch 'main' into {one['ref']}", one["ref"])
+        return 202, recorded("update-branch")
+    if method == "PUT" and what == ["merge"]:
+        if one.get("state") != "open":
+            return 405, {"message": "Pull Request is not mergeable"}
+        if sent.get("sha", now) != now:
+            return 409, recorded("merge-stale-sha")
+        if state["merges"] == "squash only":
+            return 405, {"message": "Merge commits are not allowed on this "
+                         "repository."}
+        made = recorded("merge-ok")["sha"]
+        if state["git"]:
+            if not merged_tree(state, "refs/heads/main", now):
+                return 405, {"message": "Pull Request is not mergeable"}
+            one["files"] = files(state, one)
+            made = join(state, git(state, "rev-parse", "refs/heads/main"
+                                   ).stdout.strip(), now,
+                        f"Merge pull request #{one['number']}", "main")
+        one.update(state="closed", merged=True, sha=now, merge_sha=made)
+        return 200, dict(recorded("merge-ok"), sha=made)
     return 404, {"message": "Not Found", "status": "404"}
 
 

@@ -11,191 +11,64 @@ arguments and the `--json` forms.
 
 import json
 import os
-import re
-import subprocess
 import sys
-import tempfile
-import time
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
+import checks
 import decide
 import docs_check
+import finish as finishing
 import github
 import kit
+import land as landing
 import plan
 import pulls
 import repo
 import run as runs
+from base import (BROKEN, HOME, INDEX, NO_ORIGIN, keep, known, not_todo,
+                  on_main, options, project, scratch, stop, the_slice, told,
+                  write)
 
-HOME = Path(__file__).resolve().parents[2]      # The folder the kit is in.
-INDEX = "docs/INDEX.md"
 LONG, WIDE = 44, 600        # The most lines printed, and the widest.
-
-
-def project(start=None):
-    """The project's folder: the nearest one, upward, that git keeps."""
-    here = Path(start or os.getcwd()).resolve()
-    return next((folder for folder in [here, *here.parents]
-                 if (folder / ".git").exists()), here)
-
-
-def scratch():
-    """A folder outside the checkout, for this session alone (F19, F20)."""
-    session = (os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID")
-               or os.environ.get("CLAUDE_CODE_SESSION_ID") or "local")
-    folder = Path(tempfile.gettempdir(),
-                  "nisse-" + re.sub(r"[^\w-]", "", session))
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
-
-
-def keep(name, text):
-    """Write the whole of something too long to print, and give its path."""
-    try:
-        path = scratch() / name
-        path.write_text(text, encoding="utf-8", errors="replace")
-        return str(path)
-    except OSError:
-        return ""
-
-
-def told(file, rule, fix):
-    return [f"{plan.clean(file)}: {rule}.", f"  Fix: {fix}."]
-
-
-def stop(step, problems, code=2):
-    """A subcommand that cannot go on. Each problem is its rule and its
-    fix; a fix that follows itself is said once."""
-    lines = []
-    for at, (rule, fix) in enumerate(problems):
-        lines.append(f"{step}: {rule}.")
-        if at + 1 == len(problems) or fix != problems[at + 1][1]:
-            lines.append(f"  Fix: {fix}.")
-    return code, lines, {
-        "stopped": "; ".join(rule for rule, _ in problems),
-        "fix": "; ".join(dict.fromkeys(fix for _, fix in problems))}
-
-
-def options(args, *names):
-    """The `--name value` options among the arguments, and the rest."""
-    found, rest, at = {}, [], 0
-    while at < len(args):
-        if args[at][:2] == "--" and args[at][2:] in names \
-                and at + 1 < len(args):
-            found[args[at][2:]] = plan.clean(args[at + 1]).strip()
-            at += 2
-        else:
-            rest.append(args[at])
-            at += 1
-    return found, rest
-
-
-def write(root, file, data, fix):
-    """Write a file only when it differs. Whether it was written, and
-    the lines to print when it cannot be."""
-    path = root / file
-    try:
-        written = not path.is_file() or path.read_bytes() != data
-        if written:
-            path.write_bytes(data)
-    except OSError as error:
-        return False, told(file, "it cannot be written "
-                           f"({error.strerror or error})", fix)
-    return written, []
 
 
 # nisse check
 
-def check_kit(root):
-    """The kit that is running, held to its checksums."""
-    at = "" if HOME == root else os.path.relpath(HOME, root) + "/"
-    if HOME == root:
-        fix = ("Put the kit back as it is on origin/main: `git checkout "
-               "origin/main -- tools/nisse .claude`. The kit changes only "
-               "with the owner present, through start or adapt")
-    else:
-        fix = (f"Run `{at}tools/nisse/nisse manifest` and commit "
-               f"{at}{kit.MANIFEST}, once the change is one you meant")
-    return [{"file": plan.clean(at + file), "rule": rule, "fix": fix}
-            for file, rule in kit.verify(HOME)]
-
-
 def check_quick(root):
-    """The project's quick check. Only a failure's lines are passed on.
-
-    What it prints goes to a file outside the checkout, never through a
-    pipe: a pipe would wait on anything the check left running. Python
-    is told to write at once, so that the last lines are the verdict,
-    and to leave no bytecode behind.
-    """
-    setting = plan.front(root / "docs" / "NISSE.md")[0].get("quick_check")
-    command = plan.word(setting)
-    result = {"command": command, "exit": None, "seconds": 0, "output": ""}
-    if setting and not command:
-        result["exit"] = 1
-        return result, told(
-            "docs/NISSE.md", "its `quick_check` is not one command",
-            "Write the command on the line, as `quick_check: make test`")
-    if not command:
-        return result, ["quick check: none. docs/NISSE.md names no "
-                        "`quick_check`"]
-    start = time.monotonic()
-    try:
-        kept = open(scratch() / "quick-check.txt", "w+b")
-    except OSError:
-        kept = tempfile.TemporaryFile()
-    with kept:
-        run = subprocess.run(
-            command, shell=True, cwd=root, stdin=subprocess.DEVNULL,
-            stdout=kept, stderr=subprocess.STDOUT,
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
-                     PYTHONUNBUFFERED="1"))
-        kept.seek(max(0, kept.seek(0, os.SEEK_END) - 8000))
-        output = kept.read().decode("utf-8", "replace")
-    result.update(exit=run.returncode,
-                  seconds=round(time.monotonic() - start, 1))
-    whole = kept.name if isinstance(kept.name, str) else ""
-    if not run.returncode:
-        if whole:
-            os.unlink(whole)
-        return result, [f"quick check: ok, in {result['seconds']} s"]
-    result["output"] = whole
-    last = [re.sub(r"[^\x20-\x7e\xa0-\uffff]", "?", line)[:160]
-            for line in output.splitlines() if line.strip()][-10:]
-    return result, [
-        f"quick check: `{command}` failed (exit {run.returncode}). "
-        "Its last lines:", *(f"  {line}" for line in last),
-        "  Fix: make it pass. It is the `quick_check` of docs/NISSE.md, "
-        "and CI runs it" + (f". All it printed: {whole}" * bool(whole)) + "."]
+    """The project's quick check. Only a failure's lines are passed on."""
+    result, lines, _ = checks.named(root, "quick check", "quick_check",
+                                    scratch() / "quick-check.txt")
+    return result, lines
 
 
 def check(root):
     """The docs check, the kit's checksums, then the quick check."""
-    found = docs_check.check(root, index=plan.index)
-    lines, code = docs_check.report(found, most=20)
-    broken = check_kit(root)
-    cut = len(broken) > 5 or any(line.startswith("... and ")
-                                 for line in lines[-2:-1])
-    lines += [f"{one['file']}: {one['rule']}." for one in broken[:5]]
-    if len(broken) > 5:
-        lines.append(f"... and {len(broken) - 5} more kit files.")
-    if broken:      # One fix puts every kit file right.
-        lines.append(f"  Fix: {broken[0]['fix']}.")
-    lines.append(f"kit: {len(broken)} to fix" if broken else
-                 f"kit: ok, version {kit.version(HOME)}")
-    if cut:
-        kept = keep("check.txt", "\n".join(
-            docs_check.report(found, most=10 ** 6)[0]
-            + [f"{one['file']}: {one['rule']}." for one in broken]) + "\n")
-        lines += [f"Every finding: {kept}"] * bool(kept)
+    lines, failed, data = checks.docs(root)
     quick, said = check_quick(root)
-    failed = code or broken or quick["exit"]
+    failed = failed or bool(quick["exit"])
     return 1 if failed else 0, lines + said, {
-        "ok": not failed,
-        "docs": [one._asdict() for one in found],
-        "kit": broken, "quick_check": quick}
+        "ok": not failed, **data, "quick_check": quick}
+
+
+# nisse done-checks
+
+def done_checks(root):
+    """The done-check of every module whose files the branch's diff
+    touches. CI runs it as a step of its own name."""
+    paths = docs_check.changed_files(root)
+    modules = checks.touched(plan.read(root), checks.everything(root)
+                             if paths is None else paths)
+    ran, trials, lines, _ = checks.done(root, modules, scratch())
+    if paths is None:
+        lines.append("The diff against origin/main cannot be read, so every "
+                     "module that has files was checked. In CI, check out "
+                     "the whole history (`fetch-depth: 0`).")
+    failed = any(one["exit"] for one in ran)
+    return 1 if failed else 0, lines, {
+        "ok": not failed, "every": paths is None, "ran": ran,
+        "trials": trials}
 
 
 # nisse index
@@ -216,18 +89,6 @@ def index(root):
 
 
 # nisse status
-
-def known(repo):
-    """The number of the run issue this session opened or closed, where
-    it did. A listing may not have caught up with it yet."""
-    try:
-        kept = json.loads((scratch() / "run.json").read_text(
-            encoding="utf-8"))
-        return kept["issue"] if kept["repo"] == repo \
-            and type(kept["issue"]) is int else None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
 
 def the_run(root):
     """The run, for `nisse status`: what its line says, the lines that
@@ -365,13 +226,6 @@ def manifest(root):
 
 
 # nisse run open, nisse run close, nisse log
-
-NO_ORIGIN = [("no GitHub repository is this folder's origin",
-              "Run it in the project's folder. The nisse works on a "
-              "project that GitHub holds, and on no other")]
-BROKEN = ("If GitHub still says the same, the environment is broken. Do "
-          "not work around it: report these words")
-
 
 def run_open(root, args):
     """Open the run issue, or find this keeper's run open already."""
@@ -520,29 +374,6 @@ PULL = ("The slice `{module}` {id} of {project}: {what} ({kind}). Its "
         "helper pushes the work to this branch, and the run's keeper lands "
         "it once its checks are green. The run's log is #{run}.")
 ROOM = 30       # The most lines of a module's acceptance a brief prints.
-DONE = {"landed": "has landed already", "deferred": "was deferred"}
-
-
-def not_todo(one):
-    """Why a slice that is not `todo` is none to open or to begin."""
-    return DONE.get(one.state, f"has the state `{plan.clean(one.state)}`, "
-                    "and only a slice that is `todo` is built")
-
-
-def on_main(root):
-    """The plan as GitHub's main has it now, read with no checkout."""
-    repo.fetch(root)
-    return plan.read(repo.At(root, f"origin/{repo.MAIN}"))
-
-
-def the_slice(step, args, whose):
-    """The slice a subcommand was given, as `commands-1`, or the lines
-    that stop it."""
-    asked = plan.clean(args[0]).strip() if len(args) == 1 else ""
-    return asked, [] if asked else [(
-        "it was not told which slice, or was told more than that",
-        f"Run it as `tools/nisse/nisse {step.split()[1]} <slice>`, with the "
-        f"slice {whose} names, as `commands-1`")]
 
 
 def next_(root, args):
@@ -731,9 +562,17 @@ COMMANDS = {
              "for the keeper. Takes the slice, as `commands-1`"),
     "begin": (begin, "puts a helper on its slice's branch and prints its "
               "brief. Takes the slice, as `commands-1`"),
+    "finish": (finishing.finish, "checks a helper's work, writes its "
+               "states, and pushes it to the slice's pull request"),
+    "land": (landing.land, "proves a pull request safe to merge and merges "
+             "it, for the keeper. Takes its number and `--me <session>`, or "
+             "`--setup` between runs"),
+    "done-checks": (done_checks, "runs the done-check of every module "
+                    "whose files the diff touches. For CI"),
 }
 # These take arguments.
-TAKES = ("run open", "run close", "log", "next", "open", "begin")
+TAKES = ("run open", "run close", "log", "next", "open", "begin", "finish",
+         "land")
 
 
 def run(args):

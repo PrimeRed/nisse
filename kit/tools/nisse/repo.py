@@ -1,9 +1,11 @@
 """The project's git repository, as a run uses it.
 
 Every git command a run needs is run here: what `origin/main` holds,
-a slice's branch with its empty first commit, and a helper's checkout
-of that branch. Only `checkout` changes the files of a working tree,
-and only `nisse begin` asks for it.
+a slice's branch with its empty first commit, a helper's checkout of
+that branch, and the commit and the push that finish its work. Only
+`checkout` changes the files of a working tree, and only `nisse begin`
+asks for it. Only `commit` and `push` add to a branch, and only
+`nisse finish` asks for those.
 """
 
 import os
@@ -152,3 +154,64 @@ def checkout(root, branch):
                ok=(0, 1)).strip()
     count = git(root, "rev-list", "--count", f"{base}..HEAD") if base else ""
     return sha(root, "HEAD"), max(0, int(count) - 1) if base else None
+
+
+def on(root):
+    """The branch the working tree is on, or nothing."""
+    return git(root, "symbolic-ref", "--quiet", "--short", "HEAD",
+               ok=(0, 1, 128)).strip()
+
+
+def dirty(root):
+    """True while the working tree holds anything not committed."""
+    return bool(git(root, "status", "--porcelain").strip())
+
+
+def count(root, span):
+    """How many commits a span holds, as `origin/main..HEAD`."""
+    return int(git(root, "rev-list", "--count", span).strip())
+
+
+def fork(root, name="HEAD"):
+    """Where a commit left main: the newest commit it shares with
+    `origin/main`. Nothing where this clone's history is too short to
+    tell."""
+    return git(root, "merge-base", name, f"origin/{MAIN}", ok=(0, 1)).strip()
+
+
+def within(root, old, new):
+    """True when the commit `new` holds everything `old` does."""
+    return not subprocess.run(
+        ["git", "-C", str(root), "merge-base", "--is-ancestor", old, new],
+        stdin=subprocess.DEVNULL, capture_output=True,
+        env=dict(os.environ, **ASKS_NOTHING)).returncode
+
+
+def parents(root, name):
+    """The commits a commit was made on."""
+    return git(root, "rev-list", "--parents", "-n", "1", name).split()[1:]
+
+
+def added(root, base, file):
+    """The lines the working tree adds to a file since the commit
+    `base`, in their order."""
+    said = git(root, "diff", "--no-color", "--no-ext-diff", "-U0", base,
+               "--", file)
+    return [line[1:] for line in said.split("\n")
+            if line.startswith("+") and not line.startswith("+++")]
+
+
+def commit(root, message):
+    """Commit all that the working tree holds, on the branch it is on.
+    Gives the commit the branch is at, and whether one was made."""
+    git(root, "add", "--all")
+    staged = bool(git(root, "status", "--porcelain").strip())
+    if staged:
+        git(root, "commit", "--quiet", "-m", message)
+    return sha(root, "HEAD"), staged
+
+
+def push(root, branch):
+    """Push the branch the working tree is on to GitHub's `branch`. It
+    only adds to what GitHub has: nothing there is overwritten."""
+    git(root, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")

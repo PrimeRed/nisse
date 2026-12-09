@@ -276,7 +276,7 @@ there are more than 30.
 ## `nisse manifest --json`
 
 ```json
-{"file": "tools/nisse/MANIFEST", "written": false, "files": 12}
+{"file": "tools/nisse/MANIFEST", "written": false, "files": 17}
 ```
 
 ## `tools/nisse/MANIFEST`

@@ -115,6 +115,7 @@ class Module:
         self.phase = whole(fields.get("phase"))
         self.order = whole(fields.get("order"))
         self.depends = words(fields.get("depends"))
+        self.files = words(fields.get("files"))
         self.sources = words(fields.get("sources"))
         self.connectors = words(fields.get("connectors"))
         self.done_check = word(fields.get("done_check"))
@@ -157,15 +158,18 @@ class Module:
             return "has a deferred slice"
         return ""
 
-    def questions(self):
-        """The open questions that have no `Decided:` line yet."""
+    def questions(self, blocking=False):
+        """The open questions that have no `Decided:` line yet: all of
+        them, or only those that block the build."""
         part = re.search(r"^## (?:\d+\. )?Open questions$(.*?)(?=^## |\Z)",
                          self.body, re.M | re.S)
         found = []
         for block in re.split(r"^### +", part.group(1) if part else "",
                               flags=re.M)[1:]:
             title, _, rest = block.partition("\n")
-            if not re.search(r"^Decided:", rest, re.M):
+            if not re.search(r"^Decided:", rest, re.M) and (
+                    not blocking or re.search(
+                        r"(?i)^- Blocks the build:\s*yes\b", rest, re.M)):
                 found.append(title.strip())
         return found
 
