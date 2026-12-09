@@ -15,7 +15,7 @@ slices:
   - {id: 1, kind: build, title: "check, index, status, and the kit's own checksums", size: M, state: landed}
   - {id: 2, kind: build, title: "the run issue: run open and close, log", size: S, state: landed}
   - {id: 3, kind: build, title: "next and begin, for the plain path: start, land, wait, close", size: M, state: landed}
-  - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: todo}
+  - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: landed}
   - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: todo, phase: 2}
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: todo, phase: 2}
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
@@ -444,6 +444,36 @@ None.
     that has lifted (S8).
 
   Sized M: about 880 lines of code, 1,740 of tests.
+- **Slice 4, 9 December 2026.** `finish`, `land` and `done-checks`,
+  for the plain path, and the Phase 1 trial (see
+  [`trials`](trials.md)). `SCHEMA.md` holds their forms. The build
+  settled:
+  - `finish` runs the done-check of the slice's own module for a
+    build, fix, pin or release slice, and of every other module
+    whose files the diff touches, as CI does. A `done_check` that
+    starts `trial:` is named and not run.
+  - A design slice leaves its module `approved`, with the day, or
+    `designed` while an open question blocks the build. `affects:`
+    is read in the lines the branch added to the module's doc, up
+    to the end of its sentence.
+  - A step's failures are counted for one session and one slice,
+    and the count ends when a finish goes through. With no run open
+    the work is still pushed, and no entry names it.
+  - `land` merges only a head that the newest `pr` entry names and
+    that leaves its slice `landed`. When it has GitHub bring a
+    branch up to date, it logs the new head as a `pr` entry of its
+    own, so that `next` waits for that head's checks.
+  - Where a complete kit sends a slice back, `land` answers `close`
+    with `instead_of` (D30). A green run with no `nisse done-checks`
+    step is a broken environment.
+  - `land` writes the `landed` entry, with the lines the diff takes
+    out of tests. The keeper logs the helper's cost beside it.
+  - Left for slice 5: sending a slice back, and `finish` and `land`
+    for a slice that no module doc lists. For slice 6: the review
+    record, `measure` and the flag, which are steps 5 and 6 of
+    `finish`. For slice 7: the dependency and coder's-look marks.
+
+  Sized M: about 1,090 lines of code, 1,740 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

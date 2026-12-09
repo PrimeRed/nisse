@@ -227,3 +227,11 @@ None.
   calls arrives with the toolkit. Filling the templates in showed
   that a project may need no setup, so `templates/NISSE.md`, which
   is doc-model's, now lets `setup` be left empty.
+- **The Phase 1 trial, 9 December 2026.** It is
+  `tests.test_toolkit.Walkthrough`, among the toolkit's unit tests:
+  one run on Tally from its first `next` to its close. Five slices
+  go through `next`, `open`, `begin`, `finish` and `land` in turn:
+  two modules are built, and then the two designs one phase ahead
+  are written. A helper's work is canned, and CI is the steps of
+  Tally's own workflow, run on each commit that was pushed. No
+  model is involved.

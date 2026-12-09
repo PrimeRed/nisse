@@ -48,9 +48,10 @@ UNCHANGED = "Nothing was merged"
 
 
 def protected(path):
-    """True for a path that only the owner's own conversations change."""
+    """True for a path that only the owner's own conversations change:
+    one of the files, or one of the folders or anything inside it."""
     low = path.lower()
-    return low in FILES or low.startswith(FOLDERS)
+    return low in FILES or f"{low}/".startswith(FOLDERS)
 
 
 def tests_removed(files):

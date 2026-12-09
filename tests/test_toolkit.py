@@ -5234,9 +5234,12 @@ class Gate(unittest.TestCase):
         for path in ("tools/nisse/nisse", "tools/nisse/deeper/x.py",
                      ".claude/skills/nisse/SKILL.md", "CLAUDE.md",
                      ".github/workflows/ci.yml", "docs/sources/a/b.md",
-                     "docs/NISSE.md", "DOCS/nisse.MD"):
+                     "docs/NISSE.md", "DOCS/nisse.MD",
+                     # A file or a link put where a folder was.
+                     "tools/nisse", ".claude", ".github/workflows",
+                     "docs/sources"):
             self.assertTrue(land.protected(path), path)
-        for path in ("tools/nisse", "tools/nisse.py", "tools/other/x.py",
+        for path in ("tools", "tools/nisse.py", "tools/other/x.py",
                      ".github/dependabot.yml", "docs/NISSE.md.bak",
                      "docs/sources.md", "docs/modules/CLAUDE.md",
                      "tally/tools/nisse/x.py", "README.md"):
