@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -30,6 +31,10 @@ COMMAND = re.compile(r"tools/nisse/nisse ([a-z][a-z-]*)")
 # The two the skill names that the kit does not have yet: `toolkit` 5
 # builds them. Until then the kit answers that they are not in it.
 TO_COME = {"park", "blocked"}
+# A finding, as the reviewer writes one: its number, its rating, what
+# it is about, and its file and line.
+FINDING = re.compile(r"\d+\. (high|medium|low), "
+                     r"(acceptance \d+|rule|correctness), `[^`:]+:\d+`: \S")
 # What starts a value that YAML reads as more than words.
 MORE_THAN_WORDS = tuple("[{\"'|>*&!%@`#")
 
@@ -110,6 +115,48 @@ class Skill(unittest.TestCase):
     def test_it_never_names_what_only_the_keeper_runs(self):
         for name in ("land", "open", "next", "run", "manifest"):
             self.assertNotIn(name, COMMAND.findall(self.body))
+            self.assertNotRegex(self.body, rf"`(nisse )?{name}\b")
+
+    def test_the_diff_it_has_written_is_whole_and_leaves_no_file(self):
+        """The review's one command, run as the skill gives it: on a
+        slice's branch with a changed file, a new one in a new folder,
+        one deleted and one that git ignores."""
+        command, = re.findall(r"^ +`(git add -N .+)`$", self.body, re.M)
+        where = re.search(r"--output=(\S+)", command)[1]
+        self.assertIn(where.rpartition("/")[2], self.body)
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args):
+                return subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@t",
+                     *args], cwd=folder, check=True, capture_output=True,
+                    text=True).stdout
+
+            git("init", "-q", "-b", "main")
+            for name, text in (("kept.txt", "one\n"), ("gone.txt", "x\n"),
+                               (".gitignore", "*.log\n")):
+                Path(folder, name).write_text(text)
+            git("add", "-A")
+            git("commit", "-q", "-m", "main")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("checkout", "-q", "-b", "nisse/x-1")
+            Path(folder, "kept.txt").write_text("one\ntwo\n")
+            Path(folder, "gone.txt").unlink()
+            Path(folder, "new").mkdir()
+            Path(folder, "new", "made.txt").write_text("made\n")
+            Path(folder, "build.log").write_text("noise\n")
+            subprocess.run(command, shell=True, cwd=folder, check=True,
+                           capture_output=True)
+            diff = Path(folder, where).read_text()
+            for line in ("+two", "+made", "+++ b/new/made.txt",
+                         "--- a/gone.txt"):
+                self.assertIn(f"\n{line}\n", diff)
+            self.assertNotIn("build.log", diff)
+            # Nothing new for git to see, and so nothing for `finish`
+            # to commit or for the platform's own Stop hook to find.
+            self.assertEqual(
+                [line[3:] for line in git("status", "--porcelain",
+                                          "-uall").splitlines()],
+                ["gone.txt", "kept.txt", "new/made.txt"])
 
     def test_it_calls_the_reviewer_by_its_name(self):
         self.assertIn(f"`{front(REVIEWER)[0]['name']}`", self.body)
@@ -163,6 +210,17 @@ class Reviewer(unittest.TestCase):
     def test_its_answer_opens_with_a_line_a_script_can_read(self):
         self.assertIn("\nFindings: <n>\n", self.body)
         self.assertIn("\nFindings: 0\n", self.body)
+        self.assertIn("\nNo review: <why>\n", self.body)
+
+    def test_each_finding_it_shows_has_the_form_a_script_can_read(self):
+        shown = re.findall(r"^\d+\. (?!\*\*).*$", self.body, re.M)
+        self.assertEqual(len(shown), 2)
+        for line in shown:
+            self.assertRegex(line, FINDING)
+
+    def test_a_design_slice_may_set_its_own_done_check(self):
+        self.assertRegex(self.body, r"`done_check` changed, other than by "
+                         r"a design\s+slice of\s+that module")
 
     def test_each_finding_is_rated(self):
         for rating in ("high", "medium", "low"):

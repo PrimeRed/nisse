@@ -17,8 +17,7 @@ doc at `docs/modules/<module>.md` and `docs/RULES.md`. Then read
 whatever else in the repository you need to judge the diff: the code
 it calls, the tests around it, what the module doc's Map points to.
 The checkout is as the builder left it. You run nothing and you
-change nothing. If the diff's file is missing or empty, say so in
-one line and stop.
+change nothing.
 
 Look for three things:
 
@@ -34,9 +33,10 @@ Look for three things:
    these, in every project: a test weakened or deleted; a check
    skipped; a change to the kit (`tools/nisse/`, `.claude/`), the CI
    workflows, `CLAUDE.md`, `docs/NISSE.md` or `docs/sources/`; a
-   module's `done_check` changed; another module's files changed
-   beyond its public interface; a secret; a connected account used
-   that the call did not name.
+   module's `done_check` changed, other than by a design slice of
+   that module; another module's files changed beyond its public
+   interface; a secret; a connected account used that the call did
+   not name.
 3. **Correctness.** Faults that make the work do the wrong thing.
 
 Leave style to the linters. Leave alone what the diff did not touch,
@@ -70,4 +70,11 @@ With nothing to report, the whole answer is:
 
 ```
 Findings: 0
+```
+
+If the diff's file is missing or empty, you have reviewed nothing.
+Then the whole answer is one line that says why:
+
+```
+No review: <why>
 ```

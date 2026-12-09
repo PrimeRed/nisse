@@ -220,7 +220,8 @@ In the project's repository:
   the connected accounts the slice may use. Its answer opens with
   the line `Findings: <n>`. Each finding is numbered and says its
   rating (high, medium or low), whether it is about an acceptance
-  line, a rule or correctness, and its file and line.
+  line, a rule or correctness, and its file and line. An answer
+  that opens `No review:` reviewed nothing, and says why.
 - `.claude/settings.json`: the SessionStart, Stop and SubagentStop
   hooks, and the list of commands a helper may run without being
   asked: the kit's own, git, and GitHub's REST API (F1, S7)
@@ -287,23 +288,30 @@ None.
     rules: the kit's command, git and `gh api`. Slice 2 adds the
     hooks to the same file. S17 is tried with the list in place.
   - A reviewer with read-only tools cannot ask git for the diff. So
-    the helper writes it to a file outside the checkout, new files
-    included, and names the file in the call. The skill gives the
+    the helper has git write it, new files included, to a file in
+    git's own folder, and names the file in the call. There git
+    never counts it as work (F19), reading it needs no leave, and
+    the list of commands covers writing it. The skill gives the
     command.
   - The reviewer's answer has the fixed form under Interface, for
     slice 2's hook and for `finish` to read. Its `high` is the
     rating that D24's mark asks about.
-  - The skill adds two things to the design's list. A helper merges
-    nothing and opens no pull request of its own, as Purpose has
-    it. And `finish` commits everything in the checkout that git
-    does not ignore, so scratch files stay outside it.
-  - The skill says nothing of the flag's five lines or of the stop
-    at three failures. `finish` says each when it happens
-    (principle 7).
+  - Beyond the list under "What the skill says", the skill carries
+    from the rest of this design what each kind lands, the
+    `affects:` line and the shelf as reference. It adds two things
+    of its own. A helper merges nothing and opens no pull request,
+    as Purpose has it. And `finish` commits everything in the
+    checkout that git does not ignore, so scratch files stay
+    outside it.
+  - The skill does not say what follows a stop. The command that
+    stops says it (principle 7), as `finish` does at three
+    failures. Nor does it speak of the flag's five lines: `finish`
+    is to ask for them once `toolkit` 6 has built the flag.
   - `tests/test_hooks.py`, the done-check, holds the shape of the
-    three files, in 23 tests: what Claude Code reads of each, the
-    four commands, and the words the description shares with the
-    first message. The hooks' tests join them in slice 2.
+    three files, in 26 tests: what Claude Code reads of each, the
+    four commands, the words the description shares with the first
+    message, the form of a finding, and the diff's command, run on
+    a sample. The hooks' tests join them in slice 2.
   - Whether a helper opens the skill unasked is the first landing's
     to show (`trials` 3). If it does not, S1's fallback stands.
   - A session in the nisse's own repository loads this skill once
@@ -316,4 +324,4 @@ None.
   - Left for `adapt`: a project that has a `.claude/settings.json`
     of its own.
 
-  Sized S: about 210 lines of prose and settings, 180 of tests.
+  Sized S: about 210 lines of prose and settings, 250 of tests.

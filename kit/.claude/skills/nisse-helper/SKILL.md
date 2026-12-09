@@ -84,8 +84,8 @@ message names it for this slice. Otherwise never.
 Every kind but garden is reviewed once, by a reader that shares none
 of your context. When the work is done and the done-check passes:
 
-1. Write the slice's whole diff to a file outside the checkout:
-   `git add -N . && git diff --merge-base origin/main > /tmp/nisse-review.diff`
+1. Write the slice's whole diff where git keeps it out of the work:
+   `git add -N . && git diff --merge-base origin/main --output=.git/nisse-review.diff`
 2. Call the subagent `nisse-reviewer`. Give it the slice, as your
    first message names it, its kind, that file's path, and the
    connected accounts your first message allowed, or "none".
@@ -113,8 +113,7 @@ Run each from the project's folder, as written.
 
 When one of them stops, its message says what is wrong and what to
 do next. Do that, and do not work around it. When it tells you to
-stop, stop: give what it printed as your last message, and end your
-turn.
+stop, do what its Fix line says and no more, then end your turn.
 
 ## You are a helper
 
