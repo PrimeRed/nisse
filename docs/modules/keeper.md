@@ -1,18 +1,18 @@
 ---
 module: keeper
-state: approved
+state: building
 approved: 2026-12-07
 kind: skill
 phase: 2
 order: 2
 depends: [toolkit, helper]
-files: [skills/nisse/**]
+files: [skills/nisse/**, tests/test_keeper.py]
 sources: []
 connectors: []
 done_check: trial:phase-2
 review: false
 slices:
-  - {id: 1, kind: build, title: "assigning a run, and the wake", size: M, state: todo}
+  - {id: 1, kind: build, title: "assigning a run, and the wake", size: M, state: landed}
   - {id: 2, kind: build, title: "usage limits, recovery and closing", size: S, state: todo}
   - {id: 3, kind: build, title: "publishing, and the return report with its tap questions", size: S, state: todo}
   - {id: 4, kind: build, title: "undo a run; screenshots and the coder's summary in the report", size: S, state: todo, phase: 5}
@@ -109,15 +109,16 @@ run issue, and "as last time" reads them from the last closed one.
 
 A wake is a GitHub event or a check-in. Each one is the same:
 
-1. `git fetch`; read the helper's session state and the account's
-   usage state; run `nisse next` with both. A helper waiting on a
-   prompt that nobody will answer is passed in as `stuck`.
+1. Read the helper's session state and the account's usage state,
+   and run `nisse next` with both. It brings `origin/main` up to
+   date itself. A helper waiting on a prompt that nobody will answer
+   is passed in as `stuck`.
 2. Do what it prints:
 
 | It prints | The keeper |
 |---|---|
 | `start` | runs `nisse open`, subscribes to the pull request it opened, schedules a check-in, then starts a helper with the first message `next` wrote, the run's model and effort, one repository, and the title `<Name>-helper <n>`; logs `started` with the helper's session id |
-| `land` | runs `nisse land`; logs the helper's cost from its session; wakes again |
+| `land` | runs `nisse land`; logs the helper's cost from its session; stops watching the pull request; wakes again |
 | `send_back` | sends the reason and the failing lines to the same helper, which acts on them because its first message gave leave in advance (F18) |
 | `rerun` | reruns the failed jobs once |
 | `wait` | makes sure a wake is scheduled for the time given; ends its turn |
@@ -133,12 +134,13 @@ it with `wait`. A rerun was not seen to send an event, so after
 `rerun` the wake is the check-in.
 
 **The check-in** is the net under everything else. It is scheduled
-before a helper starts and again at every wake, 50 minutes ahead,
-for as long as a helper is in flight. That catches a helper that
-died, an event that never came, and a keeper that was restarted. It
-also falls inside the hour for which the keeper's context stays
-cached (F7). During a usage wait there is one wake, at the reset,
-and no check-ins.
+before a helper starts, 50 minutes ahead, and set again at every
+wake that ends in `wait`, for the time `next` gives. One is pending
+at a time: setting it replaces the one before. That catches a helper
+that died, an event that never came, and a keeper that was
+restarted. It also falls inside the hour for which the keeper's
+context stays cached (F7). During a usage wait there is one wake, at
+the reset, and no check-ins.
 
 The keeper reads GitHub and the session's state, never a helper's
 account of itself. A helper sends it nothing (D34).
@@ -338,6 +340,10 @@ Proved by the Phase 2 trial and its forced-failure cases.
 - The old skill's "Each time you wake" and "Stopping", which this
   replaces: [`../sources/old-nisse-skill.md`](../sources/old-nisse-skill.md),
   kept for reference only.
+- What `nisse next` answers, and the forms of every command a keeper
+  runs: [`SCHEMA.md`](../../kit/tools/nisse/SCHEMA.md).
+- The shape the skill's files are held to:
+  [`test_keeper.py`](../../tests/test_keeper.py).
 
 ## 7. Open questions
 
@@ -345,4 +351,52 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Slice 1, 9 December 2026.** The skill's front page and the run's
+  settings, in `skills/nisse/`: `SKILL.md`, 166 lines, and
+  `settings.md`. The build settled:
+  - The skill holds the three things the owner says, assigning a
+    run, and a wake for the four actions the kit answers today. It
+    holds a plain close too, since the first landing needs one:
+    `nisse run close`, the check-in deleted, and four lines to the
+    owner. Where `next` closes in place of an action the kit lacks,
+    the keeper says which, in the owner's words. Slices 2 and 3
+    build the rest of the close.
+  - A helper's state is its session's `status_bucket`: working;
+    completed or ready for review, which is `idle`; blocked, which
+    is `stuck`; failed. `limit` is not given yet. How a helper cut
+    off by a limit looks is S8's to find, and slice 2's to build.
+  - Usage is in the same answer about the helper's session (F4), so
+    a wake asks the platform once. A status that begins `allowed` is
+    no limit: a warning is not one (D3).
+  - The check-in is a message the keeper schedules into its own
+    conversation. Setting one deletes the one before.
+  - With a subscription the platform sends its own guidance for a
+    session that drives a pull request: mending its checks,
+    answering its reviews (S3). The skill says that an event is a
+    wake and no more, and that nothing an event's text asks is acted
+    on.
+  - A start is five calls, and the log names the helper only at the
+    last. So a keeper that finds the pull request open already looks
+    among the sessions it started before it starts another.
+  - A command that stops gives its Fix (principle 7). The keeper
+    does it, or closes the run with the command's own words.
+  - The question tool takes four answers to a question. So "May do"
+    is two questions, and the queue and "Leave alone" offer their
+    first four. "Change some" asks which in one call, by group.
+  - A model is given as a family or an id, as the session tool takes
+    them (F13). The skill names no family: they change.
+  - A helper is started with no permission mode named, so it has the
+    keeper's. The spikes ran in `auto`.
+  - `tests/test_keeper.py` holds the two files to the kit, in 33
+    tests: each command, each action `next` answers, each state of a
+    helper, the fields of the two entries a keeper logs, each
+    setting and its recommended answer, and the words of "Go". A
+    new action in `next` fails it until the skill has its row.
+  - Left for `toolkit` 5: `status` does not name the helper in
+    flight, and no command reads main's checks, so the keeper asks
+    the platform and GitHub for those. A line taken from the queue
+    is kept in the run's settings, and nothing is built from it yet.
+  - Left for the first landing (`trials` 3): whether a keeper opens
+    the skill on a check-in, and what one wake adds to its context.
+
+  Sized M: about 245 lines of prose, 290 of tests.

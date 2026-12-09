@@ -5,10 +5,11 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs.
 
-**The one next step:** Phase 2, its second slice: `keeper` 1:
-assigning a run, and the wake. `helper` 1 landed on 9 December 2026.
-When this one has landed, replace this line with the next slice in
-the order given in §7.
+**The one next step:** Phase 2, its third step: spike S17 (D36). A
+helper that sets out to land its own work is tried on `nisse-test`,
+before the first unattended landing. `helper` 1 and `keeper` 1
+landed on 9 December 2026. When the spike has its answer, replace
+this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
