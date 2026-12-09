@@ -8,7 +8,7 @@ again.
 
 | Module | Kind | State | Phase | Depends on | Slices landed |
 |---|---|---|---|---|---|
-| [`trials`](modules/trials.md) | test | building | 0 |  | 1 of 9 |
+| [`trials`](modules/trials.md) | test | building | 0 |  | 2 of 9 |
 | [`doc-model`](modules/doc-model.md) | format | built | 1 |  | 2 of 2 |
 | [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 4 of 7 |
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 1 of 3 |
@@ -22,7 +22,7 @@ again.
 
 ## Next
 
-`trials` 3: the structured fixture on nisse-test, and the first unattended landing (build, S), once that has landed.
+`trials` 4: the Phase 2 trial, and the first install on the owner's account (build, M), once that has landed.
 
 ## Parked
 

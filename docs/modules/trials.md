@@ -14,7 +14,7 @@ review: false
 slices:
   - {id: 1, kind: build, title: "the seventeen spikes", size: M, state: todo}
   - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: landed, phase: 1}
-  - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the first unattended landing", size: S, state: todo, phase: 2}
+  - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the first unattended landing", size: S, state: landed, phase: 2}
   - {id: 4, kind: build, title: "the Phase 2 trial, and the first install on the owner's account", size: M, state: todo, phase: 2}
   - {id: 5, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
   - {id: 6, kind: build, title: "the idea and rough-plan fixtures; the Phase 4 trial", size: M, state: todo, phase: 4}
@@ -112,10 +112,11 @@ real runs will show how many slices fit in a limit window.
 - **structured:** Tally, a tiny command-line counter already in the
   nisse's format. It has five modules over two phases: one built,
   two approved and two stubs, and each phase closes with its
-  walkthrough. It will live in the throwaway repository, because the
-  keeper and helper trials need real pull requests and real CI. The
-  copy in [`fixtures/structured/`](../../fixtures/structured/) is
-  for the unit tests. It holds the project's own files only: a test
+  walkthrough. It lives in the throwaway repository, with the kit,
+  because the keeper and helper trials need real pull requests and
+  real CI. The copy in
+  [`fixtures/structured/`](../../fixtures/structured/) is its
+  starting state, for the unit tests. It holds the project's own files only: a test
   installs the kit over a copy of it, and `nisse index` writes its
   `docs/INDEX.md`. It has no security scans: those come with the
   extras (D26).
@@ -238,3 +239,19 @@ None.
   main, in six writes to GitHub, all REST. This repository's CI
   runs them on every push to `main`, with `nisse check` on these
   docs, and was green on the commit that closed the phase.
+- **Slice 3, the first landing, 9 December 2026.** Passed. Tally and
+  the kit went onto `nisse-test`, with the keeper's skill beside
+  them until one is on the owner's account. The owner chose the two
+  models and said "Go", and was asked nothing more. Four slices
+  landed in 78 minutes, two builds and two designs: each helper
+  opened the kit's skill unasked, called the reviewer, passed
+  `finish` at its first call and was green on its first CI run. The
+  helpers cost $6.47 together on Opus 5.5, from $1.02 to $2.08 a
+  slice. One CI result never reached the keeper, and the check-in
+  landed that slice 49 minutes late. Three helpers took choices
+  about what a person sees that the run's setting would have parked.
+  What was seen, the eight things that did not go as designed and
+  the slice each is for are in
+  [`trials/first-landing.md`](../../trials/first-landing.md). S16
+  was tried again at the close, and S4 past the hour and S8 stay
+  open.

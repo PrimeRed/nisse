@@ -312,8 +312,11 @@ None.
     four commands, the words the description shares with the first
     message, the form of a finding, and the diff's command, run on
     a sample. The hooks' tests join them in slice 2.
-  - Whether a helper opens the skill unasked is the first landing's
-    to show (`trials` 3). If it does not, S1's fallback stands.
+  - The first landing (`trials` 3) showed that a helper opens the
+    skill unasked: all four did, as their first step, and none
+    opened the keeper's. S1's fallback is not needed. What that run
+    asks of slice 2 is in
+    [`trials/first-landing.md`](../../trials/first-landing.md).
   - A session in the nisse's own repository loads this skill once
     it works on a file under `kit/` (F1). Its description keeps it
     to helpers.

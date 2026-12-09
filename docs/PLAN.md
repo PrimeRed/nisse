@@ -5,18 +5,20 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs.
 
-**The one next step:** Phase 2, its third step: `trials` 3. The
-structured fixture goes onto `nisse-test` with the kit, and one
-slice lands there with no owner input after "Go". `helper` 1 and
-`keeper` 1 landed on 9 December 2026. Spike S17 could not be run,
-and the owner chose two guards in its place, built before antikron
-(D38). When the slice has landed, replace this line with the next
-slice in the order given in §7.
+**The one next step:** Phase 2, its fourth step: `toolkit` 5. It
+builds `park`, `blocked`, `answer` and `take`, the rest of `next`,
+and the keeper's guard of D38. The first landing came on 9 December
+2026 (`trials` 3): four slices landed on `nisse-test` with no owner
+input after "Go". What it found, and which slice each finding is
+for, is in [`trials/first-landing.md`](../trials/first-landing.md):
+read its last table before building. When the slice has landed,
+replace this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at
-the first install; S16 at the first run's close. S17, added since,
-could not be run from a session and stays without an answer (D38).
+the first install; S16, tried again at the first run's close, until
+the owner says whether it arrived. S17, added since, could not be
+run from a session and stays without an answer (D38).
 
 This file is the map. The design of each part lives in its own doc
 under `docs/modules/`, written in the nisse's own module-doc format,

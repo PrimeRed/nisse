@@ -402,8 +402,8 @@ None.
     landings, and no command reads main's checks: the keeper holds
     or asks for those itself. A line taken from the queue is kept in
     the run's settings, and nothing is built from it yet.
-  - Left for the first landing (`trials` 3): whether a keeper opens
-    the skill on a check-in, what one wake adds to its context, and
-    what a helper's session reads as in its first seconds.
+  - The first landing (`trials` 3) followed the skill through four
+    slices. What it asks of slice 2, and what is still open, is in
+    [`trials/first-landing.md`](../../trials/first-landing.md).
 
   Sized M: about 265 lines of prose, 360 of tests.
