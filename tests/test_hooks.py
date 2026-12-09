@@ -28,9 +28,6 @@ import decide  # noqa: E402
 
 # A subcommand the skill names as `tools/nisse/nisse <word>`.
 COMMAND = re.compile(r"tools/nisse/nisse ([a-z][a-z-]*)")
-# The two the skill names that the kit does not have yet: `toolkit` 5
-# builds them. Until then the kit answers that they are not in it.
-TO_COME = {"park", "blocked"}
 # A finding, as the reviewer writes one: its number, its rating, what
 # it is about, and its file and line.
 FINDING = re.compile(r"\d+\. (high|medium|low), "
@@ -106,11 +103,8 @@ class Skill(unittest.TestCase):
 
     def test_every_command_it_names_is_the_kits(self):
         named = set(COMMAND.findall(self.body))
-        have = subcommands()
-        self.assertEqual(named - have, TO_COME & named)
-        # When `toolkit` 5 has built these two, this line says to take
-        # them out of TO_COME.
-        self.assertFalse(TO_COME & have)
+        self.assertEqual(named - subcommands(), set())
+        self.assertEqual(named, {"begin", "finish", "park", "blocked"})
 
     def test_it_never_names_what_only_the_keeper_runs(self):
         for name in ("land", "open", "next", "run", "manifest"):

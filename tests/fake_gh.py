@@ -289,6 +289,14 @@ def answer(state, method, path, query, sent):
             if not state["slow"]:
                 git(state, "update-ref", f"refs/heads/{one['ref']}", made)
             return 202, recorded("update-branch")
+    elif method == "GET" and path.startswith("/git/ref/heads/"):
+        # A branch's commit, where the test gave GitHub a repository.
+        ref = path[len("/git/ref/heads/"):]
+        sha = state["git"] and head(state, {"ref": ref, "state": "open"})
+        if sha:
+            said = recorded("ref-get")
+            return 200, dict(said, ref=f"refs/heads/{ref}",
+                             object=dict(said["object"], sha=sha))
     elif method == "GET" and re.fullmatch(r"/commits/\w+/check-runs", path):
         # A test gives a commit's check runs, or names a recorded answer.
         held = state["checks"].get(path.split("/")[2], [])

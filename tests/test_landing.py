@@ -59,10 +59,19 @@ BUILT = """## 8. Built
 """
 END = ("  End your turn now. Send nothing to anyone: the run's keeper sees "
        "the pull request's checks by itself.")
-DEFER = ("Do not try again, and do not work around it. Commit what you have "
-         "and push it to the slice's branch with `git push origin HEAD`, so "
-         "that it is kept. Then say as your last message which step failed "
-         "and what it printed, and end your turn")
+DEFER = ("Do not try again, and do not work around it. Run `tools/nisse/"
+         "nisse blocked \"<which step failed, and what it printed>\"`: it "
+         "keeps your work on the slice's branch and tells the run. Then end "
+         "your turn")
+# A question that asks the owner for a connected account, by its name.
+MAIL = """### May `history` use the connected account `mail`?
+
+- Yes (recommended): it sends the day's changes.
+- No: the changes stay on the screen.
+- Blocks the build: yes
+- Can be undone: yes
+- Decides: the owner
+"""
 OWNERS = ("the kit (tools/nisse/ and .claude/), CLAUDE.md, CLAUDE.local.md, "
           ".mcp.json, the CI workflows (.github/workflows/), the shelf "
           "(docs/sources/) and docs/NISSE.md change only with the owner "
@@ -740,20 +749,27 @@ class FinishADesign(OnASlice):
         self.swap("docs/modules/history.md", "connectors: []",
                   "connectors: [mail]")
         said = self.finish(code=1)
-        self.assert_teaches(
-            said, "docs/modules/history.md", "its design names the "
-            "connected account `mail`, and nothing in it waits for the "
-            "owner's yes. Only the owner gives that leave: such a design "
-            "lands as `designed`, with a question that blocks the build "
-            "open for the owner",
-            "Ask the owner for it under Open questions, with `Blocks the "
-            "build: yes`")
+        wrong = (
+            "its design names the connected account `mail`, and no open "
+            "question asks the owner for it. Only the owner gives that "
+            "leave: such a design lands as `designed`, with a question open "
+            "for the owner that blocks the build and names the account in "
+            "backticks",
+            "Ask the owner for it under Open questions: a question for each "
+            "account, with the account's name in backticks in its heading, "
+            "as `gmail`, and `Blocks the build: yes`")
+        self.assert_teaches(said, "docs/modules/history.md", *wrong)
         self.assertEqual(said[-1], "finish: stopped at the rules a slice "
                          "keeps. Nothing was committed or pushed.")
         self.assertEqual((len(said), self.head()), (3, first))
-        # With its question open it lands, and waits as `designed`.
+        # A question about something else does not ask for the account.
         self.swap("docs/modules/history.md", "## 7. Open questions\n\nNone.",
                   "## 7. Open questions\n\n" + base.QUESTION.rstrip())
+        self.assert_teaches(self.finish(code=1), "docs/modules/history.md",
+                            *wrong)
+        # With its own question open it lands, and waits as `designed`.
+        self.swap("docs/modules/history.md", base.QUESTION.rstrip(),
+                  base.QUESTION + "\n" + MAIL.rstrip())
         made = self.finished()
         self.assertEqual(self.land(), [
             f"land: pull request {self.number} is merged into main, as "
@@ -777,8 +793,9 @@ class FinishADesign(OnASlice):
             f"nisse land: pull request {self.number}: its design gives "
             "`history` the connected accounts `files` and `mail` and does "
             "not leave it to the owner, and only the owner gives that "
-            "leave: such a design lands as `designed`, with a question that "
-            "blocks the build open for the owner."))
+            "leave: such a design lands as `designed`, with a question open "
+            "for the owner that blocks the build and names the account in "
+            "backticks."))
         # Nor does it land as `designed` with no question to block it.
         made = self.by_hand("docs/modules/history.md", text.replace(
             "connectors: []", "connectors: [mail]").replace(
@@ -1043,9 +1060,9 @@ class Land(OnASlice):
                "be told"
         self.refused(self.land(code=1), rule)
         said = self.next("idle")
-        self.assertEqual((said["action"], said["instead_of"]),
-                         ("close", "send_back"))
-        self.assertIn(f"is green and may not land: {rule}. ", said["reason"])
+        self.assertEqual((said["action"], said["why"]), (
+            "send_back", f"pull request {self.number} of commands-1 is green "
+            f"and may not land: {rule}"))
         self.assertEqual(self.main(), before)
 
     def test_nothing_merges_unchecked_or_red(self):
@@ -1089,13 +1106,16 @@ class Land(OnASlice):
                      + OWNERS)
         self.assertEqual((self.main(), self.writes()), (before, []))
         # `next` asks the same, and never says `land` for it.
-        self.assertEqual(self.next("idle"), {
-            "action": "close", "instead_of": "send_back",
-            "slice": "commands-1", "pr": self.number, "reason":
-            f"pull request {self.number} of commands-1 is green and may not "
-            "land: it changes .claude/settings.json, docs/NISSE.md, "
-            f"sub/CLAUDE.md and 1 more, and {OWNERS}. Sending a slice back "
-            "is not built into this kit yet"})
+        said = self.next("idle")
+        self.assertEqual((said["action"], said["commit"], said["why"]), (
+            "send_back", made, f"pull request {self.number} of commands-1 "
+            "is green and may not land: it changes .claude/settings.json, "
+            f"docs/NISSE.md, sub/CLAUDE.md and 1 more, and {OWNERS}"))
+        self.assertIn(
+            f"pull request {self.number} is green and may not land as it "
+            "is: it changes .claude/settings.json, docs/NISSE.md, "
+            f"sub/CLAUDE.md and 1 more, and {OWNERS}. Fix the cause",
+            said["message"])
 
     def test_a_build_that_changes_a_done_check_is_refused(self):
         """15. The proof is the design's."""
@@ -1158,7 +1178,7 @@ class Land(OnASlice):
                      "it changes CLAUDE.local.md, sub/.mcp.json, and "
                      + OWNERS, *rules)
         self.assertEqual((self.main(), self.writes()), (before, []))
-        self.assertEqual(self.next("idle")["instead_of"], "send_back")
+        self.assertEqual(self.next("idle")["action"], "send_back")
 
     def test_a_slice_that_rewrites_its_modules_list_of_slices_is_refused(
             self):
@@ -1830,11 +1850,21 @@ class NotItsOwn(unittest.TestCase):
     def test_an_account_named_is_left_to_the_owner(self):
         before = self.plan(alarm={"state": "stub"})
         asks = {"state": "designed", "connectors": ["mail"]}
-        after = plan.Plan([plan.Module(
-            "alarm", "docs/modules/alarm.md", asks, "## 7. Open questions\n"
-            "\n" + base.QUESTION)])
+        def asking(question):
+            return plan.Plan([plan.Module(
+                "alarm", "docs/modules/alarm.md", asks,
+                "## 7. Open questions\n\n" + question)])
+
+        after = asking(MAIL)
         self.assertEqual(land.unasked(before, after, self.DESIGN), [])
-        # With no question to block the build, or approved, it is not.
+        # With no question that blocks the build and names it, or
+        # approved, it is not.
+        for question in (base.QUESTION, MAIL.replace("`mail`", "mail"),
+                         MAIL.replace("build: yes", "build: no"),
+                         MAIL.replace("?\n", "?\n\nDecided: Yes, by a "
+                                      "helper, today.\n", 1)):
+            self.assertEqual(land.unasked(before, asking(question),
+                                          self.DESIGN), ["mail"], question)
         self.assertEqual(land.unasked(before, self.plan(alarm=asks),
                                       self.DESIGN), ["mail"])
         after.named["alarm"].state = "approved"

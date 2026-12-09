@@ -5,14 +5,14 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs.
 
-**The one next step:** Phase 2, its fourth step: `toolkit` 5. It
-builds `park`, `blocked`, `answer` and `take`, the rest of `next`,
-and the keeper's guard of D38. The first landing came on 9 December
-2026 (`trials` 3): four slices landed on `nisse-test` with no owner
-input after "Go". What it found, and which slice each finding is
-for, is in [`trials/first-landing.md`](../trials/first-landing.md):
-read its last table before building. When the slice has landed,
-replace this line with the next slice in the order given in §7.
+**The one next step:** Phase 2, its fifth step: `toolkit` 6. It
+builds `measure`, the flag, `review`, `report` and the medians, and
+completes `SCHEMA.md`. It also takes what `toolkit` 5 left, as that
+module's Built says. The first landing came on 9 December 2026
+(`trials` 3). What it asks of the slices after it is in the last
+table of [`trials/first-landing.md`](../trials/first-landing.md).
+When the slice has landed, replace this line with the next slice in
+the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 in Phase 2 or at the first real limit; S15's upload from a phone at

@@ -16,7 +16,7 @@ slices:
   - {id: 2, kind: build, title: "the run issue: run open and close, log", size: S, state: landed}
   - {id: 3, kind: build, title: "next and begin, for the plain path: start, land, wait, close", size: M, state: landed}
   - {id: 4, kind: build, title: "finish, land and done-checks, on GitHub's REST API", size: M, state: landed}
-  - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: todo, phase: 2}
+  - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: landed, phase: 2}
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: todo, phase: 2}
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
 ---
@@ -63,9 +63,9 @@ every later step.
 | `nisse begin <slice>` | helper | checks out the slice's branch, confirms the hooks are live, and prints the brief |
 | `nisse finish` | helper | the checks, the doc updates, the measurement, the commit and the push to the slice's pull request |
 | `nisse land <pr>` | keeper | proves the pull request is safe to merge and merges it |
-| `nisse park "<question>"` | helper | sets the module `parked` and pushes that docs-only change, with the question, to the slice's pull request |
-| `nisse blocked "<what>"` | helper | reports a broken task or environment to the run issue |
-| `nisse answer <module> <question> <choice>` | keeper, start, adapt | writes the owner's answer into the module doc, and sets `approved` when no blocking question is left |
+| `nisse park "<question>" "<answer>: <why>" … undo=<yes\|no>` | helper | pushes main with the module `parked`, the question and the index to the slice's pull request. The work in hand stays in the branch's history, out of what lands |
+| `nisse blocked "<what>"` | helper | keeps the work in hand on the branch and reports a broken task or environment to the run issue |
+| `nisse answer <module> <question> <choice>` | keeper, start, adapt, between runs | writes the owner's answer into the module doc, takes the module on when no blocking question is left, and waits on the branch `nisse/answers` in one pull request, landed with `--setup` |
 | `nisse log <event>` | keeper, helper; any of the owner's conversations, for `stop` | appends one entry to the run issue |
 | `nisse measure` | `finish`, the Stop hook | the slice's figures, from the helper's own record |
 | `nisse revert <run>` | keeper, on the owner's word | opens one pull request that reverses everything a run merged, newest first, and sets its slices back to `todo`. It lands through the same gate |
@@ -119,10 +119,11 @@ open pull requests, and prints exactly one action:
 | `send_back` | the pull request is red on its merits with attempts left, conflicts with `main`, or is green with a diff that `land` refuses. The reason and the failing lines are given |
 | `rerun` | a red run that passed locally and has not been rerun yet |
 | `wait` | the helper is working, a CI run is in progress, or usage is at a limit. A wake time is given |
-| `recover` | the helper is idle, stuck or failed and left no finished push, park or blocked report. A fresh helper continues on the pushed branch. After two recoveries the slice is deferred |
+| `recover` | the helper is idle, stuck or failed and left no finished push, park or blocked report. A fresh helper continues on the pushed branch |
+| `defer` | the slice has had its two tries beyond the first, each a `send_back` or a `recover`, or `finish` gave up on it. Its pull request stays open |
 | `review` | two slices in a row were flagged and the analyst has not looked since. The analyst's pass runs before anything else starts |
 | `start` | nothing is in flight, usage allows, and a slice is ready |
-| `close` | the run is over. The reason is given: the count of modules is reached and the designs ahead are written; the phase has ended; nothing is ready (with what is held, and by what); the run was switched off; a pull request went unchecked; the environment is broken |
+| `close` | the run is over. The reason is given: the count of modules is reached and the designs ahead are written; the phase has ended; nothing is ready (with what is held, and by what); the run was switched off; a pull request went unchecked; a parking cannot land; the environment is broken; main changed by a commit no landing made (D38) |
 
 A slice is ready when its module is not parked, has no deferred
 slice, is not left alone by the settings, and:
@@ -188,9 +189,9 @@ In order, stopping at the first failure:
    entry naming the pushed commit goes to the run issue.
 
 It counts failed attempts in a file outside the checkout, named for
-the session (F19, F20). At the third failure in a row
-of the same step it prints "stop: defer this slice" with the
-diagnosis to report. That limit is enforced here, not shown to the
+the session (F19, F20). At the third failure in a row of the same
+step it stops and has the helper report it with `nisse blocked`,
+which defers the slice. That limit is enforced here, not shown to the
 helper in advance (R22).
 
 ### `nisse land`
@@ -303,14 +304,12 @@ CI and adapt knows which version a project has.
 
 ### What waits for the first landing (D30)
 
-Slices 1 to 4 build what one unattended landing needs. The rest
-follows it, in Phase 2: `park`, `blocked`, `answer` and `run take`;
-`next`'s `send_back`, `rerun`, `recover` and `review`, its fix
-slices from the queue, and its look over a `review: true` module
-that has no design slice; step 2 of `begin`; and steps 5 and 6 of
-`finish`. Until each is built, `next` answers `close` with the
-reason wherever it would have answered one of those four, and names
-which.
+Slices 1 to 4 build what one unattended landing needs, and slice 5
+what a run does when the work cannot land. Still to come: `review`,
+fix slices from the queue, the look over a `review: true` module
+that has no design slice, step 2 of `begin`, and steps 5 and 6 of
+`finish`. Until `review` is built, `next` answers `close` where it
+would have answered it, and names it.
 
 ## 3. Interface
 
@@ -381,6 +380,9 @@ when the last slice lands.
 21. WHEN a slice's diff changes its own module's list of slices
     beyond that slice's own state, `nisse land` SHALL refuse. Proved
     by `tests.test_landing.Land` and `tests.test_landing.NotItsOwn`.
+22. WHEN a parking's diff changes more than its module's state, its
+    open questions and the index, `nisse land` SHALL refuse. Proved
+    by `tests.test_parking.LandAParking`.
 
 Each is proved by unit tests against a fixture repository and
 recorded API responses. No model is needed to test the toolkit.
@@ -547,6 +549,33 @@ None.
     extra (D26).
 
   Sized M: about 1,290 lines of code, 2,170 of tests.
+- **Slice 5, 9 December 2026.** `park`, `blocked`, `answer`,
+  `run take`, and `next`'s `send_back`, `rerun`, `recover` and
+  `defer`. `SCHEMA.md` holds their forms. The build settled:
+  - `defer` is an action of its own. `recover` and `defer` carry
+    `interrupt` where the helper is `stuck`.
+  - One `send_back` and one `rerun` for a commit, and no `rerun` for
+    a merge with main that `land` made.
+  - A helper cut off by a limit that has lifted is recovered: S8's
+    fallback, applied.
+  - D38's guard: the `opened` entry names main, and a first-parent
+    commit since that no landing of the run made closes the run.
+  - A parking is main with the module `parked`, the question and the
+    index, with the work in hand as its first parent. It lands by
+    rules of its own, logged `parked`, not `landed`.
+  - `blocked` after `finish` gave up defers the slice. Any other
+    closes the run.
+  - `answer` refuses while a run is open. A question for an account
+    takes a yes or a no, and a no takes it out of `connectors`.
+  - From the first landing: the brief gives `choices`, a design
+    slice no done-check, and `check` on a slice's branch only notes
+    a stale index.
+  - Left for slice 6: fix slices, the look over a `review: true`
+    module, deferred states at `run close`, `status` naming the
+    helper in flight, and the cost of slices that did not land.
+    Whether a limit spends a try waits for S8.
+
+  Sized M: about 1,290 lines of code, 1,390 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

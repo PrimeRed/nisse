@@ -21,10 +21,13 @@ EVENTS = ["opened", "started", "pr", "flagged", "sent_back", "rerun",
           "landed", "deferred", "parked", "blocked", "recovered", "taken",
           "stop", "closed"]
 # The entries that only their own subcommand writes.
-OWN = {"opened": "run open", "pr": "finish", "taken": "run take",
-       "closed": "run close"}
-# What an entry must name. The rest of the list is fixed as it is built.
-NEEDS = {"started": ["slice", "session", "title"], "landed": ["slice"]}
+OWN = {"opened": "run open", "pr": "finish", "parked": "park",
+       "blocked": "blocked", "taken": "run take", "closed": "run close"}
+# What an entry must name.
+NEEDS = {"started": ["slice", "session", "title"], "landed": ["slice"],
+         "sent_back": ["slice", "commit"], "rerun": ["slice", "commit"],
+         "recovered": ["slice", "session", "title"],
+         "deferred": ["slice", "why"]}
 FIELD = "Give each field once, as `name=value`, in quotes when the value " \
         "has a space"
 FENCE = re.compile(r"^```json[ \t]*\n(.*?)\n```[ \t]*$", re.M | re.S)
@@ -232,12 +235,24 @@ def write(repo, number, entry):
         "body": f"{say(entry)}\n```json\n{json.dumps(entry)}\n```{SIGNED}"})
 
 
+def handed(body, keeper):
+    """A run's body with another keeper written in: the first fenced
+    block, and nothing else of it, changes."""
+    held = fenced(body)
+    text = plan.word(body).replace("\r\n", "\n")
+    if not held:
+        return text
+    return FENCE.sub(lambda _: "```json\n" + json.dumps(
+        dict(held, keeper=keeper), indent=1) + "\n```", text, count=1)
+
+
 def entry(event, pairs, project):
     """The entry `nisse log` was asked for, and what is wrong with the
     asking: a list of (rule, fix)."""
     if event not in EVENTS or event in OWN:
-        rule = (f"an `{event}` entry is written by `nisse {OWN[event]}`, "
-                "and by nothing else" if event in OWN else
+        rule = (f"{'an' if event[:1] in 'aeiou' else 'a'} `{event}` entry "
+                f"is written by `nisse {OWN[event]}`, and by nothing else"
+                if event in OWN else
                 f"`{plan.clean(event)}` is no event of a run" if event else
                 "it was not told which event to log")
         return None, [(rule, "Log one of " + ", ".join(

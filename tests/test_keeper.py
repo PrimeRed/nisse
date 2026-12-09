@@ -33,13 +33,15 @@ TO_COME = {"limit"}
 # The session's own tools that a wake cannot do without.
 TOOLS = ("get_session", "create_session", "subscribe_pr_activity",
          "unsubscribe_pr_activity", "send_later", "delete_trigger",
-         "list_triggers", "list_sessions", "set_session_title")
+         "list_triggers", "list_sessions", "set_session_title",
+         "send_message", "interrupt_session")
 # Where `next` closes in place of an action this kit lacks, what the
 # keeper tells the owner the kit cannot do yet.
-INSTEAD = {"send_back": "send a red pull request back",
-           "rerun": "run a failed check again",
-           "recover": "replace a helper that stopped",
-           "review": r"have\s+the analyst look"}
+INSTEAD = {"review": r"have\s+the analyst look"}
+# What `next` answers, each with the entry the keeper logs for it.
+ACTIONS = {"start": "started", "land": "landed", "wait": None,
+           "close": None, "send_back": "sent_back", "rerun": "rerun",
+           "recover": "recovered", "defer": "deferred"}
 
 
 def rows(text, head):
@@ -130,13 +132,46 @@ class Skill(unittest.TestCase):
             self.assertNotIn(name, COMMAND.findall(self.body))
 
     def test_it_has_a_row_for_every_action_the_kit_answers(self):
-        # When `toolkit` 5 teaches `next` a new action, this says to
-        # give the keeper its row.
+        # When `next` learns a new action, this says to give the
+        # keeper its row.
         source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
         answers = set(re.findall(r'"action": "([a-z_]+)"', source))
-        self.assertEqual(answers, {"start", "land", "wait", "close"})
+        self.assertEqual(answers, set(ACTIONS))
         self.assertEqual(sorted(rows(self.body, "`action`")),
                          sorted(answers))
+
+    def test_each_action_is_logged_with_what_the_log_needs(self):
+        said = dict(zip(rows(self.body, "`action`"),
+                        cells(self.body, "`action`", 1)))
+        for action, event in ACTIONS.items():
+            with self.subTest(action):
+                lines = re.findall(r"`(tools/nisse/nisse log [^`]+)`",
+                                   said[action])
+                if not event:
+                    self.assertEqual(lines, [])
+                    continue
+                line, = lines
+                self.assertTrue(line.startswith(
+                    f"tools/nisse/nisse log {event} "), line)
+                named = re.findall(r"([a-z_]+)=", line)
+                self.assertEqual(named[:len(run.NEEDS[event])],
+                                 run.NEEDS[event])
+                if event != "landed":
+                    self.assertEqual(named, run.NEEDS[event])
+
+    def test_a_helper_that_waits_on_nobody_is_interrupted_first(self):
+        said = dict(zip(rows(self.body, "`action`"),
+                        cells(self.body, "`action`", 1)))
+        source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
+        self.assertIn('{"interrupt": session}', source)
+        for action in ("recover", "defer"):
+            self.assertTrue(said[action].startswith(
+                "Where it carries `interrupt`, first `interrupt_session`"),
+                action)
+        for action in ("start", "send_back", "recover"):
+            self.assertIn(f"set the check-in {decide.CHECK_IN} minutes "
+                          "ahead", said[action].replace("Set", "set"),
+                          action)
 
     def test_it_gives_next_the_three_things_it_asks_for(self):
         line, = re.findall(r"`(tools/nisse/nisse next [^`]+)`", self.body)
