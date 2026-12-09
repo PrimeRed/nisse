@@ -3364,9 +3364,11 @@ class Decide(unittest.TestCase):
         self.assertEqual(said, {"action": "land", "slice": "a-1", "pr": 12,
                                 "commit": head, "parks": "a"})
         self.assertEqual(self.seen.asked[-1], "refused 12 a-1 as a parking")
+        # Red, it is run again once, as other work is.
+        self.assertEqual(self.decide(self.TWO, aloft, "idle", seen=Seen(
+            pull(), [RED], reruns=[RERUN]))["action"], "rerun")
         for seen, why in (
-                (Seen(pull(), [RED], reruns=[RERUN]), "failed its checks "
-                 "(checks)"),
+                (Seen(pull(), [RED]), "failed its checks (checks)"),
                 (Seen(pull(), [GREEN], conflicts=True), "conflicts with "
                  "main"),
                 (Seen(pull(), [GREEN], rules=["it changes more"]), "is "
