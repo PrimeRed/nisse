@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tools/nisse/nisse:*)",
+      "Bash(git:*)",
+      "Bash(gh api:*)"
+    ]
+  }
+}

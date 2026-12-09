@@ -528,9 +528,9 @@ None.
     request the run was for, so a helper that opens a second pull
     request of its own could put the two step names on the commit.
     Spike S17 weighs that with the rest (D36).
-  - Whether a session loads `.claude/`, `CLAUDE.md`,
-    `CLAUDE.local.md` or `.mcp.json` from a folder further down has
-    not been tried. They are protected there too.
+  - A session loads a skill from a `.claude/` folder further down
+    (F1). Whether it loads `CLAUDE.md`, `CLAUDE.local.md` or
+    `.mcp.json` from one has not been tried. All are protected there.
   - A changed path counts for the module that owns it on the branch
     and for the one that owned it where the branch left main. So a
     branch cannot take a file out of its module's done-check by

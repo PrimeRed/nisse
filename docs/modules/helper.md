@@ -1,6 +1,6 @@
 ---
 module: helper
-state: approved
+state: building
 approved: 2026-12-07
 kind: kit
 phase: 2
@@ -12,7 +12,7 @@ connectors: []
 done_check: python3 -m unittest tests.test_hooks
 review: false
 slices:
-  - {id: 1, kind: build, title: "the helper skill and the reviewer", size: S, state: todo}
+  - {id: 1, kind: build, title: "the helper skill and the reviewer", size: S, state: landed}
   - {id: 2, kind: build, title: "the hooks, with tests", size: S, state: todo}
   - {id: 3, kind: build, title: "screenshots through the project's command", size: S, state: todo, phase: 5}
 ---
@@ -124,8 +124,9 @@ The run's "May do" setting uses the same six words.
 ### The review (D9)
 
 Before `nisse finish`, the helper calls the kit's reviewer once. The
-reviewer is a subagent with a fresh context and read-only tools. It
-gets the diff, the module doc and `docs/RULES.md`, and returns:
+reviewer is a subagent with a fresh context and read-only tools, on
+the run's own model. It gets the diff, the module doc and
+`docs/RULES.md`, and returns:
 
 1. any acceptance line the diff does not meet;
 2. any rule broken;
@@ -212,8 +213,14 @@ with no pull request, and `nisse next` answers `recover`.
 
 In the project's repository:
 
-- `.claude/skills/nisse-helper/SKILL.md`
-- `.claude/agents/nisse-reviewer.md`
+- `.claude/skills/nisse-helper/SKILL.md`. A helper opens it by its
+  description, which calls a helper what its first message calls it.
+- `.claude/agents/nisse-reviewer.md`. The helper gives it the slice,
+  the path of a file that holds the slice's diff against main, and
+  the connected accounts the slice may use. Its answer opens with
+  the line `Findings: <n>`. Each finding is numbered and says its
+  rating (high, medium or low), whether it is about an acceptance
+  line, a rule or correctness, and its file and line.
 - `.claude/settings.json`: the SessionStart, Stop and SubagentStop
   hooks, and the list of commands a helper may run without being
   asked: the kit's own, git, and GitHub's REST API (F1, S7)
@@ -261,6 +268,10 @@ In the project's repository:
   [`../PLATFORM.md`](../PLATFORM.md) F7.
 - Guards current models no longer need:
   [`../RESEARCH.md`](../RESEARCH.md) R17.
+- What a subagent is given and what it shares with its conversation:
+  [`../PLATFORM.md`](../PLATFORM.md) F3.
+- The shape the three files are held to:
+  [`test_hooks.py`](../../tests/test_hooks.py).
 
 ## 7. Open questions
 
@@ -268,4 +279,41 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Slice 1, 9 December 2026.** The skill, the reviewer, and the
+  list of commands a helper runs unasked, under `kit/.claude/`. The
+  build settled:
+  - The list is built here, in `.claude/settings.json`: the first
+    landing comes before the hooks and needs it (S7). It holds three
+    rules: the kit's command, git and `gh api`. Slice 2 adds the
+    hooks to the same file. S17 is tried with the list in place.
+  - A reviewer with read-only tools cannot ask git for the diff. So
+    the helper writes it to a file outside the checkout, new files
+    included, and names the file in the call. The skill gives the
+    command.
+  - The reviewer's answer has the fixed form under Interface, for
+    slice 2's hook and for `finish` to read. Its `high` is the
+    rating that D24's mark asks about.
+  - The skill adds two things to the design's list. A helper merges
+    nothing and opens no pull request of its own, as Purpose has
+    it. And `finish` commits everything in the checkout that git
+    does not ignore, so scratch files stay outside it.
+  - The skill says nothing of the flag's five lines or of the stop
+    at three failures. `finish` says each when it happens
+    (principle 7).
+  - `tests/test_hooks.py`, the done-check, holds the shape of the
+    three files, in 23 tests: what Claude Code reads of each, the
+    four commands, and the words the description shares with the
+    first message. The hooks' tests join them in slice 2.
+  - Whether a helper opens the skill unasked is the first landing's
+    to show (`trials` 3). If it does not, S1's fallback stands.
+  - A session in the nisse's own repository loads this skill once
+    it works on a file under `kit/` (F1). Its description keeps it
+    to helpers.
+  - Left for `toolkit` 5: `park` and `blocked`, which the skill
+    names and the kit does not have yet. And the brief does not say
+    whether the run decides choices about what the user sees, so
+    until it does a helper parks every one.
+  - Left for `adapt`: a project that has a `.claude/settings.json`
+    of its own.
+
+  Sized S: about 210 lines of prose and settings, 180 of tests.

@@ -74,6 +74,9 @@ None.
 NO_RUN = ("Run:  none. No GitHub repository is this folder's origin, so no "
           "run can be open here.")
 
+# How many files the kit has, by its own list.
+FILES = len((TOOLS / "MANIFEST").read_text(encoding="utf-8").splitlines())
+
 # The one open defect in Tally's queue, whole and on one line.
 DEFECT = ("store: a count written as `3.0` is refused, though it is a whole "
           "number.")
@@ -485,7 +488,7 @@ class Kit(Installed):
         self.write(".claude/skills/tally/SKILL.md", "The project's own.\n")
         self.write(".claude/skills/nisse-helper/SKILL.md", "Upgraded.\n")
         self.assertEqual(self.nisse("manifest"),
-                         ["tools/nisse/MANIFEST: written, 15 files"])
+                         [f"tools/nisse/MANIFEST: written, {FILES} files"])
         listed = (self.root / "tools/nisse/MANIFEST").read_text()
         self.assertIn("  .claude/skills/nisse-helper/SKILL.md\n", listed)
         self.assertNotIn("tally", listed)
@@ -510,16 +513,18 @@ class Kit(Installed):
             "Run `kit/tools/nisse/nisse manifest` and commit "
             "kit/tools/nisse/MANIFEST")
         self.assertEqual(self.nisse("manifest", command=command),
-                         ["tools/nisse/MANIFEST: written, 14 files"])
+                         [f"tools/nisse/MANIFEST: written, {FILES} files"])
         self.assertIn("kit: ok, version 0.1.0",
                       self.nisse("check", command=command))
 
     def test_the_list_is_written_once_and_is_one_sha256sum_reads(self):
         self.assertEqual(self.nisse("manifest"),
-                         ["tools/nisse/MANIFEST: already right, 14 files"])
+                         [f"tools/nisse/MANIFEST: already right, {FILES} "
+                          "files"])
         self.assertEqual(
             json.loads(self.nisse("manifest", "--json")[0]),
-            {"file": "tools/nisse/MANIFEST", "written": False, "files": 14})
+            {"file": "tools/nisse/MANIFEST", "written": False,
+             "files": FILES})
         if shutil.which("sha256sum"):
             run = subprocess.run(
                 ["sha256sum", "--check", "--quiet", "tools/nisse/MANIFEST"],
@@ -917,16 +922,16 @@ class OnGitHub(Installed):
         held = json.loads(self.gh.read_text())
         return held.get(what, []) if what == "calls" else held[what]
 
-    def a_run(self, number=7, state="open", entries=(), **more):
-        """A run issue on GitHub, with its entries."""
-        issue = {"number": number, "title": "Tally: nisse run",
-                 "state": state, "labels": ["nisse-run"], "body": body(),
-                 "created_at": "2026-12-08T08:00:00Z",
     def closed(self, number):
         """The day GitHub closed an issue, as it tells it."""
         return next(one["closed_at"][:10] for one in self.held("issues")
                     if one["number"] == number)
 
+    def a_run(self, number=7, state="open", entries=(), **more):
+        """A run issue on GitHub, with its entries."""
+        issue = {"number": number, "title": "Tally: nisse run",
+                 "state": state, "labels": ["nisse-run"], "body": body(),
+                 "created_at": "2026-12-08T08:00:00Z",
                  "closed_at": "2026-12-08T17:20:57Z" if state == "closed"
                  else None, **more}
         held = json.loads(self.gh.read_text())
