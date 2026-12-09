@@ -403,9 +403,11 @@ Before the details it asks whether the helper is guarded: that
 `.claude/settings.json` names the kit's three hooks and their
 scripts are there, that the session-start hook ran in this session,
 and that the project's quick check can start, which a command the
-shell ends with 126 or 127 cannot. Where one is not so, it stops
-with exit code 2, and `fix` says to report it with `nisse blocked`:
-the environment is broken, and only the owner can put it right.
+shell ends with 126 or 127 cannot. A check still running after a
+minute has started, and is stopped there. Where one is not so, it
+stops with exit code 2, and `fix` says to report it with `nisse
+blocked`: the environment is broken, and only the owner can put it
+right.
 
 ```json
 {"slice": "history-1", "module": "history", "kind": "design",
@@ -480,8 +482,8 @@ entry.
 modules this call marked to be looked over. `reviewed` counts the
 reviews of this slice in this session, and gives the findings the
 newest of them counted; it is null for a garden slice. `checks`
-holds the quick
-check, the full check and the done-check, in that order. `exit` is
+holds the quick check, the full check and the done-check, in that
+order. `exit` is
 null for one that was not run: the project names none, the
 done-check is a trial's (`trial:<name>`), or the slice is a design
 slice, which builds nothing for a done-check to prove. `pushed` is

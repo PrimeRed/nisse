@@ -28,6 +28,7 @@ SETTINGS = KIT / ".claude" / "settings.json"
 sys.dont_write_bytecode = True      # These tests leave no bytecode.
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(REPO / "tests"))
+import cli  # noqa: E402
 import decide  # noqa: E402
 import test_landing as landing  # noqa: E402
 import test_toolkit as base  # noqa: E402
@@ -240,9 +241,13 @@ class Reviewer(unittest.TestCase):
     def test_it_is_told_the_runs_setting_for_choices(self):
         said = " ".join(self.body.split())
         self.assertIn("the run's setting for choices about what a person "
-                      "sees (`park` or `decide`)", said)
+                      "sees, as the brief's `Choices` line says it", said)
         self.assertIn("a choice about what a person sees taken and logged, "
-                      "where the setting is `park` or was not given", said)
+                      "where the run parks such a choice or the setting was "
+                      "not given", said)
+        # The brief's line says which, in words the reviewer can match.
+        self.assertTrue(cli.CHOICES["park"].startswith(
+            "this run parks a choice about what the user sees"))
 
     def test_its_line_is_the_sources_and_not_the_diffs(self):
         self.assertIn("the line of the file as the checkout has it, never a "
@@ -292,10 +297,15 @@ class Settings(unittest.TestCase):
                   for event, group in self.settings["hooks"].items()}
         self.assertEqual(limits, {"SessionStart": 600, "Stop": 120,
                                   "SubagentStop": 60})
-        # The setup is stopped before the hook is, so that it says so.
-        setup = int(re.search(r"^LIMIT = (\d+)", (
-            TOOLS / "hooks" / "session_start.py").read_text(), re.M)[1])
-        self.assertLess(setup, limits["SessionStart"] - 30)
+        # Each part has a time of its own, which ends before the hook's,
+        # so that it says what took too long and the rest still counts.
+        def seconds(script, name):
+            return int(re.search(rf"^{name} = (\d+)", (
+                TOOLS / "hooks" / script).read_text(), re.M)[1])
+        self.assertLess(seconds("session_start.py", "STATUS")
+                        + seconds("session_start.py", "LIMIT"),
+                        limits["SessionStart"] - 10)
+        self.assertLess(seconds("stop.py", "MEASURED"), limits["Stop"] - 30)
 
     def test_every_hook_script_is_on_the_kits_list(self):
         listed = (TOOLS / "MANIFEST").read_text(encoding="utf-8")
@@ -306,9 +316,9 @@ class Settings(unittest.TestCase):
         self.assertTrue(SETTINGS.read_text(encoding="utf-8").endswith("}\n"))
 
 
-UNFINISHED = ("nisse: you may not end your turn yet: `tools/nisse/nisse "
-              "finish` has not pushed the slice commands-1, and it is not "
-              "parked or reported blocked. Finish it with `tools/nisse/nisse "
+UNFINISHED = ("nisse: you may not end your turn yet: the slice commands-1 "
+              "is not finished, parked or reported blocked. Finish it with "
+              "`tools/nisse/nisse "
               "finish`. A choice that is the owner's is parked with "
               "`tools/nisse/nisse park`, and a task or an environment that "
               "is broken is reported with `tools/nisse/nisse blocked`. Then "
@@ -339,6 +349,23 @@ class Stop(landing.OnASlice):
         # Run again, as the platform may, it says the same.
         self.assertIsNone(self.stop())
 
+    def test_a_finish_cut_short_after_its_push_is_held(self):
+        """1. Pushed, with no `pr` entry for the keeper: not finished."""
+        self.github(refuse={"POST /issues/7/comments": [502, "Bad Gateway"]})
+        self.finish(code=3)
+        self.assertEqual(self.at("HEAD", self.work), self.head())
+        self.assertEqual(self.stop(), {"decision": "block",
+                                       "reason": UNFINISHED})
+        self.github(refuse={})
+        self.finish()
+        self.assertIsNone(self.stop(active=True))
+
+    def test_a_module_doc_the_helper_broke_does_not_lift_the_guard(self):
+        """1. Main's docs name the slice, whatever the branch's say."""
+        self.swap("docs/modules/commands.md", "\nslices:\n", "\nslices: [\n")
+        self.assertEqual(self.stop(), {"decision": "block",
+                                       "reason": UNFINISHED})
+
     def test_work_made_after_the_push_is_held_until_it_is_pushed(self):
         """1. Work that is not pushed: held."""
         self.finish()
@@ -361,6 +388,18 @@ class Stop(landing.OnASlice):
                     "Yes (recommended): a person sees it took",
                     "No: the shell's habit", "undo=yes")
         self.assertIsNone(self.stop())
+
+    def test_a_park_cut_short_after_its_push_is_held(self):
+        asked = ("park", "Should `add` print the new count?",
+                 "Yes (recommended): a person sees it took",
+                 "No: the shell's habit", "undo=yes")
+        self.github(refuse={"POST /issues/7/comments": [502, "Bad Gateway"]})
+        self.helper(*asked, code=3)
+        self.assertEqual(self.stop(), {"decision": "block",
+                                       "reason": UNFINISHED})
+        self.github(refuse={})
+        self.helper(*asked)
+        self.assertIsNone(self.stop(active=True))
 
     def test_a_slice_reported_blocked_may_end(self):
         self.helper("blocked", "CI will not start")
@@ -521,6 +560,20 @@ class Review(landing.OnASlice):
             self.work / "docs/modules/commands.md").read_text())
         return said
 
+    def test_an_answer_not_in_the_reviewers_form_is_no_review(self):
+        """4. An empty answer, or one with no line `Findings: <n>`, is
+        none: a reviewer that ended on a fault reviewed nothing."""
+        for answer in ("", "Looks fine to me."):
+            self.reviewed(self.work, "session_h1", answer=answer)
+            self.refused("the newest review reviewed nothing: its answer has "
+                         "no line in the reviewer's form, neither `Findings: "
+                         "<n>` nor `No review:`", "Write the slice's whole "
+                         "diff")
+        # A line of its own before the form is let pass.
+        self.reviewed(self.work, "session_h1",
+                      answer="I read the diff.\n\n**Findings: 0**")
+        self.assertEqual(self.told()["reviewed"], {"runs": 3, "findings": 0})
+
     def test_with_no_review_finish_refuses(self):
         """4. No review record."""
         self.refused("no review of this slice is recorded in this session",
@@ -587,7 +640,7 @@ class Review(landing.OnASlice):
             "subagent_stop", self.work, "session_h1",
             hook_event_name="SubagentStop", agent_type="nisse-reviewer",
             agent_id="a7", last_assistant_message=REVIEWED,
-            agent_transcript_path="/nowhere"), (1, "") if False else (0, ""))
+            agent_transcript_path="/nowhere"), (0, ""))
         kept, = json.loads((self.scratch / "nisse-session_h1"
                             / "review.json").read_text())
         self.assertEqual(kept["paths"], [])         # No diff was written.
@@ -619,3 +672,18 @@ class Review(landing.OnASlice):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Garden(landing.OnASlice):
+    """4. A garden slice is not reviewed (D9): `finish` asks for none."""
+
+    reviewing = False
+
+    def ground(self):
+        self.on_main(("docs/modules/commands.md", "{id: 1, kind: build,",
+                      "{id: 1, kind: garden,"))
+
+    def test_it_finishes_with_no_review(self):
+        said = self.told()
+        self.assertEqual((said["reviewed"], said["pushed"]), (None, True))
+        self.assertNotIn("## The review", self.pull()["body"])

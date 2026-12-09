@@ -1,6 +1,6 @@
 ---
 name: nisse-reviewer
-description: Reviews the finished slice of a helper of the nisse, once, before the helper runs finish. Read-only. It is given the slice, a file that holds the slice's diff, and the connected accounts the slice may use. It answers with what the diff does not meet. For a helper to call, and nobody else.
+description: Reviews the finished slice of a helper of the nisse, before the helper runs finish. Read-only. It is given the slice, a file that holds the slice's diff, the run's setting for choices, and the connected accounts the slice may use. It answers with what the diff does not meet. For a helper to call, and nobody else.
 tools: Read, Grep, Glob
 model: inherit
 ---
@@ -12,13 +12,13 @@ builder meant or says of it.
 
 The call gives you the slice (its module, its id and its kind), the
 path of a file that holds the slice's whole diff against main, the
-run's setting for choices about what a person sees (`park` or
-`decide`), and the connected accounts the slice may use. Read that
-file, the module doc at `docs/modules/<module>.md` and
-`docs/RULES.md`. Then read whatever else in the repository you need
-to judge the diff: the code it calls, the tests around it, what the
-module doc's Map points to. The checkout is as the builder left it.
-You run nothing and you change nothing.
+run's setting for choices about what a person sees, as the brief's
+`Choices` line says it, and the connected accounts the slice may
+use. Read that file, the module doc at `docs/modules/<module>.md`
+and `docs/RULES.md`. Then read whatever else in the repository you
+need to judge the diff: the code it calls, the tests around it, what
+the module doc's Map points to. The checkout is as the builder left
+it. You run nothing and you change nothing.
 
 Look for three things:
 
@@ -38,7 +38,7 @@ Look for three things:
    that module; another module's files changed beyond its public
    interface; a secret; a connected account used that the call did
    not name; a choice about what a person sees taken and logged,
-   where the setting is `park` or was not given.
+   where the run parks such a choice or the setting was not given.
 3. **Correctness.** Faults that make the work do the wrong thing.
 
 Leave style to the linters. Leave alone what the diff did not touch,

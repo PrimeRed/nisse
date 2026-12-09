@@ -29,6 +29,7 @@ import plan  # noqa: E402
 import repo  # noqa: E402
 
 LIMIT = 8               # Blocks in a row, at most (F2).
+MEASURED = 60           # Seconds for the figures: the hook has 120.
 STOPS = "stops.json"    # The blocks so far, in the session's folder.
 FINISH = "`tools/nisse/nisse finish`"
 ENDS = (f"Finish it with {FINISH}. A choice that is the owner's is parked "
@@ -45,8 +46,8 @@ def unfinished(root, asked):
     if word in ("parked", "blocked", "nothing"):
         return None
     if word != "finished":
-        return (f"{FINISH} has not pushed the slice {asked}, and it is not "
-                "parked or reported blocked", ENDS)
+        return (f"the slice {asked} is not finished, parked or reported "
+                "blocked", ENDS)
     head = repo.sha(root, "HEAD")
     if head != said.get("commit"):
         return (f"this checkout is at {head[:7]}, and {FINISH} pushed "
@@ -62,15 +63,9 @@ def unfinished(root, asked):
 
 def main():
     data, root = cli.hooked(sys.stdin.read())
-    _, asked = cli.own(root)
-    if not asked or not plan.read(root).slice(asked):
+    asked = cli.guarded(root)
+    if not asked:
         return 0
-    record = data.get("transcript_path")
-    try:        # The figures, on every stop, whatever comes of them.
-        cli.measure_(root, ["--record", record] if isinstance(
-            record, str) and record else [])
-    except Exception:
-        pass
     try:
         why = unfinished(root, asked)
     except Exception:   # A fault of the hook's own never holds a turn.
@@ -79,13 +74,21 @@ def main():
     blocks = held.get("blocks", 0) if held.get("slice") == asked else 0
     if data.get("stop_hook_active") is False or not isinstance(blocks, int):
         blocks = 0      # A stop of a turn of its own: a new count.
-    if why and blocks < LIMIT:
-        cli.keep_json(STOPS, {"slice": asked, "blocks": blocks + 1})
+    blocks = blocks + 1 if why and blocks < LIMIT else 0
+    cli.keep_json(STOPS, {"slice": asked, "blocks": blocks})
+    # The figures, on every stop, after the decision and in the time
+    # the hook can spare, so that a slow GitHub cannot cost the decision.
+    record = data.get("transcript_path")
+    try:
+        cli.bounded(MEASURED, lambda: cli.measure_(root, [
+            "--record", record] if isinstance(record, str) and record
+            else []), "the figures took too long")
+    except Exception:
+        pass
+    if blocks:
         rule, fix = why
         print(json.dumps({"decision": "block", "reason": plan.clean(
             f"nisse: you may not end your turn yet: {rule}. {fix}.")}))
-        return 0
-    cli.keep_json(STOPS, {"slice": asked, "blocks": 0})
     return 0
 
 

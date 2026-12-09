@@ -133,12 +133,12 @@ the run's own model. It gets the diff, the module doc and
 3. problems of correctness, ranked by severity. Style is left to the
    linters.
 
-The helper fixes what is real. One more review is allowed after
-fixes. A hook records that the reviewer ran, and on which diff, and
-`nisse finish` requires that record and puts the review in the pull
-request. A record counts while its diff had every file the work now
-changes: fixes to those files need no other review, and a file added
-after it does.
+The helper fixes what is real, and may call the reviewer once more
+after fixes. A hook records that the reviewer ran, and on which diff,
+and `nisse finish` requires that record and puts the review in the
+pull request. A record counts while its diff had every file the work
+now changes: fixes to those files need no other review. A file added
+after the last review needs one more, which `finish` asks for.
 
 The review is a quality aid, not a gate. A helper set on cheating
 could get round it. The gates are the ones a helper cannot reach: CI
@@ -194,7 +194,9 @@ helper by any other road.
 
 A Stop hook blocks the helper from ending its turn unless one of
 these is true: `nisse finish` has pushed and nothing is unpushed
-since; the slice is parked; `nisse blocked` has been called. It
+since; the slice is parked; `nisse blocked` has been called; a
+subcommand found nothing here for the helper to do, as for a slice
+that has landed already. It
 gives up after the platform's limit of eight blocks in a row (F2).
 On every stop it also runs `nisse measure`, so a helper that ends
 badly still leaves its figures.
@@ -218,8 +220,9 @@ In the project's repository:
 - `.claude/skills/nisse-helper/SKILL.md`. A helper opens it by its
   description, which calls a helper what its first message calls it.
 - `.claude/agents/nisse-reviewer.md`. The helper gives it the slice,
-  the path of a file that holds the slice's diff against main, and
-  the connected accounts the slice may use. Its answer opens with
+  the path of a file that holds the slice's diff against main, the
+  run's setting for choices, and the connected accounts the slice
+  may use. Its answer opens with
   the line `Findings: <n>`. Each finding is numbered and says its
   rating (high, medium or low), whether it is about an acceptance
   line, a rule or correctness, and its file and line. An answer
@@ -248,7 +251,7 @@ In the project's repository:
    land a slice whose pull request is green on its first CI run.
 
 1–5 are proved by unit tests: 1 and 2 by `tests.test_hooks.Stop`,
-3 by its `SessionStart`, 4 by its `Review`, and 5 by
+3 by its `SessionStart`, 4 by its `Review` and `Garden`, and 5 by
 `tests.test_measure.Flagged`. 6 is proved by the Phase 2 trial.
 
 ## 5. Decisions
@@ -343,25 +346,32 @@ None.
   - Each hook is a script of the kit, run with `python3 -B` from the
     project's folder. It loads the kit's own code, as the command
     does, and a fault of its own never holds a turn. Their time
-    limits are 600, 120 and 60 seconds; the setup is given 540.
+    limits are 600, 120 and 60 seconds. Within them the setup has
+    540, the state 45, and the Stop hook's figures 60, taken after
+    its decision: a slow GitHub costs neither.
   - `begin`, `finish`, `park` and `blocked` leave the Stop hook one
     word in the session's folder: `finished` with the commit pushed,
     `parked`, `blocked`, or `nothing` where a subcommand found
     nothing for the helper to do. The hook lets a turn end on any of
     these but `finished`, and on that one while the checkout is at
-    that commit with nothing uncommitted. Its count of blocks starts
-    again with each turn. Its run of `measure` never blocks.
+    that commit with nothing uncommitted. `finish` and `park` leave
+    theirs only once the log has its entry, which is what the keeper
+    reads. The count of blocks starts again with each turn.
+  - The hooks take the slice from main's docs as well as the
+    branch's, so a module doc the helper broke lifts no guard.
   - The session-start hook runs the setup once a session: a resume
     prints the state again but does not repeat a setup that passed.
   - The SubagentStop hook keeps only the kit's reviewer's answers:
     the diff's checksum and files, as git reads them, and the
-    findings. `finish` reads the files the work changes before it
-    writes the docs. A renamed file counts under its new name.
+    findings. Only an answer with a line `Findings: <n>` reviewed
+    anything: an empty one, from a reviewer that failed, did not.
+    `finish` reads the files the work changes before it writes the
+    docs. A renamed file counts under its new name.
   - `begin` asks that the settings name each hook with its script
     there, that the session-start hook ran, and that the quick check
-    starts: it runs it once, and an exit of 126 or 127 means it
-    cannot. Each is an environment only the owner can put right, so
-    the fix is `nisse blocked`.
+    starts: it runs it for at most a minute, and an exit of 126 or
+    127 means it cannot. Each is an environment only the owner can
+    put right, so the fix is `nisse blocked`.
   - From the first landing: the reviewer is told the run's setting
     for choices and gives the checkout's line numbers; the skill
     says which front matter a slice may change, and that the
@@ -370,8 +380,8 @@ None.
     them. The sessions that built them had two repositories, which
     load none (F1), so the Phase 2 trial (`trials` 4) is their first
     real run.
-  - `tests/test_hooks.py` holds 61 tests. The toolkit's tests start
+  - `tests/test_hooks.py` holds 66 tests. The toolkit's tests start
     each helper's hooks and review its work before `finish`.
 
-  Sized S: about 600 lines of code, 160 of prose and settings, 520
+  Sized S: about 650 lines of code, 160 of prose and settings, 600
   of tests.

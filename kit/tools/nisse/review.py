@@ -97,14 +97,23 @@ def answered(path):
     return ""
 
 
+FORM = re.compile(r"[#*\s]*(?:Findings: (\d+)|(No review:.*?))[*.\s]*")
+
+
+def form(answer):
+    """The answer's first line in the reviewer's form: `Findings: <n>`,
+    or `No review:` and why. A line of its own before it is let pass."""
+    return next((found for found in map(FORM.fullmatch, str(
+        answer).splitlines()) if found), None)
+
+
 def findings(answer):
-    """Whether the answer reviewed anything, and the count of findings
-    its first line gives: None where that line is not in the form."""
-    first = next((line.strip() for line in answer.splitlines()
-                  if line.strip()), "")
-    count = re.fullmatch(r"Findings: (\d+)", first)
-    return not first.startswith("No review:"), \
-        int(count[1]) if count else None
+    """Whether the answer reviewed anything, and the count of its
+    findings. An answer with no line in the reviewer's form, an empty
+    one among them, reviewed nothing."""
+    found = form(answer)
+    return bool(found and found[1]), int(found[1]) \
+        if found and found[1] else None
 
 
 def read(folder, name):
@@ -165,12 +174,13 @@ def wanted(reviews, now):
                  "kit's reviewer, before it is finished", WRITE)]
     newest = reviews[-1]
     if not newest.get("reviewed") or not newest.get("paths"):
-        why = next((line.strip() for line in str(newest.get(
-            "answer", "")).splitlines() if line.strip()), "")
-        return [("the newest review reviewed nothing: " + (
-            why if not newest.get("reviewed") else "the diff's file "
-            f"{DIFF} was missing or empty, or no diff git can read"),
-            WRITE)]
+        found = form(newest.get("answer", ""))
+        why = (found[2] if found and found[2] else "its answer has no line "
+               "in the reviewer's form, neither `Findings: <n>` nor `No "
+               "review:`") if not newest.get("reviewed") else (
+            f"the diff's file {DIFF} was missing or empty, or no diff git "
+            "can read")
+        return [("the newest review reviewed nothing: " + why, WRITE)]
     unseen = sorted(set(now or []) - set(newest["paths"]))
     if unseen:
         more = f" and {len(unseen) - 3} more" if len(unseen) > 3 else ""

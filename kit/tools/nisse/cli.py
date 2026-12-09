@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from datetime import datetime, timezone
@@ -122,6 +123,43 @@ def ending(asked):
     """How a helper's subcommand last left this slice, or nothing."""
     said = kept(ENDED)
     return said if said.get("slice") == asked else {}
+
+
+def guarded(root):
+    """The slice a helper's hooks guard: the one its branch names, where
+    main's docs or the checkout's have it. Main's count, so a helper
+    that breaks its own module doc is still guarded. Nothing off a
+    slice's branch."""
+    _, asked = own(root)
+    for docs in (repo.At(root, f"origin/{repo.MAIN}"), root) if asked else ():
+        try:
+            if plan.read(docs).slice(asked):
+                return asked
+        except Exception:   # Docs that cannot be read name no slice.
+            continue
+    return ""
+
+
+def bounded(seconds, work, late):
+    """What `work()` gives within `seconds`: a hook's time is the
+    platform's to cut off, and GitHub can be slow. Past them it raises
+    `TimeoutError(late)`, and the work is dropped when the hook ends."""
+    said = []
+
+    def run():
+        try:
+            said.append((True, work()))
+        except Exception as error:
+            said.append((False, error))
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if not said:
+        raise TimeoutError(late)
+    done, value = said[0]
+    if not done:
+        raise value
+    return value
 
 
 def told(file, rule, fix):
@@ -1015,6 +1053,9 @@ def unhooked(root):
     return found
 
 
+STARTS = 60     # Seconds `begin` gives the quick check to show it starts.
+
+
 def unstarted(root):
     """Whether the project's quick check cannot start here at all: a
     command the shell cannot find or run is a broken environment,
@@ -1026,7 +1067,8 @@ def unstarted(root):
         return ["the `quick_check` of docs/NISSE.md is not one command"]
     if not command:
         return []
-    result, _ = ran(root, command, "begin-quick-check")
+    # Started is enough: one still running after a minute has started.
+    result, _ = ran(root, command, "begin-quick-check", limit=STARTS)
     return [plan.clean(
         f"the quick check `{command}` cannot start here: the shell ended "
         f"it with {result['exit']}, as it does for a command it cannot "
@@ -1473,8 +1515,8 @@ def finish_(root, args=()):
     about.update(commit=head, pushed=pushed, state=state, review=review,
                  checks=shown(), reviewed=reviews.summed(held),
                  figures=figures, flagged=over)
-    ended(asked, "finished", head)
     if not issue:
+        ended(asked, "finished", head)
         rule = (f"{head[:7]} is pushed to pull request {pull['number']}, "
                 "and no run is open, so there is no log to write it to and "
                 "no keeper to land it")
@@ -1498,6 +1540,8 @@ def finish_(root, args=()):
         runs.write(name, issue["number"], {
             "event": "pr", "slice": asked, "pr": pull["number"],
             "commit": head, **({"figures": figures} if figures else {})})
+    # Only now is the slice finished, for the Stop hook too.
+    ended(asked, "finished", head)
     return 0, lines + [
         f"finish: {head[:7]} is " + ("pushed" if pushed else "on GitHub "
                                      "already") + f", in pull request "
@@ -2041,13 +2085,13 @@ def park(root, args):
     pushed = commit != there
     if pushed:
         repo.push(root, on)
-    ended(asked, "parked", commit)
     about.update(commit=commit, pushed=pushed, kept=kept if work else "")
     lines = [f"  Your work in hand is kept in the branch's history, as "
              f"{kept[:7]}. None of it is in what lands."] * work
     seen = runs.Issues(name, known(name))
     issue = seen.open()[0]
     if not issue:
+        ended(asked, "parked", commit)
         rule = (f"{commit[:7]} is pushed to pull request {pull['number']}, "
                 f"and parks `{one.module}`, and no run is open, so there is "
                 "no log to write it to and no keeper to land it")
@@ -2068,6 +2112,7 @@ def park(root, args):
             "commit": commit, "question": question,
             **({"kept": kept} if work else {}),
             **({"figures": figures} if figures else {})})
+    ended(asked, "parked", commit)
     return 0, [
         f"park: `{one.module}` is parked behind your question, as "
         f"{commit[:7]}, in pull request {pull['number']}, and "

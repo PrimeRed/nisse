@@ -21,7 +21,6 @@ sys.dont_write_bytecode = True
 runpy.run_path(str(Path(__file__).resolve().parents[1] / "nisse"),
                run_name="nisse")
 import cli  # noqa: E402
-import plan  # noqa: E402
 import review  # noqa: E402
 
 
@@ -29,8 +28,8 @@ def main():
     data, root = cli.hooked(sys.stdin.read())
     if data.get("agent_type") != review.REVIEWER:
         return 0
-    _, asked = cli.own(root)
-    if not asked or not plan.read(root).slice(asked):
+    asked = cli.guarded(root)
+    if not asked:
         return 0
     answer = data.get("last_assistant_message")
     if not isinstance(answer, str) or not answer.strip():

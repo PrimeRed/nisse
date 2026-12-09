@@ -28,6 +28,7 @@ import plan  # noqa: E402
 
 LONGEST = 9000          # Characters printed: the platform takes 10,000.
 LIMIT = 540             # Seconds the setup may take: the hook has 600.
+STATUS = 45             # Seconds for the state, which GitHub gives.
 SETUP = "setup.json"    # The setup's last run, in the session's folder.
 
 
@@ -58,7 +59,10 @@ def main():
         "source": str(data.get("source") or ""),
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     lines = []
-    for part in (lambda: cli.status(root)[1], lambda: setup(root)):
+    for part in (lambda: cli.bounded(STATUS, lambda: cli.status(root)[1], (
+            f"GitHub did not answer in {STATUS} s, so the state is not "
+            "shown. `tools/nisse/nisse status` gives it")),
+            lambda: setup(root)):
         try:
             lines += part()
         except Exception as error:      # The rest still runs.
