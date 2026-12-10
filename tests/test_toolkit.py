@@ -2299,6 +2299,19 @@ class Ready(unittest.TestCase):
                    slices=("design", "build"))), ["a 1"])
         self.assertEqual(self.waits("b"), "`a` is designed first")
 
+    def test_a_build_slice_waits_for_the_look_over_what_it_depends_on(
+            self):
+        """A module that another slice's work affected is looked over
+        before what depends on it is built (Phase 2 trial, run 2)."""
+        self.assertEqual(self.ready(
+            module("a", "built", order=1, review=True, slices=("build+",)),
+            module("b", "approved", order=2, depends=["a"])), ["a look"])
+        self.assertEqual(self.waits("b"),
+                         "`a` is looked over first (`review: true`)")
+        self.assertEqual(self.ready(
+            module("a", "built", order=1, slices=("build+",)),
+            module("b", "approved", order=2, depends=["a"])), ["b 1"])
+
     def test_once_its_design_has_landed_a_module_is_no_longer_looked_over(
             self):
         self.ready(module("a", "approved", review=True,

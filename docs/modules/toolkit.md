@@ -132,9 +132,10 @@ slice, is not left alone by the settings, and:
   the current phase or the next, and the modules it depends on are at
   least `designed`;
 - **build, pin, release:** its module is `approved` or `building`,
-  not marked `review: true`, and the modules it depends on are built
-  through the current phase: every slice of theirs whose phase is at
-  or before the current one has landed;
+  and neither it nor a module it depends on is marked `review:
+  true`. The modules it depends on are built through the current
+  phase: every slice of theirs whose phase is at or before the
+  current one has landed;
 - **fix:** a defect line from `docs/QUEUE.md` that the run's settings
   took in, for a module that is `building` or `built`;
 - **garden:** always.
