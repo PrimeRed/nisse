@@ -34,17 +34,17 @@ trouble was its own. Write in plain words, with no backticks, no
 quotes and no dollar sign (a sum is 4.10 dollars), each line under
 300 characters.
 
-## A ceiling every slice crosses
+## A ceiling most slices cross
 
-At a review and at the close, weigh the ceilings before the slices.
-A ceiling that most of the run's helpers passed, and more than the
-two a review is about, is the ceiling's fault and not the slices'.
-Each helper will have given a reason of its own: take none of them
-for the cause of that flag. Such a ceiling costs the run only its
-flags and these looks: it is no reason to close, and it calls for an
-`ask:` to set it nearer the median, with both figures. Weigh the
-slices only on what passes a ceiling that most of the run keeps
-under.
+At a review and at the close, weigh the ceilings before the slices. Take
+a ceiling that most of the run's helpers passed: its `over` is more than
+half its `of`, and at a review more than 2, the two slices under review.
+Where the helpers' reasons for passing it share one cause in the project
+or the process, that cause is what went wrong, and is weighed as any
+other. Where each gave a reason of its own, the ceiling is at fault and
+not the slices. Such a ceiling costs the run only its flags and these
+looks: it is no reason to close, and it calls for an `ask:` to set it
+nearer the median, with both figures.
 
 ## A review: two slices in a row were flagged
 

@@ -18,12 +18,14 @@ import repo
 
 HELPERS = ["none", "working", "idle", "stuck", "failed", "limit"]
 # Minutes from now to the wake a `wait` gives.
-CHECK_IN = 50       # Under a working helper: the keeper's check-in.
+CHECK_IN = 50       # Under a working helper, after the first check-in.
 FIRST = 15          # Under a helper new to its slice, the first check-in
                     # is this long after its `started` or `recovered`
-                    # entry (D41). A wake in the last minutes before it,
-                    # NEAR of them, stands in for it.
-NEAR = 2
+                    # entry (D41). A wake NEAR it, in the last minutes
+                    # before it, stands in for it: the keeper's
+                    # check-in is set before the entry is written, and
+                    # may fire up to a minute early.
+NEAR = 5
 CHECKS = 10         # While a pull request's checks run.
 UNCHECKED = 20      # A finished push with no check by then closes the run.
 LISTED = 5          # A pull request just opened is listed by then.
@@ -325,10 +327,12 @@ class Wake:
     def working(self, since, **about):
         """A working helper is waited for until 15 minutes after it
         began, and then 50 at a time (D41): a slice takes minutes, and
-        a lost event or a dead helper was waited on for up to 50."""
-        began = next((entry for entry in reversed(since)
-                      if entry["event"] in ("started", "recovered")), None)
-        left = self.left(began, FIRST) if began else 0
+        a lost event or a dead helper was waited on for up to 50. One
+        sent back since it began is no new helper."""
+        began = next((entry for entry in reversed(since) if entry["event"]
+                      in ("started", "recovered", "sent_back")), None)
+        left = self.left(began, FIRST) \
+            if began and began["event"] != "sent_back" else 0
         return self.wait(f"the helper of {about['slice']} is working",
                          math.ceil(left) if left > NEAR else CHECK_IN,
                          **about)

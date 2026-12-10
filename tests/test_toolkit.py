@@ -3078,8 +3078,9 @@ class Next(InARun):
             "yet", "commands-1"))
         self.assertIn(said["minutes"], (4, 5))
         said = self.next("working")
+        # Its helper began a moment ago: the first check-in (D41).
         self.assertEqual((said["action"], said["minutes"], said["pr"]),
-                         ("wait", 50, number))
+                         ("wait", 15, number))
 
     def test_a_log_that_says_the_run_closed_closes_it(self):
         self.opened()
@@ -3515,7 +3516,7 @@ class Decide(unittest.TestCase):
         """D41: a slice takes minutes, and a lost event or a dead
         helper was waited on for up to 50."""
         opened = Seen(pull(head="0" * 40), [GREEN])   # Its first commit.
-        for began, minutes in ((-2, 13), (-12.5, 3), (-14, 50), (-15, 50),
+        for began, minutes in ((-2, 13), (-9.5, 6), (-10, 50), (-14, 50),
                                (-40, 50)):
             said = self.decide(self.TWO, [did("started", "a-1", began,
                                               session="h1")], "working",
@@ -3530,16 +3531,18 @@ class Decide(unittest.TestCase):
                                           session="h1")], "working")
         self.assertEqual((said["action"], said["minutes"]), ("wait", 8))
         # A fresh helper is new to the slice too, and one sent back is
-        # not.
-        aloft = [did("started", "a-1", -40, session="h1"),
-                 did("pr", "a-1", -30, commit=pull()["head"], pr=12)]
+        # not, however soon after it began.
+        aloft = [did("started", "a-1", -10, session="h1"),
+                 did("pr", "a-1", -6, commit=pull()["head"], pr=12)]
         red = Seen(pull(), [RED])
         for more, minutes in (
                 ([did("recovered", "a-1", -3, session="h2")], 12),
-                ([did("sent_back", "a-1", -3, commit=pull()["head"])], 50)):
+                ([did("sent_back", "a-1", -2, commit=pull()["head"])], 50),
+                ([did("recovered", "a-1", -4, session="h2"),
+                  did("sent_back", "a-1", -2, commit=pull()["head"])], 50)):
             said = self.decide(self.TWO, aloft + more, "working", seen=red)
             self.assertEqual((said["action"], said["minutes"]),
-                             ("wait", minutes), more[0]["event"])
+                             ("wait", minutes), more[-1]["event"])
 
     def test_work_goes_back_to_its_helper_once_for_a_commit(self):
         aloft = [did("started", "a-1", session="h1"),

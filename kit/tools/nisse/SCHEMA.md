@@ -351,8 +351,8 @@ not count again.
 `wake` is when the keeper runs `nisse next` again, and `minutes` is
 how far off that is, rounded up. Under a working helper it is 15
 minutes after the helper's `started` or `recovered` entry, the
-keeper's first check-in (D41), and 50 once that is under 2 minutes
-off. It is 10 while checks run or have yet to start, and 5 while a
+keeper's first check-in (D41), and 50 once that is 5 minutes off or
+less, or the helper has been sent back since. It is 10 while checks run or have yet to start, and 5 while a
 helper with no slice in flight ends its turn. Two waits are for
 GitHub to catch up: up to 5 while its listing does not name a pull
 request opened a moment ago, and 1 while it has not said whether a

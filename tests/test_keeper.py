@@ -247,9 +247,14 @@ class Skill(unittest.TestCase):
                          cells(self.body, "`action`", 1)))["start"]
         self.assertIn(f"set the check-in {decide.FIRST} minutes ahead",
                       start)
-        # The wait that follows, as on the empty first commit's checks,
-        # falls in the five minutes after it, so the keeper keeps it.
-        self.assertLessEqual(decide.NEAR, 5)
+        # Set before the helper starts, so that the wait `next` gives
+        # under it, 15 minutes after the helper's `started` entry,
+        # falls in the five minutes after it, and the keeper keeps it.
+        for action in ("start", "recover"):
+            said = dict(zip(rows(self.body, "`action`"),
+                            cells(self.body, "`action`", 1)))[action]
+            self.assertLess(said.index("the check-in"),
+                            said.index("`create_session`"), action)
         self.assertRegex(self.body, r"no turn of\s+yours ends\s+without one "
                          r"pending")
 
@@ -320,12 +325,18 @@ class Skill(unittest.TestCase):
         reason, and missed a ceiling set under every slice."""
         brief = ANALYST.read_text(encoding="utf-8")
         flat = " ".join(brief.split())
-        part = flat[flat.index("## A ceiling every slice crosses"):
+        part = flat[flat.index("## A ceiling most slices cross"):
                     flat.index("## A review")]
         for words in ("weigh the ceilings before the slices",
-                      "is the ceiling's fault and not the slices'",
+                      "its `over` is more than half its `of`",
                       # Two of two, at a review, says nothing alone.
-                      "and more than the two a review is about",
+                      "and at a review more than 2, the two slices under "
+                      "review",
+                      # A cause every helper names is no ceiling's fault.
+                      "share one cause in the project or the process, "
+                      "that cause is what went wrong",
+                      "Where each gave a reason of its own, the ceiling "
+                      "is at fault and not the slices",
                       "it is no reason to close",
                       "an `ask:` to set it nearer the median, with both "
                       "figures"):
@@ -740,9 +751,9 @@ class Settings(unittest.TestCase):
         self.assertEqual(start["may_do"], docs_check.KINDS)
         self.assertIn("All six are recommended", asked["May do, several"])
         self.assertIn("Recommended: none", asked["Leave alone, several"])
-        self.assertIn("the lines the last run took that are still open, "
-                      "or none where it took none",
-                      asked["From the queue, several"])
+        self.assertTrue(asked["From the queue, several"].startswith(
+            "first, and recommended: the last run's lines that are still "
+            "open, or none where it has no such line"))
         self.assertEqual((start["queue"], start["leave_alone"]), ([], []))
 
     def test_every_kind_of_slice_can_be_allowed(self):
@@ -784,7 +795,7 @@ class Settings(unittest.TestCase):
         self.assertIn("Six do not fit one question",
                       self.given["May do, several"][0])
         # One answer is none, so three lines fit beside it.
-        self.assertIn("Three lines fit beside none",
+        self.assertIn("up to four answers in all",
                       self.given["From the queue, several"][0])
 
     def test_the_queues_lines_are_offered_with_the_first_question(self):
@@ -797,9 +808,12 @@ class Settings(unittest.TestCase):
         # As `run open` keeps the last run's lines.
         self.assertIn("As last time, a run takes in only those of the "
                       "last run's lines that the queue still has", flat)
-        source = (helper.TOOLS / "run.py").read_text(encoding="utf-8")
-        self.assertIn("taken\n    again only while the queue still has it",
-                      source)
+        kept, gone = "store: still open.", "store: fixed since."
+        settings, problems = run.settle(
+            [], dict(run.START, model="m", queue=[kept, gone]), [], [kept])
+        self.assertEqual((settings["queue"], problems), ([kept], []))
+        self.assertIn("with the queue's beside it where there are lines",
+                      flat)
         self.assertIn("Asked only when there is one, with the first "
                       "question above",
                       self.given["From the queue, several"][0])
