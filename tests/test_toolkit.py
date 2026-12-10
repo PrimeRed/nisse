@@ -2006,7 +2006,7 @@ class Calls(OnGitHub):
             "PATCH /issues/1", "POST /issues", "POST /issues/1/comments",
             "POST /labels"])
         self.assertEqual(self.nisse("status")[1], "Run:  none is open. The "
-                         "last was issue 1, closed on 2026-12-09.")
+                         f"last was issue 1, closed on {self.closed(1)}.")
 
 
 def shape(value):
