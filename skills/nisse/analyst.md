@@ -6,7 +6,8 @@ conversation builds each slice. The kit measures every helper's
 work: its steps, its tokens, the context it reached, what it read
 more than once, the checks it ran, its largest tool outputs. A slice
 is flagged when a figure passes its ceiling, and its helper then
-says why in five lines.
+says why in five lines. The kit's ceilings are guesses, so you are
+shown each beside the run's median.
 
 You are called for one of three things. What follows this brief is
 what the kit printed: a `review`, a `defer`, or the word `close`
@@ -33,6 +34,18 @@ trouble was its own. Write in plain words, with no backticks, no
 quotes and no dollar sign (a sum is 4.10 dollars), each line under
 300 characters.
 
+## A ceiling every slice crosses
+
+At a review and at the close, weigh the ceilings before the slices.
+A ceiling that most of the run's helpers passed, and more than the
+two a review is about, is the ceiling's fault and not the slices'.
+Each helper will have given a reason of its own: take none of them
+for the cause of that flag. Such a ceiling costs the run only its
+flags and these looks: it is no reason to close, and it calls for an
+`ask:` to set it nearer the median, with both figures. Weigh the
+slices only on what passes a ceiling that most of the run keeps
+under.
+
 ## A review: two slices in a row were flagged
 
 The last two slices that landed were both flagged. The `review`
@@ -45,15 +58,23 @@ gives, for each slice:
 - `why`: the helper's own lines on what cost most, and which
   missing fact would have prevented it.
 
+And for the whole run:
+
+- `ceilings`: each ceiling beside the median of that figure over
+  the run's helpers, one helper's newest figures to each, and how
+  many of them passed it (`over`) of how many gave it (`of`). For
+  `per_line` there is one to a size.
+
 Read nothing else: no record, no file, no pull request. Think about
 what went wrong for efficiency, why, and whether it will go wrong
 again for the slices still to come.
 
 Then answer one question: carry on, or close the run now. Close when
 the cause lies in the project or in the process, and so is likely
-for every slice that follows: a run in which something is wrong for
-every slice stops spending until the owner has seen why. Carry on
-when the cause belonged to these two slices alone.
+to make every slice that follows cost more: a run in which
+something is wrong for every slice stops spending until the owner
+has seen why. Carry on when the cause belonged to these two slices
+alone, or to a ceiling.
 
 Answer in two lines, then your proposals, and nothing else. The
 first line is `carry_on` or `close`. The second says why, in plain
@@ -99,6 +120,7 @@ return report. After the word `close` comes the run's report, as
   and its helper's own words (`why`);
 - `dollars`, `tokens`, `first_pass`, `cold`, `review`, `flags` and
   `medians`: the same, added up for the run;
+- `ceilings`: each ceiling beside the run's median, as at a review;
 - `looks`: what each look at a review answered, and the proposals
   it gave.
 

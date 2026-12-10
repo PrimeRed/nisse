@@ -349,14 +349,17 @@ not count again.
 ```
 
 `wake` is when the keeper runs `nisse next` again, and `minutes` is
-how far off that is, rounded up: 50 under a working helper, 10 while
-checks run or have yet to start, 5 while a helper with no slice in
-flight ends its turn. Two waits are for GitHub to catch up: up to 5
-while its listing does not name a pull request opened a moment ago,
-and 1 while it has not said whether a green pull request can be
-merged. While usage is at a limit the wake is 5 minutes after it
-lifts, so that it falls outside the limit. `slice` is given when a
-slice is in flight, and `pr` once its pull request is found.
+how far off that is, rounded up. Under a working helper it is 15
+minutes after the helper's `started` or `recovered` entry, the
+keeper's first check-in (D41), and 50 once that is under 2 minutes
+off. It is 10 while checks run or have yet to start, and 5 while a
+helper with no slice in flight ends its turn. Two waits are for
+GitHub to catch up: up to 5 while its listing does not name a pull
+request opened a moment ago, and 1 while it has not said whether a
+green pull request can be merged. While usage is at a limit the wake
+is 5 minutes after it lifts, so that it falls outside the limit.
+`slice` is given when a slice is in flight, and `pr` once its pull
+request is found.
 
 ```json
 {"action": "close", "reason": "the helper of commands-1 reports that the task or the environment is broken: CI will not start",

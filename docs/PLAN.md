@@ -7,14 +7,12 @@ checks these docs. Phase 2 closed on 10 December 2026: its trial,
 written up in `trials/phase-2.md`, met the phase's line, and the
 keeper's skill is on the owner's account.
 
-**The one next step:** Phase 3, its second step: `keeper` 5, what
-the Phase 2 trial asked of the keeper before antikron: the first
-check-in under a new helper 15 minutes after it starts (D41), the
-analyst weighing a ceiling that every slice crosses, now that
-`review` sets each ceiling beside the run's median (D42), and the
-settings question offering the queue's lines when there are some.
-When the slice has landed, replace this line with the next slice in
-the order given in §7.
+**The one next step:** Phase 3, its third step: `adapt` 1, adopt:
+the skill that gives a project that exists the kit, a header on each
+module doc and its `docs/NISSE.md`, and changes nothing else.
+Antikron itself is `trials` 5, after it, and each change to antikron
+is asked of the owner first (D5). When the slice has landed, replace
+this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner
@@ -301,7 +299,7 @@ Dated 7 December 2026 unless a row gives another date.
 | A platform fact is wrong or changes | Phase 0 checks each one first, and each spike has its fallback written down; tool calls live in one place |
 | The nisse grows into the over-built system the owner was warned about | principle 9; every skill under 200 lines; removal tests; the review removed a whole part |
 | Reading on demand misses a rule | rules are enforced by checks that teach; the review checks the result against the module's criteria |
-| A helper dies, or claims success it did not reach | the 50-minute check-in and `recover`; the gate is CI, the done-check inside CI and the protected paths |
+| A helper dies, or claims success it did not reach | the check-in, 15 minutes after a helper begins and every 50 after that (D41), and `recover`; the gate is CI, the done-check inside CI and the protected paths |
 | A helper weakens the checks it must pass | `nisse land` runs from the keeper's own checkout and refuses diffs to the kit, the hooks, CI, `CLAUDE.md` and `docs/NISSE.md`, and a build that changes its own done-check (D28) |
 | A helper gives itself an account, or rewrites the plan around its slice | `nisse land` refuses a diff that changes `connectors` outside the module's design slice, or another module's front matter beyond the `review` mark (D35), or its own module's list of slices (D37) |
 | A helper lands its own work, past the gate | its first message and the platform's check on it stand in the way (F18), tried for a push and never for a merge. Before antikron, a rule on main refuses a merge without green checks, and the keeper closes a run when main changed without it (D38). Neither stops a merge of green work that breaks the gate's other rules |

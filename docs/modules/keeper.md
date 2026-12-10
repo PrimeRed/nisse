@@ -16,7 +16,7 @@ slices:
   - {id: 2, kind: build, title: "usage limits, recovery and closing", size: S, state: landed}
   - {id: 3, kind: build, title: "publishing, and the return report with its tap questions", size: S, state: landed}
   - {id: 4, kind: build, title: "undo a run; screenshots and the coder's summary in the report", size: S, state: todo, phase: 5}
-  - {id: 5, kind: build, title: "the Phase 2 trial's asks: a 15-minute first check-in, ceilings for the analyst, the queue", size: S, state: todo, phase: 3}
+  - {id: 5, kind: build, title: "the Phase 2 trial's asks: a 15-minute first check-in, ceilings for the analyst, the queue", size: S, state: landed, phase: 3}
 ---
 
 # keeper: the skill that runs a run
@@ -94,7 +94,8 @@ Each is a tap question, recommended answer first.
 - **May do** (several): design · build · fix · pin · release ·
   garden.
 - **From the queue this run** (several): the open defect lines in
-  `docs/QUEUE.md`, each with its module.
+  `docs/QUEUE.md`, each with its module, offered beside "Go"
+  whenever there are some: the queue changes from run to run.
 - **Choices about what the user sees:** park them for me
   (recommended) · take the recommended answer when it can be undone,
   and list it for review.
@@ -153,15 +154,18 @@ it with `wait`. A rerun was not seen to send an event, so after
 `rerun` the wake is the check-in.
 
 **The check-in** is the net under everything else. It is scheduled
-before a helper starts, 50 minutes ahead, and set again at a wake
-that ends in `wait`, for the time `next` gives, unless one still to
-come already falls in the five minutes before then. One is
-pending at a time: setting it replaces the one before, and a keeper
-touches no check-in but its own. That catches a helper that died,
-an event that never came, and a keeper that was restarted. It also
-falls inside the hour for which the keeper's context stays cached
-(F7). During a usage wait there is one wake, just after the reset,
-and no check-ins.
+15 minutes ahead when a helper starts, or a fresh one replaces it
+(D41): a slice takes minutes. It is set again at a wake that ends in
+`wait`, for the time `next` gives, unless one still to come already
+falls in the five minutes before then. Under a helper at work `next`
+gives 15 minutes after it began, and 50 after that, so a wake on the
+empty first commit keeps the first check-in. One is pending at a
+time: setting it replaces the one before, and a keeper touches no
+check-in but its own. That catches a helper that died, an event that
+never came, and a keeper that was restarted. It also falls inside
+the hour for which the keeper's context stays cached (F7). During a
+usage wait there is one wake, just after the reset, and no
+check-ins.
 
 The keeper reads GitHub and the session's state, never a helper's
 account of itself. A helper sends it nothing (D34).
@@ -204,6 +208,13 @@ for efficiency, why, and what would fix it. It runs:
 - **when a slice is deferred** and its helper did not explain
   itself, as a helper does when `finish` gives up. Only then does it
   read the tail of a helper's record.
+
+It is shown each ceiling beside the run's median, and how many of
+the run's helpers passed it (D42), and it weighs the ceilings before
+the slices. The kit's ceilings are guesses. One that most of the
+run's helpers passed is the ceiling's fault, whatever reason each
+helper gave: no reason to close the run, and a proposal to set it
+nearer the median.
 
 It returns at most three proposals, each with its figure, and under
 1 k tokens to the keeper. A proposal that is a missing fact becomes
@@ -362,7 +373,7 @@ Proved by the Phase 2 trial and its forced-failure cases.
 | The keeper runs a script and obeys it | Deterministic, cheap wakes; nothing to forget (principle 1) | An ordered list the keeper reasons through |
 | A lasting conversation, not a scheduled task per wake | Only a conversation can start sessions and receive pull-request events. The owner returns to one place. A scheduled task starts a whole new session each time, and one made by a session has no repository, no right to push and no session tools (F5, spike S13) | A fresh keeper session per GitHub event; a workflow script |
 | One run per keeper conversation | A keeper's cost is what it holds times its wakes. A new run in a new conversation starts that at nothing | A keeper that lives across runs |
-| Events first, a 50-minute check-in under them | Background commands are lost when a session's worker restarts, which happened several times while this plan was written (F8). The check-in also keeps the cache warm | A background loop polling GitHub; a check-in at twice the median slice time |
+| Events first, a check-in under them: 15 minutes after a helper begins, then every 50 | Background commands are lost when a session's worker restarts, which happened several times while this plan was written (F8). The check-in also keeps the cache warm. A slice takes minutes, and in the Phase 2 trial a lost event and a dead helper were each waited on for up to 50 (D41) | A background loop polling GitHub; a check-in at twice the median slice time; 50 minutes from the start |
 | A lighter model for tidy-up, and for the keeper where the owner opens it so | The keeper makes no decisions: a script does. Paying for the strongest model on every wake buys nothing. But the keeper must be the owner's own conversation, so its model is the one the owner opened it with (D25, S14). The work that needs judgment keeps the owner's model | One model for everything; a lighter keeper started as a session of its own |
 | One helper at a time | The limit that binds is usage, not time (I3). Parallel helpers add collisions and nothing else (R6, R21) | Starting the next slice while CI runs |
 | The budget is a count of modules | The owner's choice (D11). Usage is shown, not asked | A share of weekly usage |
@@ -388,62 +399,42 @@ None.
 
 ## 8. Built
 
-- **Slice 1, 9 December 2026.** The skill's front page and the run's
-  settings, in `skills/nisse/`. The build settled:
-  - The wake reads the helper's session, runs `next` and does its
-    action. A helper's state is its session's `status_bucket`, and
-    usage is `rate_limit_info` there (F4): a limit only while its
-    reset is still ahead.
-  - The check-in is a message the keeper schedules into its own
-    conversation, and no turn of an open run ends without one. A
-    wait before the run opens is not a wake.
-  - An event is a wake and no more. A keeper that finds a pull
-    request open already looks among its helpers before it starts
-    another. A command that stops gives its Fix, and the keeper does
-    it.
-  - "May do" is two questions, since one takes four answers. A
-    first run is given every setting. A helper has the keeper's
-    permission mode.
-
-  Sized M: about 265 lines of prose, 360 of tests.
+- **Slice 1, 9 December 2026.** The front page and the run's
+  settings, in `skills/nisse/`. Settled: a helper's state is its
+  session's `status_bucket`, and usage its `rate_limit_info` (F4), a
+  limit only while its reset is ahead. The check-in is a message
+  into the keeper's own conversation, and no turn of an open run
+  ends without one. An event is a wake and no more; a pull request
+  found open already sends the keeper to its helpers before it
+  starts another. A command that stops gives its Fix. "May do" is
+  two questions. A helper has the keeper's permission mode. Sized M:
+  about 265 lines of prose, 360 of tests.
 - **Slice 2, 9 December 2026.** Usage limits, taking over, the
-  analyst's diagnosis, and the close, in `close.md`. The build
-  settled:
-  - A helper is `limit` when its `rate_limit_info.status` does not
-    begin `allowed` and it is not at work: a reading of F4 that the
-    first real limit tries (S8). A `wait` at a limit wakes five
-    minutes after it lifts, and a limit spends a try, until S8 says
-    otherwise.
-  - A helper is read by its state whatever its age; a `wait` keeps a
-    check-in due in the five minutes before its wake. A keeper finds
-    its own check-in by `persistent_session_id` (F13).
-  - Taking over is asked once, with the old keeper's state.
-  - On `defer`, unless `finish` gave up, the analyst reads the
-    helper's state and the tail of its record. Reading another
-    session's events has not been tried.
-  - Open: whether a check-in that falls inside a limit arrives (S8).
-
+  analyst's diagnosis, and the close, in `close.md`. Settled: a
+  helper is `limit` when its `rate_limit_info.status` does not begin
+  `allowed` and it is not at work, a reading of F4 that the first
+  real limit tries (S8); a `wait` at a limit wakes five minutes
+  after it lifts, and a limit spends a try. A helper is read by its
+  state whatever its age. A keeper finds its own check-in by
+  `persistent_session_id` (F13). Not tried: reading another
+  session's events; whether a check-in inside a limit arrives (S8).
   Sized S: about 150 lines of prose, 250 of tests.
 - **Slice 3, 10 December 2026.** The analyst's proposals,
-  publishing, and the return report and its questions. The build
-  settled:
-  - A review's proposals are logged on `reviewed`. The look at the
-    close reads `nisse report`, with each flagged slice's own words
-    and the review's proposals, and gives the run's: `queue:` a
-    missing fact, `ask:` a change to the process.
-  - The look and publishing come before `run close`, which keeps
-    both in the closing entry, once. A `publishing` entry is logged
-    first: a keeper that wakes again never publishes twice. A missing fact goes under Defects, naming its
-    module, so a later run can take it in as a fix.
-  - Publishing runs main's own steps, from a working tree of main.
-  - The report is read from `nisse report` and from `nisse answer`,
-    which, given nothing, lists what waits on the owner.
-  - A choice taken for review is found by `Taken, for review` in a
-    row of Decisions. Answer 1 keeps it, answer 2 is its Considered
-    cell. A change leaves a defect line; a yes to a proposal leaves
-    a line under Ideas and discoveries (`answer --process`).
-  - Left for slice 4: the screenshots, the coder's look and the new
-    dependencies in the report. Not tried: how long a tap question
-    waits for an owner who is away.
-
-  Sized S: about 560 lines of code, 520 of tests, 210 of prose.
+  publishing, and the return report. Settled: a review's proposals
+  are logged on `reviewed`, and the look at the close reads them
+  with `nisse report`. The look and publishing come before `run
+  close`, which keeps both once; a `publishing` entry is logged
+  first, so nothing is published twice, and from a working tree of
+  main. A missing fact goes under Defects, naming its module. A
+  choice taken for review is found by `Taken, for review` in a row
+  of Decisions; answer 1 keeps it, answer 2 is its Considered cell.
+  Not tried: how long a tap question waits for an owner who is
+  away. Sized S: about 560 lines of code, 520 of tests, 210 of
+  prose.
+- **Slice 5, 10 December 2026.** The Phase 2 trial's asks. Settled:
+  a helper sent back keeps 50 minutes. The 15 that `next` gives is
+  in the toolkit's files, made with this slice; a wake under two
+  minutes before it stands in for it. The queue question recommends
+  the last run's lines still open; three fit beside "none". Not
+  tried: these words in a run, before the Phase 3 trial. Sized S:
+  about 25 lines of code, 100 of tests, 120 of prose.

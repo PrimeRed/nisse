@@ -3511,6 +3511,36 @@ class Decide(unittest.TestCase):
             self.assertNotEqual(self.decide(self.TWO, entries, helper,
                                             seen=refuses)["action"], "land")
 
+    def test_a_new_helper_is_looked_at_15_minutes_after_it_began(self):
+        """D41: a slice takes minutes, and a lost event or a dead
+        helper was waited on for up to 50."""
+        opened = Seen(pull(head="0" * 40), [GREEN])   # Its first commit.
+        for began, minutes in ((-2, 13), (-12.5, 3), (-14, 50), (-15, 50),
+                               (-40, 50)):
+            said = self.decide(self.TWO, [did("started", "a-1", began,
+                                              session="h1")], "working",
+                               seen=opened)
+            self.assertEqual((said["action"], said["minutes"], said["why"],
+                              said["pr"]), ("wait", minutes, "the helper of "
+                                            "a-1 is working", 12), began)
+            self.assertEqual(decide.moment(said["wake"]),
+                             NOON + timedelta(minutes=minutes), began)
+        # Not yet listed by GitHub, past the minutes that waits for.
+        said = self.decide(self.TWO, [did("started", "a-1", -7,
+                                          session="h1")], "working")
+        self.assertEqual((said["action"], said["minutes"]), ("wait", 8))
+        # A fresh helper is new to the slice too, and one sent back is
+        # not.
+        aloft = [did("started", "a-1", -40, session="h1"),
+                 did("pr", "a-1", -30, commit=pull()["head"], pr=12)]
+        red = Seen(pull(), [RED])
+        for more, minutes in (
+                ([did("recovered", "a-1", -3, session="h2")], 12),
+                ([did("sent_back", "a-1", -3, commit=pull()["head"])], 50)):
+            said = self.decide(self.TWO, aloft + more, "working", seen=red)
+            self.assertEqual((said["action"], said["minutes"]),
+                             ("wait", minutes), more[0]["event"])
+
     def test_work_goes_back_to_its_helper_once_for_a_commit(self):
         aloft = [did("started", "a-1", session="h1"),
                  did("pr", "a-1", commit=pull()["head"], pr=12)]

@@ -33,6 +33,15 @@ sentence in it word for word:
 Only "Go" opens a run. The platform lets a session merge only on its
 owner's own word, and this is where the owner gives it.
 
+**The queue's lines** are asked whenever there are some. As last
+time, a run takes in only those of the last run's lines that the
+queue still has, while the queue changes from run to run: fixes take
+lines out, and closes and answers add them. So where `docs/QUEUE.md`
+has open defect lines, the call that first asks the question above
+asks "From the queue" too, after it, with the lines as its answers.
+From then on its answer is shown among the settings, and "Change
+some" can change it.
+
 **On a first run** `last_run` is null. Its `settings` are null too
 where the last run's issue cannot be read, and that is treated the
 same. Ask the two models first, one after the other. Then show the
@@ -50,7 +59,7 @@ Each row is one question. `run open` takes the last column.
 | Modules this run | 2 (recommended) · 1 · 3 · a number, typed. Each answer names the modules it would cover: the next ones that are not built, in the order of `docs/INDEX.md`. The question adds that the run then writes the designs one phase ahead, where it may design | `modules=2` |
 | Stop at the end of the phase | yes (recommended) · no | `stop_at_phase_end=yes` |
 | May do, several | design · build · fix · pin · release · garden. All six are recommended. Six do not fit one question: ask design, build and fix in one, and pin, release and garden in the next, each answer with a line on what it is | `may_do=design,build` |
-| From the queue, several | the open defect lines of `docs/QUEUE.md`, each with its module: the first four, and the rest under "Other". Asked only when there is one. Recommended: none | `queue="<the line, whole>"` once for each line; for none, `queue=` |
+| From the queue, several | none · the open defect lines of `docs/QUEUE.md`, each with its module. Recommended, and first: the lines the last run took that are still open, or none where it took none. Three lines fit beside none, and the rest go under "Other". Asked only when there is one, with the first question above. A line may run over several lines of the file: it is one answer | `queue="<the line, whole>"` once for each line; for none, `queue=` |
 
 **How**
 

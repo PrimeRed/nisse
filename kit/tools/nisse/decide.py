@@ -19,6 +19,11 @@ import repo
 HELPERS = ["none", "working", "idle", "stuck", "failed", "limit"]
 # Minutes from now to the wake a `wait` gives.
 CHECK_IN = 50       # Under a working helper: the keeper's check-in.
+FIRST = 15          # Under a helper new to its slice, the first check-in
+                    # is this long after its `started` or `recovered`
+                    # entry (D41). A wake in the last minutes before it,
+                    # NEAR of them, stands in for it.
+NEAR = 2
 CHECKS = 10         # While a pull request's checks run.
 UNCHECKED = 20      # A finished push with no check by then closes the run.
 LISTED = 5          # A pull request just opened is listed by then.
@@ -317,6 +322,17 @@ class Wake:
         return minutes - (self.now - written).total_seconds() / 60 \
             if written else 0
 
+    def working(self, since, **about):
+        """A working helper is waited for until 15 minutes after it
+        began, and then 50 at a time (D41): a slice takes minutes, and
+        a lost event or a dead helper was waited on for up to 50."""
+        began = next((entry for entry in reversed(since)
+                      if entry["event"] in ("started", "recovered")), None)
+        left = self.left(began, FIRST) if began else 0
+        return self.wait(f"the helper of {about['slice']} is working",
+                         math.ceil(left) if left > NEAR else CHECK_IN,
+                         **about)
+
     def helper_of(self, since):
         """The session of the slice's newest helper, as the log names
         it, or nothing."""
@@ -398,8 +414,7 @@ class Wake:
                                                        math.ceil(left)),
                                  slice=name)
             if self.helper == "working":
-                return self.wait(f"the helper of {name} is working",
-                                 CHECK_IN, slice=name)
+                return self.working(since, slice=name)
             return self.again(one, {"slice": name}, since, f"{name} was "
                               "started and has no pull request")
         about = {"slice": name, "pr": pull["number"]}
@@ -418,8 +433,7 @@ class Wake:
         if logged:
             return self.checked(pull, word, about, one, since)
         if self.helper == "working":
-            return self.wait(f"the helper of {name} is working", CHECK_IN,
-                             **about)
+            return self.working(since, **about)
         if self.helper == "limit" and self.reset:
             return self.wait(f"the helper of {name} was cut off by a usage "
                              "limit", **about)
@@ -515,8 +529,7 @@ class Wake:
                 or entry["event"] == "sent_back" and names(entry, head)]
         session = self.helper_of(since)
         if told and self.helper == "working":
-            return self.wait(f"the helper of {name} is working", CHECK_IN,
-                             **about)
+            return self.working(since, **about)
         if self.helper == "limit" and self.reset:
             return self.wait(f"the helper of {name} was cut off by a usage "
                              "limit", **about)

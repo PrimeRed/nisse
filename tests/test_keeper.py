@@ -178,10 +178,12 @@ class Skill(unittest.TestCase):
             self.assertTrue(said[action].startswith(
                 "Where it carries `interrupt`, first `interrupt_session`"),
                 action)
-        for action in ("start", "send_back", "recover"):
-            self.assertIn(f"set the check-in {decide.CHECK_IN} minutes "
-                          "ahead", said[action].replace("Set", "set"),
-                          action)
+        # A new helper is looked at sooner than one sent back (D41).
+        for action, minutes in (("start", decide.FIRST),
+                                ("send_back", decide.CHECK_IN),
+                                ("recover", decide.FIRST)):
+            self.assertIn(f"set the check-in {minutes} minutes ahead",
+                          said[action].replace("Set", "set"), action)
 
     def test_it_gives_next_the_three_things_it_asks_for(self):
         line, = re.findall(r"`(tools/nisse/nisse next [^`]+)`", self.body)
@@ -243,8 +245,11 @@ class Skill(unittest.TestCase):
     def test_the_first_check_in_is_the_kits_own(self):
         start = dict(zip(rows(self.body, "`action`"),
                          cells(self.body, "`action`", 1)))["start"]
-        self.assertIn(f"set the check-in {decide.CHECK_IN} minutes ahead",
+        self.assertIn(f"set the check-in {decide.FIRST} minutes ahead",
                       start)
+        # The wait that follows, as on the empty first commit's checks,
+        # falls in the five minutes after it, so the keeper keeps it.
+        self.assertLessEqual(decide.NEAR, 5)
         self.assertRegex(self.body, r"no turn of\s+yours ends\s+without one "
                          r"pending")
 
@@ -302,13 +307,41 @@ class Skill(unittest.TestCase):
         # What the brief reads is what `review` carries, and what it
         # answers is what `nisse log reviewed` takes.
         source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
-        for name in ("over", "figures", "why"):
+        for name in ("over", "figures", "why", "ceilings"):
             self.assertIn(f'"{name}":', source, name)
             self.assertIn(f"- `{name}`:", brief, name)
         for answer in run.LOOKED:
             self.assertIn(f"`{answer}`", brief, answer)
             self.assertIn(f"`{answer}`", said, answer)
         self.assertNotIn("instead_of", self.body + source)
+
+    def test_the_analyst_weighs_a_ceiling_every_slice_crosses(self):
+        """D42: in the Phase 2 trial the look named each slice's own
+        reason, and missed a ceiling set under every slice."""
+        brief = ANALYST.read_text(encoding="utf-8")
+        flat = " ".join(brief.split())
+        part = flat[flat.index("## A ceiling every slice crosses"):
+                    flat.index("## A review")]
+        for words in ("weigh the ceilings before the slices",
+                      "is the ceiling's fault and not the slices'",
+                      # Two of two, at a review, says nothing alone.
+                      "and more than the two a review is about",
+                      "it is no reason to close",
+                      "an `ask:` to set it nearer the median, with both "
+                      "figures"):
+            self.assertIn(words, part)
+        self.assertIn("Carry on when the cause belonged to these two "
+                      "slices alone, or to a ceiling", flat)
+        # What it is shown is what `review` and `report` carry.
+        shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
+        for name in ('"ceiling"', '"median"', '"over"', '"of"'):
+            self.assertIn(name, shown)
+        for name in ("(`over`)", "(`of`)", "`per_line`"):
+            self.assertIn(name, flat)
+        close = flat[flat.index("## The close"):]
+        self.assertIn("- `ceilings`:", close)
+        self.assertIn('"ceilings": list(ceilings)', (
+            helper.TOOLS / "report.py").read_text(encoding="utf-8"))
 
     def test_a_run_closed_before_is_not_closed_again(self):
         self.assertIn('`"closed": true`', self.body)
@@ -706,8 +739,10 @@ class Settings(unittest.TestCase):
         self.assertTrue(asked["Effort"].startswith("high (recommended)"))
         self.assertEqual(start["may_do"], docs_check.KINDS)
         self.assertIn("All six are recommended", asked["May do, several"])
-        for name in ("From the queue, several", "Leave alone, several"):
-            self.assertIn("Recommended: none", asked[name])
+        self.assertIn("Recommended: none", asked["Leave alone, several"])
+        self.assertIn("the lines the last run took that are still open, "
+                      "or none where it took none",
+                      asked["From the queue, several"])
         self.assertEqual((start["queue"], start["leave_alone"]), ([], []))
 
     def test_every_kind_of_slice_can_be_allowed(self):
@@ -748,8 +783,28 @@ class Settings(unittest.TestCase):
                       self.text)
         self.assertIn("Six do not fit one question",
                       self.given["May do, several"][0])
-        self.assertIn("the first four",
+        # One answer is none, so three lines fit beside it.
+        self.assertIn("Three lines fit beside none",
                       self.given["From the queue, several"][0])
+
+    def test_the_queues_lines_are_offered_with_the_first_question(self):
+        """The Phase 2 trial: asked only which groups to change, the
+        owner typed the queue's lines a run needed under Other."""
+        flat = " ".join(self.text.split())
+        self.assertIn("the call that first asks the question above asks "
+                      '"From the queue" too, after it, with the lines as '
+                      "its answers", flat)
+        # As `run open` keeps the last run's lines.
+        self.assertIn("As last time, a run takes in only those of the "
+                      "last run's lines that the queue still has", flat)
+        source = (helper.TOOLS / "run.py").read_text(encoding="utf-8")
+        self.assertIn("taken\n    again only while the queue still has it",
+                      source)
+        self.assertIn("Asked only when there is one, with the first "
+                      "question above",
+                      self.given["From the queue, several"][0])
+        # The two fit one call of the tool.
+        self.assertIn("at most four questions to a call", self.text)
 
     def test_a_first_run_is_given_every_setting(self):
         self.assertRegex(self.text, r"Give\s+`run open` every setting then")

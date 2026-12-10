@@ -49,7 +49,7 @@ When a spike is run, its yes or no is recorded here with the date.
   fix for about 540 k cached tokens and little else). It is also why the
   helper is a conversation of its own and not a subagent: a build
   with a long test run would outlive a five-minute cache. And it
-  sets the keeper's check-in at 50 minutes.
+  keeps the keeper's check-ins at 50 minutes or less.
 - **F8** is why nothing important waits in a background command,
   and why a check-in sits under every event.
 - **F9** removed auto-merge and every `gh pr` command from the
