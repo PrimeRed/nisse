@@ -19,6 +19,7 @@ slices:
   - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: landed, phase: 2}
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: landed, phase: 2}
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
+  - {id: 8, kind: build, title: "the Phase 2 trial's asks: looks add slices, ceilings beside medians, parkings priced", size: S, state: todo, phase: 3}
 ---
 
 # toolkit: the `nisse` command

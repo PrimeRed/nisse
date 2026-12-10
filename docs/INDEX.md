@@ -8,11 +8,11 @@ again.
 
 | Module | Kind | State | Phase | Depends on | Slices landed |
 |---|---|---|---|---|---|
-| [`trials`](modules/trials.md) | test | building | 0 |  | 2 of 9 |
+| [`trials`](modules/trials.md) | test | building | 0 |  | 3 of 9 |
 | [`doc-model`](modules/doc-model.md) | format | built | 1 |  | 2 of 2 |
-| [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 6 of 7 |
+| [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 6 of 8 |
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 2 of 3 |
-| [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 3 of 4 |
+| [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 3 of 5 |
 | [`adapt`](modules/adapt.md) | skill | approved | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 5 |
 | [`start`](modules/start.md) | skill | approved | 4 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 3 |
 
@@ -22,7 +22,7 @@ again.
 
 ## Next
 
-`trials` 4: the Phase 2 trial, and the first install on the owner's account (build, M), once that has landed.
+`trials` 5: antikron adopted: the Phase 3 trial (build, S), once that has landed.
 
 ## Parked
 

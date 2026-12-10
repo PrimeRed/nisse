@@ -3,22 +3,22 @@
 Status: approved by the owner on 7 December 2026. Phase 0 was run
 on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
-checks these docs.
+checks these docs. Phase 2 closed on 10 December 2026: its trial,
+written up in `trials/phase-2.md`, met the phase's line, and the
+keeper's skill is on the owner's account.
 
-**The one next step:** Phase 2, its ninth and last step: `trials`
-4, the Phase 2 trial on the throwaway repository, and the first
-install of the skills on the owner's account (D31). It needs the
-owner: a run is assigned in the owner's own conversation (S14), a
-skill reaches the account only by the owner's upload (S15), and the
-rule on main of D38 is the owner's to set. When the slice has
-landed, replace this line with the next slice in the order given in
-§7.
+**The one next step:** Phase 3, its first step: `toolkit` 8, what
+the Phase 2 trial asked of the toolkit before antikron: a look adds
+the build slices it finds (D40), `review` gives each ceiling beside
+the run's medians (D42), and parkings are priced. Tried on the
+throwaway repository. When the slice has landed, replace this line
+with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
-in Phase 2 or at the first real limit; S15's upload from a phone at
-the first install. S16 has its yes: the notification asked for at
-the first run's close arrived. S17, added since, could not be run
-from a session and stays without an answer (D38).
+at the first real limit. S15 and S16 have their yes: the owner
+uploaded the skill from a phone, and the notification arrived. S17,
+added since, could not be run from a session and stays without an
+answer (D38).
 
 This file is the map. The design of each part lives in its own doc
 under `docs/modules/`, written in the nisse's own module-doc format,
@@ -215,7 +215,7 @@ module's doc.
 | 0. Spikes | the platform checks in [`trials`](modules/trials.md), on the throwaway repository the owner created | thirteen have a yes or no and S13 has had its small try; any no has changed the design. S4, S8 and the full S13 are answered later (see trials) |
 | 1. The core | `doc-model`, and the part of `toolkit` that one landing needs (its slices 1 to 4), with unit tests and this repository's CI | every Phase 1 subcommand passes its tests on the fixture, and the walkthrough runs them in sequence, with no model involved |
 | 2. A thin slice end to end | first the helper's skill and the keeper's wake, until one slice lands unattended (D30); then the rest of `toolkit`, the hooks and the rest of the `keeper`; last, a first install of the skills on the owner's account (D31) | first, on the fixture: one slice lands with no owner input after "Go". Then, on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
-| 3. Antikron, adopted | `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
+| 3. Antikron, adopted | what the Phase 2 trial asked for first, then `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
 | 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
 | 6. Roll-out | the one-skill and three-skill packagings tested against each other; the final packaging and install on the owner's account (the old skill was removed on 8 December 2026) | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
@@ -225,7 +225,9 @@ The first slices, in order. Phase 1: `doc-model` 1, `trials` 2,
 `trials` 3 (the first landing), `toolkit` 5 and 6, `helper` 2,
 `keeper` 2 and 3, `trials` 4 (the trial). The two guards of D38 are
 in place before Phase 3 begins: the keeper's with `toolkit` 5, the
-rule on main at the Phase 2 trial.
+rule on main at the Phase 2 trial. Phase 3: `toolkit` 8 and `keeper`
+5, which the Phase 2 trial asked for, then `adapt` 1 and `trials` 5
+(antikron adopted).
 
 The nisse's own build follows D21 through its trials: each phase's
 trial uses what that phase built the way a run would, so it is that
@@ -283,8 +285,12 @@ Dated 7 December 2026 unless a row gives another date.
 | D31 | Phase 0 also checks that a lighter keeper started as a session of its own can do a keeper's job, and how a skill reaches the owner's account. A first install on the account is made at the end of Phase 2, before antikron (8 December 2026) |
 | D35 | The merge gate is tightened in three more places: a module's `connectors` change only in that module's own design slice; of another module's front matter a slice sets only the `review` mark; `.mcp.json` and `CLAUDE.local.md` are protected as `.claude/` is (9 December 2026) |
 | D36 | Superseded by D38. (A helper that lands its own work is tried as a spike, S17, before the first unattended landing. No script can stop such a helper: every session has the same GitHub access) |
-| D37 | A slice changes nothing in its own module's list of slices but its own state. Start or adapt writes the list, with the owner present (9 December 2026) |
+| D37 | A slice changes nothing in its own module's list of slices but its own state, save a look, which may add build slices (D40). Start or adapt writes the list, with the owner present (9 December 2026) |
 | D38 | Spike S17 is not run: the platform's safety check stopped the session that was preparing it, and the try was not repeated. The first landing goes ahead on the throwaway repository, where a wrong merge costs nothing. Before antikron, two guards take the spike's place. A rule on main, set by the owner on GitHub, refuses a merge without green checks, whoever asks for it. And the keeper's script closes the run and tells the owner when main has changed by anything but its own landing (9 December 2026) |
+| D39 | A build, pin or release slice waits until no module it depends on is marked to be looked over. In the Phase 2 trial a build began first and its helper found the work it needed missing (10 December 2026) |
+| D40 | A look over a module may add build slices to its own module, for work another module's design needs of it. Each waits for the owner where it changes what a person types or sees, as any choice does. Built before antikron (10 December 2026) |
+| D41 | The first check-in under a new helper is 15 minutes after it starts, and the later ones 50. A slice takes minutes, and a lost event or a dead helper was waited on for up to 50 (10 December 2026) |
+| D42 | The analyst is shown each ceiling beside the run's medians, so that a ceiling every slice crosses reads as the ceiling's fault. In the Phase 2 trial it named each slice's own reason and missed a ceiling set low on purpose (10 December 2026) |
 
 ## 9. Risks
 

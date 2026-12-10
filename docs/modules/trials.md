@@ -15,7 +15,7 @@ slices:
   - {id: 1, kind: build, title: "the seventeen spikes", size: M, state: todo}
   - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: landed, phase: 1}
   - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the first unattended landing", size: S, state: landed, phase: 2}
-  - {id: 4, kind: build, title: "the Phase 2 trial, and the first install on the owner's account", size: M, state: todo, phase: 2}
+  - {id: 4, kind: build, title: "the Phase 2 trial, and the first install on the owner's account", size: M, state: landed, phase: 2}
   - {id: 5, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
   - {id: 6, kind: build, title: "the idea and rough-plan fixtures; the Phase 4 trial", size: M, state: todo, phase: 4}
   - {id: 7, kind: build, title: "the messy fixture; the Phase 5 trial", size: S, state: todo, phase: 5}
@@ -256,3 +256,18 @@ None.
   [`trials/first-landing.md`](../../trials/first-landing.md). S16
   was tried again at the close and is a yes: the notification
   arrived. S4 past the hour and S8 stay open.
+- **Slice 4, the Phase 2 trial, 10 December 2026.** Passed the
+  plan's line for Phase 2, over five runs on `nisse-test` with the
+  keeper's skill on the owner's account, uploaded from a phone (S15).
+  Seven slices landed unattended, a forced red was sent back and
+  fixed, a helper interrupted mid-slice was recovered at the next
+  check-in, and a second conversation took a run over while the
+  first stood down. The helpers cost $16.93 and the keepers about
+  $8.60. Of the trial's own line, two items fell short: the
+  analyst's pass came after two flagged slices but did not name the
+  ceiling set low on purpose, and parkings carry no figures table.
+  Two defects were fixed between runs: the review hook read no
+  answer handed back (F14), and a build began before the look over
+  a module it depends on (D39). The owner decided D40 to D42 on the
+  figures. What was seen, and the slice each finding is for, are in
+  [`trials/phase-2.md`](../../trials/phase-2.md).

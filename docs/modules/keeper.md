@@ -16,6 +16,7 @@ slices:
   - {id: 2, kind: build, title: "usage limits, recovery and closing", size: S, state: landed}
   - {id: 3, kind: build, title: "publishing, and the return report with its tap questions", size: S, state: landed}
   - {id: 4, kind: build, title: "undo a run; screenshots and the coder's summary in the report", size: S, state: todo, phase: 5}
+  - {id: 5, kind: build, title: "the Phase 2 trial's asks: a 15-minute first check-in, ceilings for the analyst, the queue", size: S, state: todo, phase: 3}
 ---
 
 # keeper: the skill that runs a run

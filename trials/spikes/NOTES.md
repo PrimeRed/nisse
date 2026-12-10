@@ -194,6 +194,12 @@ there load in cloud sessions, synced at session start. Claude Code
 cannot install or update one. Whether the upload works from a phone
 is not documented.
 
+Tried on 10 December 2026: the owner uploaded the keeper's skill as
+a ZIP from a phone. The session that had made the ZIP found it after
+its worker restarted, under the account's synced plugins, as
+`nisse:nisse`, each file the same as the repository's. Every keeper
+of the Phase 2 trial opened it.
+
 ## S16. A notification to the owner's phone
 
 The tool exists in every session seen, the lighter ones included,
