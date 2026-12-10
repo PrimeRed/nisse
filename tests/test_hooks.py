@@ -663,6 +663,33 @@ class Review(landing.OnASlice):
         import hashlib
         self.assertEqual(kept["diff"], hashlib.sha256(diff).hexdigest())
 
+    def test_an_answer_handed_back_is_kept(self):
+        """A reviewer may answer with a `SubagentHandback` tool call, so
+        its last message has no text (F14): its record has the answer."""
+        subprocess.run(base.REVIEW_DIFF, shell=True, cwd=self.work,
+                       check=True, capture_output=True)
+        record = self.scratch / "agent-handback.jsonl"
+        record.write_text("".join(json.dumps(entry) + "\n" for entry in [
+            {"type": "assistant", "message": {"role": "assistant",
+             "content": [{"type": "text", "text": "Reading the diff."}]}},
+            {"type": "assistant", "message": {"role": "assistant",
+             "content": [{"type": "tool_use", "id": "t1",
+                          "name": "SubagentHandback",
+                          "input": {"message": REVIEWED}}]}},
+            {"type": "user", "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t1",
+                 "content": "Report delivered to your caller."}]}}]))
+        for given in ("", "Handing the review back."):
+            self.hook("subagent_stop", self.work, "session_h1",
+                      hook_event_name="SubagentStop",
+                      agent_type="nisse-reviewer", agent_id="a9",
+                      last_assistant_message=given,
+                      agent_transcript_path=str(record))
+        kept = json.loads((self.scratch / "nisse-session_h1"
+                           / "review.json").read_text())
+        self.assertEqual([(one["reviewed"], one["findings"], one["answer"])
+                          for one in kept], [(True, 1, REVIEWED)] * 2)
+
     def test_off_a_slices_branch_nothing_is_kept(self):
         self.git("checkout", "-q", "-B", "main", at=self.work)
         self.reviewed(self.work, "session_h1")
