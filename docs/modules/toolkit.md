@@ -65,7 +65,7 @@ every later step.
 | `nisse land <pr>` | keeper | proves the pull request is safe to merge and merges it |
 | `nisse park "<question>" "<answer>: <why>" … undo=<yes\|no>` | helper | pushes main with the module `parked`, the question and the index to the slice's pull request. The work in hand stays in the branch's history, out of what lands |
 | `nisse blocked "<what>"` | helper | keeps the work in hand on the branch and reports a broken task or environment to the run issue |
-| `nisse answer <module> <question> <choice>` | keeper, start, adapt, between runs | writes the owner's answer under a question or into a choice taken for review, takes the module on when no blocking question is left, and waits on the branch `nisse/answers` in one pull request, landed with `--setup`. Alone, it lists what waits |
+| `nisse answer <module> <question> <choice>` | keeper, start, adapt, between runs | writes the owner's answer under a question or into a choice taken for review, takes the module on when no blocking question is left, and waits on the branch `nisse/answers` in one pull request, landed with `--setup`. Alone, it lists what waits; with `--process`, it keeps the owner's yes to an analyst's proposal |
 | `nisse log <event>` | keeper, helper; any of the owner's conversations, for `stop` | appends one entry to the run issue |
 | `nisse measure` | `finish`, the Stop hook | the slice's figures, from the helper's own record |
 | `nisse revert <run>` | keeper, on the owner's word | opens one pull request that reverses everything a run merged, newest first, and sets its slices back to `todo`. It lands through the same gate |

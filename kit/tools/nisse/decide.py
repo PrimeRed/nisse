@@ -293,7 +293,7 @@ class Wake:
         if stray:
             # The guard that stands in for spike S17 (D38).
             return self.close("main has changed by something that is no "
-                              f"landing of this run: {stray}")
+                              f"landing of this run: {stray}", stray=True)
         name, one, since = flight(self.project, self.entries)
         return self.aloft(name, one, since) if name else self.grounded()
 

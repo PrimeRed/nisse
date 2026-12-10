@@ -516,14 +516,17 @@ def log():
         did("started", "clock-1", session="s4", title="h4")]
 
 
-class Report(base.OnGitHub):
+class Report(base.InARun):
     """`nisse report`: what a run cost, added up from its log."""
 
     def setUp(self):
         super().setUp()
-        doc = self.root / "docs/modules/commands.md"
-        doc.write_text(doc.read_text().replace("state: approved",
-                                               "state: built", 1))
+        self.github(issues=[], comments={})
+        # Main has built a module that the keeper's checkout, never
+        # brought up to date, has not.
+        self.on_main(("docs/modules/commands.md", "state: approved",
+                      "state: built"))
+        self.git("reset", "-q", "--hard", "HEAD~1")
 
     def test_it_adds_up_the_open_run(self):
         self.a_run(entries=[base.entry(base.runs_say(one), one)
@@ -543,7 +546,8 @@ class Report(base.OnGitHub):
             "review": {"runs": 1, "cost": 100}, "flags": {"steps": 1},
             "medians": {"S": {"per_line": 100, "slices": 1}},
             "looks": [{"answer": "carry_on", "why": "the two were alike",
-                       "proposals": "queue: store: a fact, 40 steps"}]})
+                       "proposals": "queue: store: a fact, 40 steps"}],
+            "publishing": False})
         self.assertEqual([(one["slice"], one["end"], one["tokens"],
                            one["lines"], one["helpers"]) for one in rows], [
             ("commands-1", "landed", 1000, 10, 1),
@@ -568,6 +572,11 @@ class Report(base.OnGitHub):
             "Flags: steps 1.",
             "Medians of the cost per changed line: S 100 (1 slice)."])
         self.assertEqual(self.writes(), [])
+        # A keeper that began to publish says so in the log, and the
+        # report tells the next wake.
+        self.nisse("log", "publishing")
+        self.assertTrue(json.loads(self.nisse("report", "--json")[0])[
+            "publishing"])
 
     def test_it_adds_up_the_last_run_another_or_every_run(self):
         self.a_run(5, "closed", entries=[base.entry(base.runs_say(one), one)
@@ -744,6 +753,23 @@ class LeftBehind(base.InARun):
         self.assertIn("is merged into main", self.nisse(
             "land", str(pull["number"]), "--setup")[0])
 
+    def test_a_close_branch_that_holds_more_than_docs_does_not_land(self):
+        self.close(f"queue={FACT}")
+        pull = self.held("pulls")[-1]
+        # Something else pushed to the close's branch, unseen.
+        other = self.clone()
+        self.git("fetch", "-q", "origin", "nisse/close-7", at=other)
+        self.git("checkout", "-q", "FETCH_HEAD", at=other)
+        head = self.commit(other, "tally/store.py", "gone = True\n",
+                           push="nisse/close-7")
+        self.checks(head, base.GREEN)
+        said = self.nisse("land", str(pull["number"]), "--setup", code=1)
+        self.assertIn("its branch nisse/close-7 changes tally/store.py, "
+                      "and `nisse answer` and `nisse run close` write only "
+                      "module docs, the index and the queue there",
+                      "\n".join(said))
+        self.assertFalse(self.held("pulls")[-1]["merged"])
+
     def test_a_line_the_queue_has_already_opens_nothing(self):
         line = "store: a count written as `3.0` is refused, though it is " \
                "a whole number."
@@ -761,7 +787,9 @@ class LeftBehind(base.InARun):
                  "and the analyst gives at most 3"),
                 (["published=a", "published=b"], "`published=b` is not a "
                  "field with its value, given once"),
-                (["ask= "], "`ask=` is not a field with its value")):
+                (["ask= "], "`ask=` is not a field with its value"),
+                (["queue=store: TODO say more"], "`queue=store: TODO say "
+                 "more` holds a word that the docs check reads as a gap")):
             self.stops(self.close(*args, code=2), "nisse run close", rule,
                        "")
         self.assertEqual(self.writes(), [])

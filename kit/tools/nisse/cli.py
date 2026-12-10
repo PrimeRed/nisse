@@ -647,6 +647,10 @@ def closing(words, project):
                           "value" + ", given once" * bool(text), CLOSE))
         elif name == "published":
             published = text
+        elif docs_check.SLOT.search(text):
+            wrong.append((f"`{name}={text[:60]}` holds a word that the docs "
+                          "check reads as a gap still to fill", "Say it "
+                          "without TODO, TBD, FIXME or XXX"))
         elif name == "queue" and not re.match(plan.DEFECT, text):
             wrong.append((f"the line for the queue `{text[:60]}` does not "
                           "name its module first", CLOSE))
@@ -1702,18 +1706,22 @@ def report_(root, args):
         closed = seen.closed()
         chosen = ([going] if going else []) + (
             closed if every else closed[:1] * (not going))
-    now, found, looked = plan.read(root), [], []
+    # The keeper's checkout is not brought up to date: what is built
+    # is what main says.
+    now, found, looked, begun = on_main(root), [], [], False
     for issue in chosen:
         entries = seen.entries(issue["number"])
         found += report.rows(entries, now, issue["number"])
         looked += report.looks(entries)
+        begun |= issue is chosen[0] and any(
+            entry["event"] == "publishing" for entry in entries)
     # The medians the newest of them gives the run after it.
     newest = chosen[0] if chosen else None
     kept = measure.carried(runs.Run(newest).per_line, report.landings(
         [one for one in found if one["run"] == newest["number"]])) \
         if newest else {}
     said = dict({"runs": [issue["number"] for issue in chosen]},
-                **report.total(found, now, kept, looked))
+                **report.total(found, now, kept, looked), publishing=begun)
     if not chosen:
         return 0, ["report: no run has been opened here, so there is "
                    "nothing to add up."], said
@@ -1946,6 +1954,13 @@ def land_(root, args):
             runs.write(name, it.number, {
                 "event": word["event"], "slice": asked, "pr": number,
                 "commit": there, "main": repo.parents(root, there)[1]})
+    more = setup and kept_to_docs(pull["branch"]) and strange(root, there)
+    if more:
+        return refused(number, [
+            f"its branch {pull['branch']} changes {more}, and `nisse "
+            "answer` and `nisse run close` write only module docs, the "
+            "index and the queue there: something else wrote to it"],
+            fix, about)
     checked_ = pulls.runs(name, there)
     said, red = decide.verdict(checked_)
     if said != "green":
@@ -2289,6 +2304,23 @@ ANSWERED = ("The owner's answers to open questions",
 ANSWERABLE = re.compile(r"docs/INDEX\.md|docs/QUEUE\.md|docs/modules/[^/]+\.md")
 
 
+def kept_to_docs(branch):
+    """True for a branch that only `nisse answer` or `nisse run close`
+    writes, which lands with `--setup` and no one present."""
+    return branch == ANSWERS or bool(re.fullmatch(
+        re.escape(repo.BRANCHES) + r"close-[0-9]+", branch))
+
+
+def strange(root, head):
+    """What a branch of `kept_to_docs` changes besides module docs,
+    the index and the queue, listed, or nothing."""
+    try:
+        return land.listed([path for path in repo.changed(root, head)[1]
+                            if not ANSWERABLE.fullmatch(path)])
+    except repo.Unrelated:
+        return "what it holds, with none of main's history"
+
+
 def today():
     now = datetime.now(timezone.utc)
     return f"{now.day} {now:%B} {now.year}"
@@ -2312,12 +2344,7 @@ def answering(root, step, name):
             f"github.com, or delete the branch {ANSWERS} there to start "
             "again from main. Then run this again")])
     if waiting:
-        try:
-            more = land.listed([
-                path for path in repo.changed(root, there)[1]
-                if not ANSWERABLE.fullmatch(path)])
-        except repo.Unrelated:
-            more = "what it holds, with none of main's history"
+        more = strange(root, there)
         if more:
             return None, False, stop(step, [(
                 f"the branch {ANSWERS} changes {more}, and `nisse answer` "
@@ -2510,11 +2537,17 @@ def answer_(root, args):
         held = questions.asked(text)
         found = questions.named(held, title)
         rows = questions.taken(text)
-        if not found and len(questions.reviewing(rows, title)) == 1:
+        both = questions.reviewing(rows, title)
+        if found and both:
+            return stop(step, [(
+                f"\"{title}\" is in a question of {module.file} and in a "
+                "choice taken for review there", "Give more of its words, "
+                "so that they stand for the one meant and not the other")])
+        if not found and len(both) == 1:
             return review(root, folder, base, waiting, name, module, text,
-                          questions.reviewing(rows, title)[0], choice)
+                          both[0], choice)
         if len(found) != 1:
-            many = found or questions.reviewing(rows, title)
+            many = found or both
             return stop(step, [(
                 f"{module.file} has " + ("more than one question" if found
                                          else "more than one choice taken "

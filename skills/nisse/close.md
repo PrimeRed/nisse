@@ -15,10 +15,15 @@ landed stays landed, and what did not waits for the owner.
    `close` and the report's JSON as step 2 gave it, and nothing
    else. It answers `none`, or at most three proposals, each a line
    that begins `queue:` or `ask:`.
-4. **Publish**, where a row's `end` is `landed`. Read the
-   Publishing section of `docs/NISSE.md` as main has it:
+4. **Publish**, where a row's `end` is `landed` and the `close`
+   gave no `stray`: main holds nothing but the run's landings. Where
+   the report says `"publishing": true`, you began before and were
+   cut short: begin no more, and keep the line `begun, and cut short
+   before it answered`. Otherwise read the Publishing section of
+   `docs/NISSE.md` as main has it:
    `git show origin/main:docs/NISSE.md`. Where it begins None, or
-   there is none, skip this step. Otherwise start a subagent with
+   there is none, skip this step. Otherwise first
+   `tools/nisse/nisse log publishing`, then start a subagent with
    the `Agent` tool. Its `prompt` is the text of
    [`publish.md`](publish.md), beside the skill, then the project's
    folder, then that section whole, and nothing else. Its answer is
@@ -27,10 +32,12 @@ landed stays landed, and what did not waits for the owner.
 5. `tools/nisse/nisse run close --me <your id> "<reason>"`, then
    each proposal of step 3 as `queue="<what follows queue: >"` or
    `ask="<what follows ask: >"`, and `published="<the line of step
-   4>"` where it ran. Run again, it changes nothing more and gives
-   the same `pr`, `proposals` and `published`. Where it says the
-   run is kept by another session, the run is not yours to close:
-   do as the skill says for that, and stop here.
+   4>"` where there is one. Leave out of each any backtick, quote or
+   dollar sign, which the shell would read. Run again, it changes
+   nothing more and gives the same `pr`, `proposals` and
+   `published`. Where it says the run is kept by another session,
+   the run is not yours to close: do as the skill says for that, and
+   stop here.
 6. **Stop the wakes.** `delete_trigger` the pending check-in, and
    `unsubscribe_pr_activity` where the `close` names a `pr`.
 7. **The close pull request.** Where `run close` gives a `pr`, that
@@ -98,17 +105,21 @@ landed stays landed, and what did not waits for the owner.
       `tools/nisse/nisse answer <module> "<a few words of the
       choice>" <n>`: 1 to keep it, 2 for what was considered, or
       the owner's own words. Where the owner would change it and
-      gave no words, ask how, in a question of its own.
+      gave no words, ask how, in a question of its own, with the
+      answers "Keep it after all" and "Leave it for now", and the
+      owner's words under Other. Leave it for now needs nothing
+      written.
     - Each `ask` proposal: whether to make it, through adapt. The
       answers are "Yes" (recommended) and "No". On a yes,
       `tools/nisse/nisse answer --process "<a few words of it>"`.
       Anything else is a no, and needs nothing written.
 
-    Words given to `nisse answer` have no backticks and no quotes in
-    them. The answers wait in one pull request, which `answer`
-    names. Land it as the close pull request in step 7. Then say in
-    one line what landed, and end your turn. Where nothing waits,
-    and nothing was proposed, there is no step 10.
+    Words given to `nisse answer` have no backtick, quote or dollar
+    sign in them. The answers wait in one pull request, which
+    `answer` names. Land it as the close pull request in step 7.
+    Then say in one line what landed, and end your turn. Where
+    nothing waits, and there is no `ask` proposal, there is no step
+    10.
 
 ## A run you closed before
 

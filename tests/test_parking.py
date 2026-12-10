@@ -560,6 +560,18 @@ class AnswerWhatWaits(Answer):
         self.assertEqual(([one["module"] for one in said["questions"]],
                           said["choices"]), (["store"], []))
 
+    def test_words_in_a_question_and_in_a_choice_stop(self):
+        self.on_main(("docs/modules/store.md", "## 7. Open questions\n\n"
+                      "None.", "## 7. Open questions\n\n"
+                      + base.QUESTION.replace("build: yes", "build: no")
+                      .rstrip()))
+        before = self.writes()
+        self.stops(self.answer("store", "a", "1", code=2), "nisse answer",
+                   "\"a\" is in a question of docs/modules/store.md and in "
+                   "a choice taken for review there", "Give more of its "
+                   "words, so that they stand for the one meant")
+        self.assertEqual(self.writes(), before)
+
     def test_a_choice_kept_says_so_in_its_row(self):
         said = self.answer("store", "then swap", "1")
         pr = self.held("pulls")[-1]["number"]

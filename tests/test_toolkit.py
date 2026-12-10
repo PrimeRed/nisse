@@ -1426,7 +1426,7 @@ class Log(OnGitHub):
     def test_an_event_off_the_list_or_a_subcommands_own_is_refused(self):
         self.a_run()
         events = "started, reviewed, sent_back, rerun, landed, deferred, " \
-                 "recovered, stop"
+                 "recovered, stop, publishing"
         for args, rule in (
                 (["merged"], "`merged` is no event of a run"),
                 ([], "it was not told which event to log"),
@@ -2050,8 +2050,9 @@ class Schema(OnGitHub):
         self.park("history")
         self.write("docs/modules/bare.md", "# No front matter\n")
         self.write("tools/nisse/extra.py", "")
+        # `report` reads main, so it is shown in a run on GitHub, below.
         for name in ("check", "index", "manifest", "run open", "log",
-                     "status", "report", "run close"):
+                     "status", "run close"):
             with self.subTest(name):
                 run = subprocess.run(
                     [sys.executable, str(self.root / "tools" / "nisse"
@@ -2066,9 +2067,6 @@ class Schema(OnGitHub):
                     said["run"]["flight"] = want["run"]["flight"]
                 if "medians" in want:
                     said["medians"] = want["medians"]
-                if name == "report":
-                    said.update(modules=want["modules"], flags=want["flags"],
-                                looks=want["looks"])
                 # A line for the queue opens a pull request, which needs
                 # a repository on GitHub that this one has not.
                 if name == "run close":
@@ -3136,7 +3134,7 @@ class Next(InARun):
             self.assertEqual(self.next(helper), {
                 "action": "close", "reason": "main has changed by something "
                 f"that is no landing of this run: the commit {first[:7]} (By "
-                "hand)"}, helper)
+                "hand)", "stray": True}, helper)
         second = self.commit(other, "tally/new.py", "# newer\n", "More",
                              push="main")
         self.assertTrue(self.next()["reason"].endswith(
@@ -3596,7 +3594,7 @@ class Decide(unittest.TestCase):
                     pull(), [GREEN], stray="the commit abc1234 (By hand)")),
                 {"action": "close", "reason": "main has changed by something "
                  "that is no landing of this run: the commit abc1234 (By "
-                 "hand)"})
+                 "hand)", "stray": True})
             self.assertEqual(self.seen.asked, [])
         self.decide(self.TWO, [did("opened")])      # An older kit's run.
         self.assertEqual(self.seen.watched[0], "")
@@ -4580,6 +4578,17 @@ class SchemaOfARun(InARun):
         self.assertEqual(shape(said), shape(want))
         self.assertEqual(dict(said, commit="", acceptance=[]),
                          dict(want, commit="", acceptance=[]))
+
+    def test_the_report_is_as_shown(self):
+        self.nisse("log", "landed", "slice=commands-1", "pr=12",
+                   "commit=0123abc", "cost=4.2")
+        said, want = json.loads(self.nisse("report", "--json")[0]), \
+            shown()["report"][0]
+        # What this run has not yet: a measured landing for the medians,
+        # a module built, a flag, a look at a review.
+        said.update(medians=want["medians"], modules=want["modules"],
+                    flags=want["flags"], looks=want["looks"])
+        self.assertEqual(shape(said), shape(want))
 
     def test_when_next_stops_it_still_prints_json(self):
         self.assertEqual(sorted(self.next(me="session_other", code=2)),

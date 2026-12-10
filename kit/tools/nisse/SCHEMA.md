@@ -191,7 +191,8 @@ are under "The run issue" below.
 ```
 
 `written` is false when the same entry is the newest one already,
-and for a `stop` when the run has been told to stop before. An entry
+and for a `stop` when the run has been told to stop before. `nisse
+log publishing` takes no field. An entry
 that a subcommand writes is that subcommand's alone: `nisse log pr`
 is refused, and so are `opened`, `flagged`, `parked`, `blocked`,
 `taken` and `closed`.
@@ -355,6 +356,8 @@ slice is in flight, and `pr` once its pull request is found.
 
 `reason` is one line, for `nisse run close` to write. `slice` and
 `pr` are given when the run closes over a slice in flight. A close
+because main has changed by something that is no landing of the run
+(D38) adds `stray`: true. A close
 for nothing being ready adds `held`, as `[{"module": "history",
 "why": "it is parked"}]`, with every module that waits, a fix the
 run may not do among them. A close for a run whose
@@ -643,6 +646,7 @@ one and the newest hundred closed. It changes nothing.
  "medians": {"S": {"per_line": 4200, "slices": 7}},
  "looks": [{"answer": "carry_on", "why": "...",
             "proposals": "queue: store: ..."}],
+ "publishing": false,
  "rows": [{"slice": "store-1", "run": 14, "module": "store",
            "size": "S", "kind": "build", "pr": 12, "end": "landed",
            "dollars": 2.1, "tokens": 600000, "lines": 140,
@@ -670,15 +674,18 @@ dollars, and fresh input tokens. `unmeasured` counts the helpers of
 slices that ended, and left no figures: a record not found, or a
 helper that stopped before it pushed.
 
-`modules` gives each module built now that a row is of, over every
-helper of every slice of it, and `dollars.per_module` is all the
-dollars over how many those are, or null where there are none. `first_pass` counts the slices that
-landed with no `sent_back` and no `rerun`: their full check, as CI
-ran it, was green at the first try. `cold`, `review` and `flags` add
-up the figures and the `flagged` entries. `medians` are the newest
-run's, as its close would carry them (see `nisse run close`). `looks`
-gives each `reviewed` entry: what the analyst's look at a review
-answered, and the proposals it gave, as one line.
+`modules` gives each module that main has built and a row is of, over
+every helper of every slice of it, and `dollars.per_module` is all the
+dollars over how many those are, or null where there are none. Slices
+are read as main has them too. `first_pass` counts the slices that
+landed with no `sent_back` and no `rerun`: their full check, as CI ran
+it, was green at the first try. `cold`, `review` and `flags` add up
+the figures and the `flagged` entries. `medians` are the newest run's,
+as its close would carry them (see `nisse run close`). `looks` gives
+each `reviewed` entry: what the analyst's look at a review answered,
+and the proposals it gave, as one line. `publishing` is true where the
+newest run's log has a `publishing` entry: its keeper began to
+publish.
 
 ## `nisse land --json`
 
@@ -695,7 +702,10 @@ checkout is not touched.
 
 `nisse land <pr> --setup` lands what start or adapt wrote, with the
 owner present. It stops while a run is open. It asks only for the
-green checks, the two steps and a branch up to date with main.
+green checks, the two steps and a branch up to date with main. The
+branches `nisse/answers` and `nisse/close-<run>`, which `nisse
+answer` and `nisse run close` write, may change only module docs,
+the index and the queue.
 
 ```json
 {"pr": 12, "slice": "commands-1",
@@ -1060,4 +1070,5 @@ are left to the JSON.
 | `recovered` | the keeper, with `nisse log`, once the fresh helper is started | `slice`, `session`, `title`; from the keeper, the `cost` of the helper it replaced too |
 | `taken` | `nisse run take`, and nothing else | `keeper`, the new one, and `from`, the one before |
 | `stop` | any of the owner's conversations, with `nisse log stop` | nothing |
+| `publishing` | the keeper, with `nisse log`, as it starts to publish at the close, so that a keeper that wakes again never publishes twice | nothing |
 | `closed` | `nisse run close`, and nothing else | `reason`, `per_line` and `medians` (see `nisse run close`); `proposals`, as `{"queue": [], "ask": []}`, where the analyst gave any; `published` where the keeper published; and `pr` where it opened one for what the run leaves behind it |

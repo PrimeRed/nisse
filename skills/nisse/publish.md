@@ -24,4 +24,4 @@ owner's own steps.
 
 Answer in one line, and nothing else: where it was published, as a
 link, or the step where you stopped and what went wrong. In plain
-words, with no backticks and no quotes.
+words, with no backticks, no quotes and no dollar sign.

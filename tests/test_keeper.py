@@ -276,7 +276,12 @@ class Skill(unittest.TestCase):
                         cells(self.body, "`action`", 1)))["review"]
         self.assertIn("any after are its proposals", said)
         self.assertIn("with no `proposals` where it gave none", said)
+        # The shell reads a dollar sign or a backtick in double quotes.
+        self.assertIn("with no backtick, quote or dollar sign in a value",
+                      said)
         brief = ANALYST.read_text(encoding="utf-8")
+        self.assertEqual(" ".join(brief.split()).count(
+            "no backticks, no quotes and no dollar sign"), 3)
         part = brief[brief.index("## A review"):brief.index("## A deferral")]
         self.assertIn("Answer in two lines, then your proposals", part)
         # What the log keeps, the report gives the look at the close.
@@ -465,8 +470,8 @@ class Close(unittest.TestCase):
         self.assertIn('`tools/nisse/nisse run close --me <your id> '
                       '"<reason>"`', self.step(5))
         # A keeper whose run was taken from it closes nothing.
-        self.assertRegex(self.step(5), r"kept by another session, the run "
-                         r"is not yours to\s+close")
+        self.assertRegex(self.step(5), r"kept by another session,\s+the "
+                         r"run\s+is not yours to\s+close")
         for tool in ("`delete_trigger`", "`unsubscribe_pr_activity`"):
             self.assertIn(tool, self.step(6))
         # What `run close` is given is gathered before it: the look at
@@ -536,12 +541,25 @@ class Close(unittest.TestCase):
         self.assertIn("begins `queue:` or `ask:`", said)
 
     def test_publishing_is_the_owners_steps_from_main_and_kept_once(self):
-        said = self.step(4)
+        said = " ".join(self.step(4).split())
         self.assertIn("where a row's `end` is `landed`", said)
         self.assertIn("`git show origin/main:docs/NISSE.md`", said)
         self.assertIn("Where it begins None", said)
         self.assertIn("[`publish.md`](publish.md)", said)
-        self.assertIn("Keep\n   that line, and nothing else of it", said)
+        self.assertIn("Keep that line, and nothing else of it", said)
+        # Never on a main that took what no landing made (D38), and
+        # never twice: the log says it began, before it begins.
+        self.assertIn("the `close` gave no `stray`", said)
+        source = (helper.TOOLS / "decide.py").read_text(encoding="utf-8")
+        self.assertIn("stray=True", source)
+        self.assertIn("publishing", run.EVENTS)
+        self.assertNotIn("publishing", run.OWN)
+        self.assertIn('Where the report says `"publishing": true`, you '
+                      "began before and were cut short: begin no more", said)
+        self.assertLess(said.index("`tools/nisse/nisse log publishing`"),
+                        said.index("`Agent`"))
+        shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
+        self.assertIn(' "publishing": false,', shown)
         # What it gave is written in the closing entry, once, so a run
         # closed before is never published again.
         self.assertIn('`published="<the line of step\n   4>"`', self.step(5))
@@ -607,7 +625,12 @@ class Close(unittest.TestCase):
         self.assertIn('"Keep it" (recommended)', said)
         source = (helper.TOOLS / "questions.py").read_text(encoding="utf-8")
         self.assertIn('offered = ["keep"] + [row["considered"]]', source)
-        self.assertIn("no backticks and no quotes", said)
+        self.assertIn("no backtick, quote or dollar sign", said)
+        self.assertIn("Leave out of each any backtick, quote or dollar "
+                      "sign", " ".join(self.step(5).split()))
+        # Every question has answers to tap.
+        self.assertIn('the answers "Keep it after all" and "Leave it for '
+                      'now"', said)
         # The answers land as the close pull request does.
         self.assertIn("Land it as the close pull request in step 7", said)
 

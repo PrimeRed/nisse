@@ -223,8 +223,8 @@ it through the repository or not at all.
 1. Nothing lands unchecked. Work in hand stays on its branch,
    pushed.
 2. **The analyst's look at the close**, then **publish**, if the
-   project's `docs/NISSE.md` on main lists publish steps and
-   something landed. The keeper runs the steps through a subagent,
+   project's `docs/NISSE.md` on main lists publish steps, something
+   landed, and main holds nothing but the run's landings (D38). The keeper runs the steps through a subagent,
    so their output stays out of its own context, and keeps one line:
    the link, or where it stopped.
 3. `nisse run close` writes the reason, the run's medians, the
@@ -430,8 +430,8 @@ None.
     and the review's proposals, and gives the run's: `queue:` a
     missing fact, `ask:` a change to the process.
   - The look and publishing come before `run close`, which keeps
-    both in the closing entry, once: a keeper that wakes again never
-    publishes twice. A missing fact goes under Defects, naming its
+    both in the closing entry, once. A `publishing` entry is logged
+    first: a keeper that wakes again never publishes twice. A missing fact goes under Defects, naming its
     module, so a later run can take it in as a fix.
   - Publishing runs main's own steps, from a working tree of main.
   - The report is read from `nisse report` and from `nisse answer`,
@@ -444,4 +444,4 @@ None.
     dependencies in the report. Not tried: how long a tap question
     waits for an owner who is away.
 
-  Sized M: about 520 lines of code, 430 of tests, 200 of prose.
+  Sized S: about 560 lines of code, 520 of tests, 210 of prose.

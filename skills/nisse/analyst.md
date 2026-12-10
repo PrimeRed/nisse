@@ -29,8 +29,9 @@ at all. There are two kinds.
   question for the owner.
 
 Propose only what the figures show, and nothing for a slice whose
-trouble was its own. Write in plain words, with no backticks and no
-quotes, each line under 300 characters.
+trouble was its own. Write in plain words, with no backticks, no
+quotes and no dollar sign (a sum is 4.10 dollars), each line under
+300 characters.
 
 ## A review: two slices in a row were flagged
 
@@ -56,9 +57,10 @@ when the cause belonged to these two slices alone.
 
 Answer in two lines, then your proposals, and nothing else. The
 first line is `carry_on` or `close`. The second says why, in plain
-words, with no backticks and no quotes. The proposals follow, one
-to a line, or none. They wait in the run's log for the look at the
-close, which reads them again with the whole run.
+words, with no backticks, no quotes and no dollar sign. The
+proposals follow, one to a line, or none. They wait in the run's log
+for the look at the close, which reads them again with the whole
+run.
 
 ## A deferral: a helper that could not say why
 
@@ -81,7 +83,7 @@ environment, or a usage limit.
 
 Answer in two lines, and nothing else. The first says what went
 wrong, and the second what would have prevented it, in plain words,
-with no backticks and no quotes.
+with no backticks, no quotes and no dollar sign.
 
 ## The close: what the run proposes
 

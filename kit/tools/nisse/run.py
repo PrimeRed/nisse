@@ -21,7 +21,7 @@ LABEL = "nisse-run"
 EVENTS = ["opened", "started", "pr", "flagged", "reviewed", "sent_back",
           "rerun",
           "landed", "deferred", "parked", "blocked", "recovered", "taken",
-          "stop", "closed"]
+          "stop", "publishing", "closed"]
 # The entries that only their own subcommand writes.
 OWN = {"opened": "run open", "pr": "finish", "flagged": "finish",
        "parked": "park", "blocked": "blocked", "taken": "run take",
