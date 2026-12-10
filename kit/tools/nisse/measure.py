@@ -336,28 +336,85 @@ def median(values):
     return round(statistics.median(values)) if values else None
 
 
+def figure(value):
+    """A figure as a number, or None where it is none."""
+    return value if type(value) in (int, float) else None
+
+
+def values(found):
+    """The figures of a slice that a ceiling holds, by counter. One that
+    is not known, or that a log holds in another form, is None."""
+    runs, largest = found.get("full_checks"), found.get("largest")
+    chars = [figure(one.get("chars")) for one in largest
+             if isinstance(one, dict)] if isinstance(largest, list) else []
+    return {"steps": figure(found.get("steps")),
+            "peak": figure(found.get("peak")),
+            "rereads": figure(found.get("rereads")),
+            "full_checks": figure(runs.get("runs"))
+            if isinstance(runs, dict) else None,
+            "cold": figure(found.get("cold")),
+            "largest": max([one for one in chars if one is not None],
+                           default=0) if isinstance(largest, list) else None,
+            "per_line": figure(found.get("per_line"))}
+
+
+def ceilings(size, kept):
+    """Each counter's ceiling for a slice of a size. Cost per changed
+    line is held to twice the median of the project's slices of the
+    same size, once there are five of them, and until then to the
+    kit's own ceiling. `kept` holds those figures, by size, as the
+    run's body has them."""
+    found = dict(CEILINGS)
+    same = [value for value in (kept or {}).get(size, [])
+            if figure(value) is not None] if isinstance(kept, dict) else []
+    if len(same) >= ENOUGH:
+        found["per_line"] = TWICE * median(same)
+    return found
+
+
 def over(found, size, kept):
     """The counters of a slice's figures past their ceilings, each as
-    {"counter", "value", "ceiling"}. Cost per changed line is held to
-    twice the median of the project's slices of the same size, once
-    there are five of them, and until then to the kit's own ceiling.
-    `kept` holds those figures, by size, as the run's body has them."""
-    values = {"steps": found["steps"], "peak": found["peak"],
-              "rereads": found["rereads"],
-              "full_checks": found["full_checks"]["runs"],
-              "cold": found["cold"],
-              "largest": max([one["chars"] for one in found["largest"]],
-                             default=0),
-              "per_line": found["per_line"]}
-    ceilings = dict(CEILINGS)
-    same = [value for value in (kept or {}).get(size, [])
-            if type(value) in (int, float)]
-    if len(same) >= ENOUGH:
-        ceilings["per_line"] = TWICE * median(same)
-    return [{"counter": name, "value": values[name],
-             "ceiling": ceilings[name]}
-            for name in CEILINGS if values[name] is not None
-            and values[name] > ceilings[name]]
+    {"counter", "value", "ceiling"}."""
+    held, ceiling = values(found), ceilings(size, kept)
+    return [{"counter": name, "value": held[name], "ceiling": ceiling[name]}
+            for name in CEILINGS if held[name] is not None
+            and held[name] > ceiling[name]]
+
+
+def beside(helpers, kept):
+    """Each ceiling beside the median of the figures it held a run's
+    helpers to (D42), so that a ceiling every helper crosses reads as
+    the ceiling's fault. `helpers` holds each helper's figures with
+    its slice's size, as (size, figures). A row for each counter that a
+    figure is known for: its ceiling, the median, how many figures were
+    over the ceiling, and of how many. Cost per changed line is held by
+    size, so it has a row for each size, which the row names."""
+    rows = []
+    for name in CEILINGS:
+        sizes = sorted({size for size, _ in helpers}) \
+            if name == "per_line" else [None]
+        for size in sizes:
+            held = [values(found)[name] for one, found in helpers
+                    if size is None or one == size]
+            held = [value for value in held if value is not None]
+            if not held:
+                continue
+            ceiling = ceilings(size or "", kept)[name]
+            rows.append({"counter": name,
+                         **({"size": size} if size is not None else {}),
+                         "ceiling": ceiling, "median": median(held),
+                         "over": sum(value > ceiling for value in held),
+                         "of": len(held)})
+    return rows
+
+
+def compared(rows):
+    """The ceilings beside the medians, in words."""
+    return "; ".join(
+        f"{SAID[one['counter']]}" + (f" ({one['size']})"
+                                    if one.get("size") else "")
+        + f": ceiling {one['ceiling']:,}, median {one['median']:,}, "
+        f"{one['over']} of {one['of']} over" for one in rows)
 
 
 def carried(before, found):

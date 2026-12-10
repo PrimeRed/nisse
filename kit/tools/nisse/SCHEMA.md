@@ -191,8 +191,10 @@ are under "The run issue" below.
 ```
 
 `written` is false when the same entry is the newest one already,
-and for a `stop` when the run has been told to stop before. `nisse
-log publishing` takes no field. An entry
+for a `stop` when the run has been told to stop before, and for a
+`priced` when every helper of its slice has its cost logged already,
+on whichever entry. A `priced` for a slice whose helper the log does
+not name stops it. `nisse log publishing` takes no field. An entry
 that a subcommand writes is that subcommand's alone: `nisse log pr`
 is refused, and so are `opened`, `flagged`, `parked`, `blocked`,
 `taken` and `closed`.
@@ -237,9 +239,11 @@ rule:
   finish` takes out.
 - **A look**, `<module>-look`, of `design` kind, is the look over the
   design of a module marked `review: true` that has no design slice
-  left, once it is `designed` or further on. It is ready as a design
-  slice is. It has landed once the mark is off, which `nisse finish`
-  takes off.
+  left, once it is `designed` or further on, or parked by its look.
+  It is ready as a design slice is. It has landed once the mark is
+  off, which `nisse finish` takes off. It may add build slices to its
+  module's list, for work that another module's design needs of it
+  (see `nisse land`).
 
 A look whose module a later landing marks again, or a fix whose line
 comes back to the queue, is due again: a landing in the log counts
@@ -320,6 +324,10 @@ its work. `recover` and `defer` add `interrupt`, as
  "flagged": [{"slice": "commands-1", "pr": 12, "over": ["steps"],
               "why": "I read the store's tests three times. ...",
               "figures": {"steps": 96, "cost": 812400}}],
+ "ceilings": [{"counter": "steps", "ceiling": 80, "median": 91,
+               "over": 4, "of": 4},
+              {"counter": "per_line", "size": "S", "ceiling": 8400,
+               "median": 3900, "over": 1, "of": 4}],
  "why": "two slices in a row were flagged: commands-1 and commands-2"}
 ```
 
@@ -327,7 +335,9 @@ The last two slices that landed were both flagged since the analyst
 last looked. `flagged` has one item for each, in their order: the
 pull request, the counters over their ceilings, the helper's own
 lines on why, and its figures as its newest `pr` entry gives them,
-or null. It waits out a usage limit, as a start does. Nothing starts
+or null. `ceilings` sets each ceiling beside the run's median (D42):
+see `nisse report`. It waits out a usage limit, as a start does.
+Nothing starts
 until the analyst's look is logged as `reviewed`. Its `answer=close`
 closes the run, with the analyst's `why` in the reason;
 `answer=carry_on` goes on, and a flag before the look does not count
@@ -355,7 +365,8 @@ slice is in flight, and `pr` once its pull request is found.
 ```
 
 `reason` is one line, for `nisse run close` to write. `slice` and
-`pr` are given when the run closes over a slice in flight. A close
+`pr` are given when the run closes over a slice in flight, whose
+helper the keeper prices, as `priced`, before it closes. A close
 because main has changed by something that is no landing of the run
 (D38) adds `stray`: true. A close
 for nothing being ready adds `held`, as `[{"module": "history",
@@ -431,7 +442,7 @@ right.
  "done_check": "python3 -m unittest tests.test_history",
  "choices": "park",
  "must_read": ["CLAUDE.md", "docs/modules/history.md", "docs/RULES.md"],
- "sources": ["docs/sources/first-plan.md#looking-back"],
+ "sources": ["docs/sources/first-plan.md#looking-back"], "set_by": [],
  "acceptance": ["1. WHEN a count changes, ..."]}
 ```
 
@@ -447,7 +458,15 @@ is every line under the module doc's Acceptance heading, as written:
 the lines for a person leave them out, and say where they are, when
 there are more than 30. For a fix the lines for a person give the
 defect line, and that its test fails without the fix; for a look,
-why the module is marked and what the look is for.
+why the module is marked, by which landings, and what a look may
+change. `set_by` names those landings for a look, oldest first, and
+is empty for any other slice: the slice whose landing set the mark
+that main's module doc has now, and each since that named the module
+under `affects:` too. Each is found in main's own line of commits,
+the newest 30 that changed a module doc or the queue: a slice its
+module's list says landed there, a fix whose line left the queue, or
+a look whose mark came off. A mark that no landing set, as start or
+adapt sets one, names none.
 
 ## `nisse finish --json`
 
@@ -637,13 +656,15 @@ one and the newest hundred closed. It changes nothing.
             "open": 1},
  "dollars": {"all": 12.4, "not_landed": 3.1, "per_module": 6.2},
  "tokens": {"all": 2100000, "not_landed": 400000},
- "unmeasured": 1,
+ "unmeasured": 1, "unpriced": 0,
  "modules": [{"module": "store", "dollars": 4.2, "tokens": 1100000,
               "slices": 2}],
  "first_pass": {"slices": 2, "of": 3},
  "cold": 1, "review": {"runs": 3, "cost": 200000},
  "flags": {"steps": 2},
  "medians": {"S": {"per_line": 4200, "slices": 7}},
+ "ceilings": [{"counter": "steps", "ceiling": 80, "median": 52,
+               "over": 1, "of": 5}],
  "looks": [{"answer": "carry_on", "why": "...",
             "proposals": "queue: store: ..."}],
  "publishing": false,
@@ -651,7 +672,7 @@ one and the newest hundred closed. It changes nothing.
            "size": "S", "kind": "build", "pr": 12, "end": "landed",
            "dollars": 2.1, "tokens": 600000, "lines": 140,
            "per_line": 4286, "measured": 1, "helpers": 1,
-           "first_pass": true, "cold": 0,
+           "unpriced": 0, "first_pass": true, "cold": 0,
            "review": {"runs": 1, "cost": 61000}, "flagged": [],
            "why": ""}]}
 ```
@@ -663,16 +684,21 @@ request its log names. `end` is what became of it: `landed`,
 `deferred`, `parked` or `blocked`, by the newest such entry, and
 `open` while it is in flight. A slice that did not land is one that
 ended in any but `landed`. `flagged` names the counters each of its
-`flagged` entries was over, and `why` is the newest one's words.
+`flagged` entries was over. `why` is its helper's newest words: why
+it was flagged, the question it parked on, or what it reported
+broken.
 
 `dollars` adds up the `cost` the keeper gave on any entry: when a
-slice lands, is deferred, or its helper is replaced. `tokens` adds
+slice lands, is deferred, or its helper is replaced, and when it
+prices a helper that ended with no cost, as a parking does. `tokens` adds
 up each helper's newest figures, from the `pr`, `parked` and
 `blocked` entries: a helper begins at each `started` or `recovered`
 entry of a new session. Both are in the units their entries hold:
 dollars, and fresh input tokens. `unmeasured` counts the helpers of
 slices that ended, and left no figures: a record not found, or a
-helper that stopped before it pushed.
+helper that stopped before it pushed. `unpriced` counts the helpers
+whose cost no entry gives, past the one still at work in an open run:
+the keeper priced none of them.
 
 `modules` gives each module that main has built and a row is of, over
 every helper of every slice of it, and `dollars.per_module` is all the
@@ -681,7 +707,12 @@ are read as main has them too. `first_pass` counts the slices that
 landed with no `sent_back` and no `rerun`: their full check, as CI ran
 it, was green at the first try. `cold`, `review` and `flags` add up
 the figures and the `flagged` entries. `medians` are the newest run's,
-as its close would carry them (see `nisse run close`). `looks` gives
+as its close would carry them (see `nisse run close`). `ceilings`
+sets each ceiling beside the median of the figures of the runs it
+reports, one helper's newest to each (D42): the counter, its `size`
+for `per_line`, which has a ceiling to each size, the ceiling, as
+the newest run holds a helper to it, the median, and how many `over`
+it `of` how many gave the counter. A counter none gave is left out. `looks` gives
 each `reviewed` entry: what the analyst's look at a review answered,
 and the proposals it gave, as one line. `publishing` is true where the
 newest run's log has a `publishing` entry: its keeper began to
@@ -752,9 +783,11 @@ module doc. A design slice that names an account its module did not
 have must leave the module `designed`, with a question that blocks
 the build open for the owner, and no slice takes its module out of
 `designed`. Of its own module's `slices` a slice changes only its
-own state. `nisse finish` asks these of a helper's work before it
-is pushed, as its `rules` step, apart from the mark, which it sets
-itself.
+own state, and a look adds build slices at the end of the list, each
+`todo` with an id above every one before it (D40): its module is
+`building` once it lands. `nisse finish` asks these of a helper's
+work before it is pushed, as its `rules` step, apart from the mark,
+which it sets itself.
 
 The head that GitHub makes when it
 brings a branch up to date is taken for the finished commit when it
@@ -801,7 +834,8 @@ under its Open questions, and the index. The work stays in the
 branch's history, as the parking's first parent, and none of it is
 in what lands. It pushes the parking to the slice's pull request,
 adds the question to the pull request's body under
-`## Parked by nisse park`, and writes the `parked` entry.
+`## Parked by nisse park`, with the helper's figures after it under
+`## What it cost`, and writes the `parked` entry.
 
 ```json
 {"slice": "commands-1", "branch": "nisse/commands-1",
@@ -1068,6 +1102,7 @@ are left to the JSON.
 | `parked` | `nisse park`, for the helper's parking. `nisse land` too, once it has merged it | `slice`, `pr`, `commit`, the parking, and `question`; `kept` where work was in hand; `figures` where the record was found. From `land`: `pr`, `commit` and `merge` |
 | `blocked` | `nisse blocked`, and nothing else | `slice`, `what`, `commit`, the work in hand; `pr` where one is open; `step` where `finish` gave up there; `figures` where the record was found |
 | `recovered` | the keeper, with `nisse log`, once the fresh helper is started | `slice`, `session`, `title`; from the keeper, the `cost` of the helper it replaced too |
+| `priced` | the keeper, with `nisse log`, for a helper whose end carries no cost: a parking, once `land` has merged it, and the slice a `close` names | `slice` and the helper's `cost` |
 | `taken` | `nisse run take`, and nothing else | `keeper`, the new one, and `from`, the one before |
 | `stop` | any of the owner's conversations, with `nisse log stop` | nothing |
 | `publishing` | the keeper, with `nisse log`, as it starts to publish at the close, so that a keeper that wakes again never publishes twice | nothing |

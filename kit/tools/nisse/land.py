@@ -128,14 +128,34 @@ ANSWER = ("only the owner's answer to its open questions takes a module on "
           "from there, written by `nisse answer`")
 
 
-LIST = ("of that list a slice sets only its own state, to `landed`: start "
-        "or adapt writes the list, with the owner present")
+LIST = ("of that list a slice sets only its own state, to `landed`, and a "
+        "look adds build slices at its end, each `todo` with an id above "
+        "every one before: start or adapt writes the rest, with the owner "
+        "present")
+
+
+def added(rows, before):
+    """True for rows that a look may add after the rows `before`: each
+    a build slice still to do, with an id above every one before it
+    (D40). What else a row holds is the docs check's to judge."""
+    highest = max((plan.whole(row.get("id")) for row in before
+                   if isinstance(row, dict)), default=0)
+    for row in rows:
+        number = plan.whole(row.get("id"), -1) if isinstance(row, dict) \
+            else -1
+        if number <= highest or row.get("kind") != "build" \
+                or row.get("state") != "todo":
+            return False
+        highest = number
+    return True
 
 
 def recut(before, after, one):
     """True when a slice changed its own module's list of slices: a
     slice added, taken out, or given another kind, title, size, phase
-    or state. Its own state is its own, and nothing else there (D37)."""
+    or state. Its own state is its own, and nothing else there (D37).
+    A look may add build slices at the end of the list, for work that
+    another module's design needs of its module (D40)."""
     def rows(module):
         rows = module.fields.get("slices")
         return [{key: value for key, value in row.items() if not (
@@ -144,7 +164,14 @@ def recut(before, after, one):
             if isinstance(rows, list) else rows
 
     was, now = before.named.get(one.module), after.named.get(one.module)
-    return bool(was and now and rows(was) != rows(now))
+    if not (was and now):
+        return False
+    old, new = rows(was), rows(now)
+    if one.id == plan.LOOK and isinstance(old, list) \
+            and isinstance(new, list) and len(new) > len(old) \
+            and added(new[len(old):], old):
+        new = new[:len(old)]
+    return old != new
 
 
 def unnamed(module, accounts):

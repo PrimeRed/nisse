@@ -28,9 +28,12 @@ def number(value):
 
 def slices(entries):
     """Each slice a run's log names, in the order it first names them:
-    what became of it, the dollars logged for it, whether it was sent
-    back or run again, the counters it was flagged for, and each of its
+    what became of it, the dollars logged for it and for how many of
+    its helpers, whether it was sent back or run again, the counters it
+    was flagged for, a helper's newest words on why, and each of its
     helpers' newest figures, a helper to each session that began on it.
+    A helper's words are why it was flagged, the question it parked
+    on, or what it reported broken.
     """
     found = {}
     for entry in entries:
@@ -38,9 +41,9 @@ def slices(entries):
         if not name:
             continue
         one = found.setdefault(name, {
-            "slice": name, "end": "", "dollars": 0, "again": False,
-            "flagged": [], "helpers": [], "sessions": [], "pr": None,
-            "why": ""})
+            "slice": name, "end": "", "dollars": 0, "priced": 0,
+            "again": False, "flagged": [], "helpers": [], "sessions": [],
+            "pr": None, "why": ""})
         event = entry["event"]
         session = plan.word(entry.get("session"))
         if not one["helpers"] or event in BEGUN \
@@ -51,14 +54,37 @@ def slices(entries):
             one["helpers"][-1] = entry["figures"]
         if event in ENDS:
             one["end"] = event
+        # The keeper prices one helper with each cost it logs.
         one["dollars"] += number(entry.get("cost"))
+        one["priced"] += type(entry.get("cost")) in (int, float)
         one["again"] |= event in ("sent_back", "rerun")
+        words = {"flagged": "why", "parked": "question",
+                 "blocked": "what"}.get(event)
+        if words and plan.word(entry.get(words)):
+            one["why"] = plan.clean(plan.word(entry.get(words)))
         if event == "flagged":
             one["flagged"] += plan.words(entry.get("over"))
-            one["why"] = plan.clean(plan.word(entry.get("why")))
         if type(entry.get("pr")) is int:
             one["pr"] = entry["pr"]
+    closed = any(entry["event"] == "closed" for entry in entries)
+    for one in found.values():
+        # A helper still at work in an open run is priced once it ends.
+        working = one["end"] == "" and not closed
+        one["unpriced"] = max(0, len(one["helpers"]) - working
+                              - one["priced"])
     return list(found.values())
+
+
+def figured(entries, project):
+    """Each helper's newest figures in a run's log, with the size of
+    its slice, as (size, figures), for the ceilings beside the run's
+    medians (D42)."""
+    found = []
+    for one in slices(entries):
+        known = project.slice(one["slice"])
+        found += [(known.size if known else "", each)
+                  for each in one["helpers"] if each]
+    return found
 
 
 def looks(entries):
@@ -90,6 +116,7 @@ def rows(entries, project, run=None):
             "tokens": tokens, "lines": lines,
             "per_line": round(tokens / lines) if tokens and lines else None,
             "measured": len(helpers), "helpers": len(one["helpers"]),
+            "unpriced": one["unpriced"],
             "first_pass": one["end"] == "landed" and not one["again"],
             "cold": sum(number(each.get("cold")) for each in helpers),
             "review": {"runs": sum(number(each.get("runs"))
@@ -111,10 +138,11 @@ def share(part, whole):
     return round(part * 100 / whole) if whole else 0
 
 
-def total(found, project, kept, looked=()):
+def total(found, project, kept, looked=(), ceilings=()):
     """The figures of a set of slices' rows, as `nisse report` gives
-    them. `kept` is the cost per changed line the medians stand on, and
-    `looked` what the analyst's looks at a review said."""
+    them. `kept` is the cost per changed line the medians stand on,
+    `looked` what the analyst's looks at a review said, and `ceilings`
+    each ceiling beside the median of its figures."""
     ends = {end: sum(one["end"] == end for one in found)
             for end in ENDS + ("open",)}
     lost = [one for one in found if one["end"] in LOST]
@@ -144,6 +172,7 @@ def total(found, project, kept, looked=()):
                    "not_landed": sum(one["tokens"] for one in lost)},
         "unmeasured": sum(one["helpers"] - one["measured"]
                           for one in found if one["end"] != "open"),
+        "unpriced": sum(one["unpriced"] for one in found),
         "modules": modules,
         "first_pass": {"slices": sum(one["first_pass"] for one in landed),
                        "of": len(landed)},
@@ -151,8 +180,8 @@ def total(found, project, kept, looked=()):
         "review": {"runs": sum(one["review"]["runs"] for one in found),
                    "cost": sum(one["review"]["cost"] for one in found)},
         "flags": dict(sorted(flags.items())),
-        "medians": measure.medians(kept), "looks": list(looked),
-        "rows": found}
+        "medians": measure.medians(kept), "ceilings": list(ceilings),
+        "looks": list(looked), "rows": found}
 
 
 def lines(said, runs):
@@ -168,7 +197,10 @@ def lines(said, runs):
         f"Cost: ${dollars['all']:,.2f} as the keeper logged it, "
         f"${dollars['not_landed']:,.2f} of it "
         f"({share(dollars['not_landed'], dollars['all'])}%) on slices "
-        "that did not land.",
+        "that did not land." + (
+            f" {said['unpriced']} helper{'s' * (said['unpriced'] > 1)} "
+            f"{'have' if said['unpriced'] > 1 else 'has'} no price."
+            if said["unpriced"] else ""),
         f"Tokens: {tokens['all']:,} in fresh input tokens, "
         f"{tokens['not_landed']:,} of it "
         f"({share(tokens['not_landed'], tokens['all'])}%) on slices that "
@@ -192,4 +224,7 @@ def lines(said, runs):
             f"{size} {one['per_line']:,} ({one['slices']} "
             f"slice{'s' * (one['slices'] > 1)})"
             for size, one in said["medians"].items()) or "none yet") + "."]
+    if said["ceilings"]:
+        found.append("Ceilings beside the medians of the helpers' figures: "
+                     + measure.compared(said["ceilings"]) + ".")
     return [plan.clean(line) for line in found]

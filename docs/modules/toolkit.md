@@ -19,7 +19,7 @@ slices:
   - {id: 5, kind: build, title: "park, blocked, answer, take, and the rest of next: send_back, rerun, recover", size: M, state: landed, phase: 2}
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: landed, phase: 2}
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
-  - {id: 8, kind: build, title: "the Phase 2 trial's asks: looks add slices, ceilings beside medians, parkings priced", size: S, state: todo, phase: 3}
+  - {id: 8, kind: build, title: "the Phase 2 trial's asks: looks add slices, ceilings beside medians, parkings priced", size: S, state: landed, phase: 3}
 ---
 
 # toolkit: the `nisse` command
@@ -85,9 +85,8 @@ issue labelled `nisse-run` is the current run; there is at most one.
   fenced line of JSON a script can read.
 - **The events** are a fixed list: `opened`, `started`, `pr`,
   `flagged`, `reviewed`, `sent_back`, `rerun`, `landed`, `deferred`,
-  `parked`, `blocked`, `recovered`, `taken`, `stop`, `closed`.
-- A `started` entry names the slice, the helper's session id and its
-  title. That is how a session is tied to its slice.
+  `parked`, `blocked`, `recovered`, `priced`, `taken`, `stop`,
+  `closed`.
 - `nisse next --me <session>` refuses any session but the keeper the
   issue names. `nisse run take` writes a new keeper in, so a second
   conversation can take over and two can never act at once.
@@ -167,7 +166,8 @@ detail to a task the first message gave. It cannot give the task
 3. Prints the brief, copied and never composed: the slice (module,
    title, kind), the acceptance lines it covers and the done-check,
    the must-read by path, and, for a design slice, the module's
-   `sources`.
+   `sources`. A look's brief names the landings that set its mark,
+   and what a look may change.
 
 ### `nisse finish`
 
@@ -232,7 +232,8 @@ main has changed by anything but a landing of its own.
    question that blocks the build: the owner gives that leave (D33).
    No slice takes a module on from `designed`. `nisse answer` does.
    Of its own module's list of slices a diff may set only its own
-   slice's state (D37).
+   slice's state (D37), and a look add build slices at its end
+   (D40).
 5. **The done-check ran.** CI runs the kit's two commands as steps
    named `nisse check` and `nisse done-checks`. The second runs the
    done-check of every module whose files the diff touches. `land`
@@ -266,7 +267,8 @@ short thinking pass over these figures, which the keeper calls (see
 - **A slice is flagged** when a figure passes its ceiling. The cost
   per changed line is held to the project's own medians, carried
   from run to run; `SCHEMA.md` gives the rule and the ceilings, which
-  are guesses until the Phase 2 trial's figures replace them.
+  are guesses: `review` and `report` set each beside the median of
+  the run's figures, for the analyst to weigh (D42).
 - **A flagged helper explains itself** before it ends, while its
   context is still warm and the answer is nearly free: five lines in
   the pull request on what cost most and which missing fact would
@@ -281,7 +283,7 @@ short thinking pass over these figures, which the keeper calls (see
   in one pull request that lands through the same gate.
 
 Dollar cost comes from the keeper, which reads it from each
-helper's session and logs it.
+helper's session and logs it: for a parking, as `priced`.
 
 ### Reminders for settings only the owner can change
 
@@ -300,12 +302,6 @@ the same way: read it, remind, never try to change it.
 `nisse manifest` writes the list, and this repository's CI fails
 when it is stale. `nisse check` verifies both, so drift is caught in
 CI and adapt knows which version a project has.
-
-### What waits for the first landing (D30)
-
-Slices 1 to 4 build what one unattended landing needs, slice 5 what
-a run does when the work cannot land, and slice 6 the analyst's
-figures. `helper` 2 brought step 2 of `begin` and step 5 of `finish`.
 
 ## 3. Interface
 
@@ -374,8 +370,10 @@ holds every subcommand the kit has.
     of `designed`, `nisse land` SHALL refuse. Proved by
     `tests.test_landing.FinishADesign`.
 21. WHEN a slice's diff changes its own module's list of slices
-    beyond that slice's own state, `nisse land` SHALL refuse. Proved
-    by `tests.test_landing.Land` and `tests.test_landing.NotItsOwn`.
+    beyond that slice's own state, and for a look beyond build
+    slices still to do added at its end, `nisse land` SHALL refuse.
+    Proved by `tests.test_landing.Land`,
+    `tests.test_landing.NotItsOwn` and `tests.test_landing.ALook`.
 22. WHEN a parking's diff changes more than its module's state, its
     open questions and the index, `nisse land` SHALL refuse. Proved
     by `tests.test_parking.LandAParking`.
@@ -450,11 +448,8 @@ None.
   Sized S: about 810 lines of code, 1,280 of tests.
 - **Slice 3, 9 December 2026.** `next`, `open` and `begin`, for the
   plain path. `SCHEMA.md` holds their forms. The build settled:
-  - `open` had no slice of its own. It is built here, since `begin`
-    checks out the branch it makes.
   - `next` brings `origin/main` up to date itself and reads the
-    docs there with no checkout. It prints JSON always, when it
-    stops too.
+    docs there with no checkout.
   - One slice is in flight at a time: from its `started` or `pr`
     entry until the log or the docs on main say it landed. Docs on
     main that no longer name it as a slice to build close the run.
@@ -495,9 +490,7 @@ None.
     module lands as `designed`, behind a question that blocks the
     build, and no later slice takes it on from there. A helper's
     first message gives a module's accounts as leave only once the
-    module is approved. Left for slice 5: `answer` approves on the
-    answer it is given, never on a `Decided:` line it finds, and
-    takes the account out again when the answer is no.
+    module is approved.
   - A module doc that is a link counts as a doc that cannot be read.
   - A slice changes nothing in its module's list of slices but its
     own state (D37). What `park` and `blocked` write there lands
@@ -515,11 +508,10 @@ None.
     its commit. It does not ask which workflow, event or pull
     request the run was for, so a helper that opens a second pull
     request of its own could put the two step names on the commit.
-    Spike S17 was to weigh that and could not be run, so it is
-    weighed when the guards of D38 are built.
-  - A session loads a skill from a `.claude/` folder further down
-    (F1). Whether it loads `CLAUDE.md`, `CLAUDE.local.md` or
-    `.mcp.json` from one has not been tried. All are protected there.
+    Spike S17 could not be run: D38's guards stand in its place.
+  - Whether a session loads `CLAUDE.md`, `CLAUDE.local.md` or
+    `.mcp.json` from a folder further down, as it does a skill (F1),
+    is untried. All are protected there.
   - A changed path counts for the module that owns it on the branch
     and for the one that owned it where the branch left main. So a
     branch cannot take a file out of its module's done-check by
@@ -580,14 +572,23 @@ None.
     states in one pull request, landed with `--setup`. `open` puts
     back the work of a parking whose run closed first.
   - The keeper gives a helper's cost on `deferred` and `recovered`
-    too. A parking's helper has none: its tokens alone count.
-  - Left for `helper` 2: the Stop hook's `measure` and the steps
-    above. Left for `keeper` 2 and 3: the analyst's proposals, at a
-    review as at the close, its pass for a helper that died, and
-    landing the close pull request.
-    Whether a limit spends a try waits for S8.
+    too, and on `priced` since slice 8.
+  - Whether a limit spends a try waits for S8.
 
   Sized M: about 1,230 lines of code, 1,000 of tests.
+- **Slice 8, 10 December 2026.** The Phase 2 trial's asks.
+  `SCHEMA.md` holds the forms. The build settled:
+  - The landings that set a look's mark are read from main's own
+    line of commits, the newest 30 that changed a module doc or the
+    queue. A look that parked its module is still its look.
+  - A ceiling is set beside the median of one helper's newest
+    figures each. The cost per changed line has one to each size.
+  - The slice a close names is priced too. `report` counts the
+    helpers none prices, and its `why` holds a parking's question
+    and a blocked report's words. A parking's pull request has its
+    figures table.
+
+  Sized S: about 270 lines of code, 310 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

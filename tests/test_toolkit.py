@@ -1412,6 +1412,34 @@ class Log(OnGitHub):
                          ["log: already in issue 7: stop"])
         self.assertEqual(len(self.bodies(7)), 2)
 
+    def test_a_helper_is_priced_once(self):
+        """The keeper prices a parking's helper, or that of a slice the
+        run closed on, once, whichever entry carried its cost."""
+        self.a_run()
+        priced = ("priced", "slice=commands-1", "cost=2.27")
+        self.stops(self.nisse("log", *priced, code=2), "nisse log",
+                   "the run's log names no helper of commands-1 to price",
+                   "Price the helper of a slice that `tools/nisse/nisse "
+                   "next` named in this run")
+        self.stops(self.nisse("log", "priced", "slice=commands-1", code=2),
+                   "nisse log", "a `priced` entry needs `cost`",
+                   "Give each field once")
+        self.nisse("log", *self.STARTED)
+        self.assertEqual(self.nisse("log", *priced), [
+            "log: written to issue 7: priced: commands-1, cost 2.27"])
+        self.nisse("log", "rerun", "slice=commands-1", "commit=0123456")
+        self.assertEqual(self.nisse("log", *priced)[0][:20],
+                         "log: already in issu")
+        # A helper priced as it was replaced leaves the new one to price.
+        self.nisse("log", "recovered", "slice=commands-1",
+                   "session=session_h2", "title=Tally-helper 2", "cost=1.1")
+        self.assertEqual(self.nisse("log", "landed", "slice=commands-1",
+                                    "cost=0.9")[0][:20],
+                         "log: written to issu")
+        self.assertEqual(self.nisse("log", *priced)[0][:20],
+                         "log: already in issu")
+        self.assertEqual(len(self.bodies(7)), 5)
+
     def test_a_number_is_kept_as_a_number(self):
         self.a_run()
         said = json.loads(self.nisse(
@@ -1426,7 +1454,7 @@ class Log(OnGitHub):
     def test_an_event_off_the_list_or_a_subcommands_own_is_refused(self):
         self.a_run()
         events = "started, reviewed, sent_back, rerun, landed, deferred, " \
-                 "recovered, stop, publishing"
+                 "recovered, priced, stop, publishing"
         for args, rule in (
                 (["merged"], "`merged` is no event of a run"),
                 ([], "it was not told which event to log"),
@@ -2298,6 +2326,19 @@ class Ready(unittest.TestCase):
             module("b", "approved", order=2, review=True, depends=["a"],
                    slices=("design", "build"))), ["a 1"])
         self.assertEqual(self.waits("b"), "`a` is designed first")
+
+    def test_a_look_that_parked_its_module_is_still_its_look(self):
+        """So its helper's cost can be logged, and a report gives its
+        size and kind."""
+        self.assertEqual(self.ready(module(
+            "a", "parked", review=True, slices=("build+",))), [])
+        self.assertEqual(self.waits("a"), "it is parked")
+        self.assertEqual(self.plan.slice("a-look"),
+                         plan.Module.look(self.plan.named["a"]))
+        self.assertEqual(self.plan.slice("a-look").size, "S")
+        self.assertEqual(self.ready(module(
+            "a", "parked", review=True, slices=("build+", "design"))), [])
+        self.assertEqual(self.plan.slice("a-look"), None)
 
     def test_a_build_slice_waits_for_the_look_over_what_it_depends_on(
             self):
@@ -3294,11 +3335,71 @@ class Decide(unittest.TestCase):
            module("b", "approved", order=2))
 
     def decide(self, docs, entries=(), helper="none", reset=None,
-               seen=None, **settings):
+               seen=None, kept=None, **settings):
         self.seen = seen or Seen()
         return decide.decide(
             plan.Plan(list(docs), name="Tally"), dict(SETTINGS, **settings),
-            [dict(one) for one in entries], helper, reset, NOON, self.seen)
+            [dict(one) for one in entries], helper, reset, NOON, self.seen,
+            kept)
+
+    def test_a_review_sets_each_ceiling_beside_the_runs_median(self):
+        """D42: a ceiling that every helper of the run crosses reads as
+        the ceiling's fault, not as each slice's own reason."""
+        def modules(state, *more):
+            return (module("a", "built", slices=("build+",) * 3),
+                    module("b", "built" if state == "landed" else "approved",
+                           order=2, slices=({"kind": "build", "size": "M",
+                                             "state": state},)), *more)
+
+        def landing(name, steps, per_line, flagged=True):
+            figures = {"steps": steps, "peak": 120000, "per_line": per_line,
+                       "full_checks": {"runs": 1, "failed": 0},
+                       "largest": [{"tool": "Read", "chars": 900}]}
+            return [did("started", name)] + [did(
+                "flagged", name, pr=11, over=["steps"], why="it read")] \
+                * flagged + [did("pr", name, pr=11, commit="0123456",
+                                 figures=figures),
+                             did("landed", name, pr=11)]
+
+        entries = landing("a-1", 90, 900) + landing("a-2", 120, 3000) \
+            + landing("a-3", 85, 2500)
+        said = self.decide(modules("todo"), entries, modules=3,
+                           kept={"S": [1000] * 5, "M": [5000] * 5})
+        self.assertEqual(said["action"], "review")
+        self.assertEqual(said["ceilings"], [
+            {"counter": "steps", "ceiling": 80, "median": 90, "over": 3,
+             "of": 3},
+            {"counter": "peak", "ceiling": 300000, "median": 120000,
+             "over": 0, "of": 3},
+            {"counter": "full_checks", "ceiling": 8, "median": 1, "over": 0,
+             "of": 3},
+            {"counter": "largest", "ceiling": 50000, "median": 900,
+             "over": 0, "of": 3},
+            # Twice the median the run's body carries for the size.
+            {"counter": "per_line", "size": "S", "ceiling": 2000,
+             "median": 2500, "over": 2, "of": 3}])
+        # Each helper counts: a slice taken up again has two.
+        entries += [
+            did("started", "b-1", session="h1"),
+            did("pr", "b-1", pr=12, commit="0123456", figures={
+                "steps": 20, "per_line": 9000}),
+            did("recovered", "b-1", session="h2"),
+            did("flagged", "b-1", pr=12, over=["per_line"], why="it read"),
+            did("pr", "b-1", pr=12, commit="1234567", figures={
+                "steps": 30, "per_line": 12000}),
+            did("landed", "b-1", pr=12)]
+        said = self.decide(modules("landed", module("c", "approved",
+                                                     order=3)),
+                           entries, modules=3, kept={"M": [5000] * 5})
+        self.assertEqual(said["slices"], ["a-3", "b-1"])
+        self.assertEqual(said["ceilings"][0], {
+            "counter": "steps", "ceiling": 80, "median": 85, "over": 3,
+            "of": 5})
+        self.assertEqual(said["ceilings"][-2:], [
+            {"counter": "per_line", "size": "M", "ceiling": 10000,
+             "median": 10500, "over": 1, "of": 2},
+            {"counter": "per_line", "size": "S", "ceiling": 10000,
+             "median": 2500, "over": 0, "of": 3}])
 
     def test_every_state_gives_one_action_and_every_wait_a_wake(self):
         aloft = [did("opened"), did("started", "a-1", session="h1")]
@@ -3904,6 +4005,8 @@ class Decide(unittest.TestCase):
                 "why": "I read the store twice.\nIts Map does not name it.",
                 "figures": figures} for name, number in (("a-1", 11),
                                                          ("a-2", 12))],
+            "ceilings": [{"counter": "steps", "ceiling": 80, "median": 120,
+                          "over": 2, "of": 2}],
             "why": "two slices in a row were flagged: a-1 and a-2"})
         self.assertEqual(shape(said), shape(next(
             form for form in shown()["next"] if form["action"] == "review")))
@@ -4436,7 +4539,7 @@ class Begin(InARun):
             "done_check": "python3 -m unittest tests.test_commands",
             "choices": "park",
             "must_read": ["CLAUDE.md", "docs/modules/commands.md",
-                          "docs/RULES.md"], "sources": [],
+                          "docs/RULES.md"], "sources": [], "set_by": [],
             "acceptance": [line[2:] for line in BRIEF[9:]]})
 
     def test_a_long_acceptance_is_named_and_not_printed(self):
@@ -4598,9 +4701,11 @@ class SchemaOfARun(InARun):
         said, want = json.loads(self.nisse("report", "--json")[0]), \
             shown()["report"][0]
         # What this run has not yet: a measured landing for the medians,
-        # a module built, a flag, a look at a review.
+        # a module built, a flag, a look at a review, a helper's figures
+        # to set beside the ceilings.
         said.update(medians=want["medians"], modules=want["modules"],
-                    flags=want["flags"], looks=want["looks"])
+                    flags=want["flags"], looks=want["looks"],
+                    ceilings=want["ceilings"])
         self.assertEqual(shape(said), shape(want))
 
     def test_when_next_stops_it_still_prints_json(self):

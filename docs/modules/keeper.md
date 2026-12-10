@@ -136,7 +136,7 @@ A wake is a GitHub event or a check-in. Each one is the same:
 | It prints | The keeper |
 |---|---|
 | `start` | runs `nisse open`, subscribes to the pull request it opened, schedules a check-in, then starts a helper with the first message `next` wrote, the run's model and effort, one repository, and the title `<Name>-helper <n>`; logs `started` with the helper's session id |
-| `land` | runs `nisse land`; logs the helper's cost from its session, unless the pull request was a parking; stops watching the pull request; wakes again |
+| `land` | runs `nisse land`; logs the helper's cost from its session, as `landed`, or as `priced` for a parking; stops watching the pull request; wakes again |
 | `send_back` | sends the reason and the failing lines to the same helper, which acts on them because its first message gave leave in advance (F18); logs `sent_back` |
 | `rerun` | reruns the failed jobs once; logs `rerun` |
 | `wait` | makes sure a wake is scheduled for the time given; ends its turn |
@@ -222,7 +222,8 @@ it through the repository or not at all.
 `next` prints `close` with its reason. Then:
 
 1. Nothing lands unchecked. Work in hand stays on its branch,
-   pushed.
+   pushed. The helper of a slice the run closes on is priced, as
+   `priced`.
 2. **The analyst's look at the close**, then **publish**, if the
    project's `docs/NISSE.md` on main lists publish steps, something
    landed, and main holds nothing but the run's landings (D38). The keeper runs the steps through a subagent,

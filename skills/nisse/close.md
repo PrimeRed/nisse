@@ -4,11 +4,16 @@
 landed stays landed, and what did not waits for the owner.
 
 1. **Nothing more lands.** Work in hand stays on its branch, pushed.
+   Where the `close` names a `slice`, its helper is priced: read its
+   cost as for `land` in the skill and run
+   `tools/nisse/nisse log priced slice=<slice> cost=<dollars>`. It
+   writes nothing for a helper priced already.
 2. **What the run did.** `tools/nisse/nisse report --json` reads it
    from the run's log, whoever kept the run: its `rows`, each with
    the `end` and the `kind` of its slice, its `pr` and its
-   `flagged`; and `dollars`, what the helpers cost, with
-   `per_module`. Keep its answer for step 9.
+   `flagged`; `dollars`, what the helpers cost, with `per_module`;
+   and `unpriced`, the helpers no cost was logged for. Keep its
+   answer for step 9.
 3. **The analyst's look at the close.** Where the report has rows,
    start a subagent with the `Agent` tool. Its `prompt` is the text
    of [`analyst.md`](analyst.md), beside the skill, then the word
@@ -74,7 +79,7 @@ landed stays landed, and what did not waits for the owner.
    Stopped: <the reason, in plain words>.
    Landed: <each module that landed, and its slices>. All green.
    Designed for next time: <each module whose design landed>.
-   Cost: $<all>, about $<per_module> a module.
+   Cost: $<all>, about $<per_module> a module; <n> helpers not priced.
    Flagged: <n> slices. Their notes: pull requests <their pr>.
    The analyst: <n> proposals for you, below.
    Decided for you: <n> choices, each can be undone, below.
@@ -85,11 +90,11 @@ landed stays landed, and what did not waits for the owner.
    A module landed where a row of it ends `landed`, and its design
    landed where that row's `kind` is `design`. With none, Landed
    says that nothing landed, and no more. Cost is in `dollars`, and
-   a slice is flagged where its `flagged` is not empty. The
-   proposals are the `ask` ones of `run close`. Under Waiting go the
-   `held` of the `close` that began the close, each row whose `end`
-   is `deferred`, with its `pr`, and the close pull request where it
-   did not land.
+   gives `unpriced` as its `<n>`, only where it is not 0. A slice is
+   flagged where its `flagged` is not empty. The proposals are the
+   `ask` ones of `run close`. Under Waiting go the `held` of the
+   `close` that began the close, each row whose `end` is `deferred`,
+   with its `pr`, and the close pull request where it did not land.
 10. **Ask the owner** what waits, as tap questions (AskUserQuestion),
     four to a call, in this order. A label is a few words of an
     answer, and its description the answer whole.

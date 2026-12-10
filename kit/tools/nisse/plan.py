@@ -179,11 +179,11 @@ class Module:
         """The slice that comes next here: of those that have not landed,
         the first by phase, then id. A module to be looked over offers
         its design slice before any other, and its look where that has
-        landed."""
+        landed: a look that parked it too, which waits there."""
         left = [one for one in self.slices if one.state != "landed"]
         if self.review:
             design = [one for one in left if one.kind == "design"]
-            if not design and self.state in LOOKS:
+            if not design and self.state in LOOKS + ("parked",):
                 return self.look()
             left = design or left
         return min(left, key=lambda one: (one.phase, one.id), default=None)

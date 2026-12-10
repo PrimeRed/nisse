@@ -7,12 +7,14 @@ checks these docs. Phase 2 closed on 10 December 2026: its trial,
 written up in `trials/phase-2.md`, met the phase's line, and the
 keeper's skill is on the owner's account.
 
-**The one next step:** Phase 3, its first step: `toolkit` 8, what
-the Phase 2 trial asked of the toolkit before antikron: a look adds
-the build slices it finds (D40), `review` gives each ceiling beside
-the run's medians (D42), and parkings are priced. Tried on the
-throwaway repository. When the slice has landed, replace this line
-with the next slice in the order given in §7.
+**The one next step:** Phase 3, its second step: `keeper` 5, what
+the Phase 2 trial asked of the keeper before antikron: the first
+check-in under a new helper 15 minutes after it starts (D41), the
+analyst weighing a ceiling that every slice crosses, now that
+`review` sets each ceiling beside the run's median (D42), and the
+settings question offering the queue's lines when there are some.
+When the slice has landed, replace this line with the next slice in
+the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

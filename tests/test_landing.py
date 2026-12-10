@@ -1020,8 +1020,53 @@ class ALook(OnASlice):
         lines = self.helper("begin", self.SLICE)
         self.assertIn("Slice: " + plan.line(plan.read(self.root).slice(
             self.SLICE)), lines)
-        self.assertIn(plan.clean("The look: `store` is marked `review: "
-                                 f"true`. {cli.LOOKING}."), lines)
+        # Main was marked by hand here, as start or adapt marks it.
+        self.assertIn(plan.clean(
+            "The look: `store` is marked `review: true`, by no landing that "
+            f"main's history names. {cli.LOOKING}."), lines)
+        self.assertIn(f"{cli.LOOK_MAY}.", lines)
+        self.assertEqual(json.loads(self.helper(
+            "begin", self.SLICE, "--json")[0])["set_by"], [])
+
+    def add_slice(self, row):
+        self.swap("docs/modules/store.md", "size: S, state: landed}\n",
+                  "size: S, state: landed}\n" + row + "\n")
+
+    def test_it_adds_a_build_slice_for_work_another_design_needs(self):
+        """D40: the work lands as a slice of its own module, and the
+        module is building again until it has."""
+        self.add_slice('  - {id: 2, kind: build, title: "a day\'s counts", '
+                       "size: S, state: todo}")
+        made = self.finished()
+        text = (self.work / "docs/modules/store.md").read_text()
+        self.assertIn("\nstate: building\n", text)
+        self.assertIn("\nreview: false\n", text)
+        self.assertIn("store-look has landed.", self.land()[0])
+        self.assertEqual(self.at("refs/heads/main^2"), made)
+        self.git("pull", "-q", "origin", "main")
+        project = plan.read(self.root)
+        self.assertEqual(plan.slug(project.slice("store-2")), "store-2")
+        self.assertEqual(project.slice("store-2").state, "todo")
+        self.assertEqual(project.named["store"].state, "building")
+        self.assertEqual(self.next()["slice"], "store-2")
+
+    def test_it_adds_no_slice_of_another_kind_or_state_or_id(self):
+        rule = ("its list of slices is not what main has, beyond this "
+                "slice's own state. " + land.LIST[0].upper() + land.LIST[1:])
+        for row in ('  - {id: 2, kind: design, title: "again", size: S, '
+                    "state: todo}",
+                    '  - {id: 2, kind: build, title: "done", size: S, '
+                    "state: landed}"):
+            self.add_slice(row)
+            said = "\n".join(self.finish(code=1))
+            self.assertIn(rule, said, row)
+            self.swap("docs/modules/store.md", row + "\n", "")
+        # Its id is above every one before it. The third refusal in a
+        # row defers the slice.
+        self.add_slice('  - {id: 1, kind: build, title: "a day", size: S, '
+                       "state: todo}")
+        self.assertIn(rule, "\n".join(self.finish(code=2)))
+
 
     def test_finish_takes_the_mark_off_and_leaves_the_state(self):
         self.finish()
@@ -1040,6 +1085,42 @@ class ALook(OnASlice):
         self.assertEqual(project.slice(self.SLICE).state, "landed")
         self.assertNotIn("store", [one.module for one in project.ready])
 
+
+class ALookMarkedByLandings(ALook):
+    """A look whose mark the landings of other slices set: its brief
+    names them, the one that set it and each since that named its
+    module too."""
+
+    LANDED = ("- **Slice {}.** Counts by day. Adds to what `store` keeps.\n"
+              "  affects: store\n")
+
+    def ground(self):
+        file = "docs/modules/commands.md"
+        # A third slice, so that the module is building after two.
+        self.on_main((file, "Nothing yet.", "Before."), (
+            file, 'reset", size: S, state: todo}\n', 'reset", size: S, '
+            'state: todo}\n  - {id: 3, kind: build, title: "more", size: S, '
+            "state: todo}\n"))
+        self.on_main(
+            (file, "state: approved", "state: building"),
+            (file, 'show", size: S, state: todo', 'show", size: S, '
+             "state: landed"),
+            (file, "Before.", self.LANDED.format(1)),
+            ("docs/modules/store.md", "review: false", "review: true"))
+        self.on_main(
+            (file, 'reset", size: S, state: todo', 'reset", size: S, '
+             "state: landed"),
+            (file, "affects: store\n", "affects: store\n\n"
+             + self.LANDED.format(2)))
+
+    def test_its_brief_says_what_the_look_is_for(self):
+        lines = self.helper("begin", self.SLICE)
+        self.assertIn(plan.clean(
+            "The look: `store` is marked `review: true`, by the landing of "
+            f"`commands-1` and `commands-2`. {cli.LOOKING}."), lines)
+        self.assertEqual(json.loads(self.helper(
+            "begin", self.SLICE, "--json")[0])["set_by"],
+            ["commands-1", "commands-2"])
 
 class Land(OnASlice):
     """The gate, and the merge."""
@@ -1385,8 +1466,10 @@ class Land(OnASlice):
         before = self.main()
         text = (self.work / "docs/modules/commands.md").read_text()
         rule = ("it changes the list of slices of `commands`, and of that "
-                "list a slice sets only its own state, to `landed`: start or "
-                "adapt writes the list, with the owner present")
+                "list a slice sets only its own state, to `landed`, and a "
+                "look adds build slices at its end, each `todo` with an id "
+                "above every one before: start or adapt writes the rest, "
+                "with the owner present")
         for old, new in (
                 ("slices:\n", "slices:\n  - {id: 3, kind: design, title: "
                  "\"the design, again\", size: S, state: todo}\n"),
@@ -2102,6 +2185,40 @@ class NotItsOwn(unittest.TestCase):
         # A module that is gone, or new, is told of by other rules.
         self.assertFalse(land.recut(before, self.plan(time={}), self.BUILD))
         self.assertFalse(land.recut(self.plan(time={}), before, self.BUILD))
+
+    def test_a_look_adds_build_slices_at_the_end_of_its_list(self):
+        """D40."""
+        def rows(*rows):
+            return self.plan(alarm={"slices": [
+                {"id": str(at), "kind": kind, "title": "t", "state": state}
+                for at, kind, state in rows]})
+
+        look = self.BUILD._replace(id=plan.LOOK, kind="design")
+        before = rows((1, "design", "landed"), (2, "build", "landed"))
+        for after in (
+                rows((1, "design", "landed"), (2, "build", "landed"),
+                     (3, "build", "todo")),
+                rows((1, "design", "landed"), (2, "build", "landed"),
+                     (5, "build", "todo"), (6, "build", "todo"))):
+            self.assertFalse(land.recut(before, after, look))
+            self.assertTrue(land.recut(before, after, self.BUILD))
+            self.assertTrue(land.recut(before, after, self.DESIGN))
+        for after in (
+                rows((1, "design", "landed"), (2, "build", "landed"),
+                     (3, "design", "todo")),            # Another kind.
+                rows((1, "design", "landed"), (2, "build", "landed"),
+                     (3, "build", "landed")),           # Built already.
+                rows((1, "design", "landed"), (2, "build", "landed"),
+                     (2, "build", "todo")),             # No new id.
+                rows((1, "design", "landed"), (2, "build", "landed"),
+                     (4, "build", "todo"), (3, "build", "todo")),
+                rows((1, "design", "landed"), (3, "build", "todo"),
+                     (2, "build", "landed")),           # Not at the end.
+                rows((1, "design", "landed"), (2, "build", "todo"),
+                     (3, "build", "todo")),             # One before changed.
+                rows((1, "design", "landed"), (3, "build", "todo"))):
+            self.assertTrue(land.recut(before, after, look),
+                            after.named["alarm"].fields)
 
     def test_designed_is_left_by_the_owners_answer_only(self):
         waits = self.plan(alarm={"state": "designed"})

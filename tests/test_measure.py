@@ -432,6 +432,21 @@ class Flagged(landing.OnASlice):
                     "Yes (recommended): a person sees it took",
                     "No: the shell's habit", "undo=yes")
         self.assertEqual(self.entries("parked")[-1]["figures"]["steps"], 1)
+        # Its pull request has them too, under its question.
+        body = self.pull()["body"]
+        self.assertIn("## Parked by `nisse park`", body)
+        self.assertIn("\n## What it cost\n\n| Figure | Value |\n", body)
+        self.assertIn("| Steps | 1 |", body)
+        self.assertLess(body.index("Parked by"), body.index("What it cost"))
+
+    def test_a_parking_with_no_record_says_nothing_was_measured(self):
+        self.env.pop("CLAUDE_CODE_SESSION_ID")
+        self.helper("park", "Should `add` print the new count?",
+                    "Yes (recommended): a person sees it took",
+                    "No: the shell's habit", "undo=yes")
+        self.assertNotIn("figures", self.entries("parked")[-1])
+        self.assertIn("Not measured: no record of this session was found.",
+                      self.pull()["body"])
 
     def test_blocked_carries_them_and_run_again_writes_nothing_more(self):
         self.record.request().write()
@@ -539,12 +554,21 @@ class Report(base.InARun):
                        "blocked": 0, "open": 1},
             "dollars": {"all": 5.7, "not_landed": 1.5, "per_module": 5.7},
             "tokens": {"all": 1800, "not_landed": 800},
-            "unmeasured": 0,
+            # The first helper of history-1 was replaced, and its cost
+            # not logged.
+            "unmeasured": 0, "unpriced": 1,
             "modules": [{"module": "commands", "dollars": 4.2,
                          "tokens": 1000, "slices": 1}],
             "first_pass": {"slices": 1, "of": 1}, "cold": 1,
             "review": {"runs": 1, "cost": 100}, "flags": {"steps": 1},
             "medians": {"S": {"per_line": 100, "slices": 1}},
+            "ceilings": [
+                {"counter": "steps", "ceiling": 80, "median": 10,
+                 "over": 0, "of": 3},
+                {"counter": "cold", "ceiling": 1, "median": 0, "over": 0,
+                 "of": 3},
+                {"counter": "per_line", "size": "S", "ceiling": 10000,
+                 "median": 100, "over": 0, "of": 3}],
             "looks": [{"answer": "carry_on", "why": "the two were alike",
                        "proposals": "queue: store: a fact, 40 steps"}],
             "publishing": False})
@@ -562,7 +586,7 @@ class Report(base.InARun):
         self.assertEqual(self.nisse("report"), [
             "report: run 7, open: 1 landed, 1 deferred, 1 in flight.",
             "Cost: $5.70 as the keeper logged it, $1.50 of it (26%) on "
-            "slices that did not land.",
+            "slices that did not land. 1 helper has no price.",
             "Tokens: 1,800 in fresh input tokens, 800 of it (44%) on slices "
             "that did not land.",
             "Per built module: commands $4.20, 1,000 tokens, 1 slice.",
@@ -570,13 +594,52 @@ class Report(base.InARun):
             "landed.",
             "Cold rebuilds of the cache: 1. The review: 1 run, cost 100.",
             "Flags: steps 1.",
-            "Medians of the cost per changed line: S 100 (1 slice)."])
+            "Medians of the cost per changed line: S 100 (1 slice).",
+            "Ceilings beside the medians of the helpers' figures: steps: "
+            "ceiling 80, median 10, 0 of 3 over; cold rebuilds of the cache: "
+            "ceiling 1, median 0, 0 of 3 over; cost per changed line (S): "
+            "ceiling 10,000, median 100, 0 of 3 over."])
         self.assertEqual(self.writes(), [])
         # A keeper that began to publish says so in the log, and the
         # report tells the next wake.
         self.nisse("log", "publishing")
         self.assertTrue(json.loads(self.nisse("report", "--json")[0])[
             "publishing"])
+
+    def test_a_parking_and_a_blocked_slice_are_priced_with_their_words(
+            self):
+        """The keeper prices the helper of a parking, and of a slice
+        the run closed on, with a `priced` entry. A helper with no price
+        is counted, and a slice that did not land gives its helper's own
+        words on why."""
+        did = base.did
+        entries = [
+            did("started", "commands-look", session="s1", title="h1"),
+            did("parked", "commands-look", pr=11, commit="0123456",
+                question="Should `add` print the new count?",
+                figures=carried(600, 4)),
+            did("parked", "commands-look", pr=11, commit="0123456",
+                merge="1234567"),
+            did("priced", "commands-look", cost=2.27),
+            did("started", "history-1", session="s2", title="h2"),
+            did("blocked", "history-1", what="CI will not start",
+                commit="2345678", figures=carried(300, 3)),
+            did("closed", reason="the helper reports that it is broken")]
+        self.on_main(("docs/modules/commands.md", "review: false",
+                      "review: true"), where=self.clone("elsewhere"))
+        self.a_run(entries=[base.entry(base.runs_say(one), one)
+                            for one in entries])
+        said = json.loads(self.nisse("report", "--json")[0])
+        self.assertEqual([(one["slice"], one["kind"], one["size"],
+                           one["end"], one["dollars"], one["unpriced"],
+                           one["why"]) for one in said["rows"]], [
+            ("commands-look", "design", "S", "parked", 2.27, 0,
+             "Should `add` print the new count?"),
+            ("history-1", "design", "S", "blocked", 0, 1,
+             "CI will not start")])
+        self.assertEqual((said["dollars"]["not_landed"], said["unpriced"]),
+                         (2.27, 1))
+        self.assertIn("1 helper has no price.", self.nisse("report")[1])
 
     def test_it_adds_up_the_last_run_another_or_every_run(self):
         self.a_run(5, "closed", entries=[base.entry(base.runs_say(one), one)

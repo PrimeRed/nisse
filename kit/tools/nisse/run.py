@@ -20,8 +20,8 @@ import plan
 LABEL = "nisse-run"
 EVENTS = ["opened", "started", "pr", "flagged", "reviewed", "sent_back",
           "rerun",
-          "landed", "deferred", "parked", "blocked", "recovered", "taken",
-          "stop", "publishing", "closed"]
+          "landed", "deferred", "parked", "blocked", "recovered", "priced",
+          "taken", "stop", "publishing", "closed"]
 # The entries that only their own subcommand writes.
 OWN = {"opened": "run open", "pr": "finish", "flagged": "finish",
        "parked": "park", "blocked": "blocked", "taken": "run take",
@@ -32,7 +32,8 @@ LOOKED = ("carry_on", "close")
 NEEDS = {"started": ["slice", "session", "title"], "landed": ["slice"],
          "sent_back": ["slice", "commit"], "rerun": ["slice", "commit"],
          "recovered": ["slice", "session", "title"],
-         "deferred": ["slice", "why"], "reviewed": ["answer", "why"]}
+         "deferred": ["slice", "why"], "reviewed": ["answer", "why"],
+         "priced": ["slice", "cost"]}
 FIELD = "Give each field once, as `name=value`, in quotes when the value " \
         "has a space"
 FENCE = re.compile(r"^```json[ \t]*\n(.*?)\n```[ \t]*$", re.M | re.S)

@@ -151,7 +151,11 @@ class Skill(unittest.TestCase):
                 if not event:
                     self.assertEqual(lines, [])
                     continue
-                line, = lines
+                line, *more = lines
+                # A parking's helper is priced in place of a landing.
+                self.assertEqual(more, [
+                    "tools/nisse/nisse log priced slice=<slice> "
+                    "cost=<dollars>"] * (action == "land"))
                 self.assertTrue(line.startswith(
                     f"tools/nisse/nisse log {event} "), line)
                 named = re.findall(r"([a-z_]+)=", line)
@@ -464,6 +468,15 @@ class Close(unittest.TestCase):
     def step(self, number):
         return dict(self.steps)[str(number)]
 
+    def test_the_helper_of_a_slice_it_closes_on_is_priced_first(self):
+        """Before the report, so that the analyst and the owner read
+        what every helper cost."""
+        line, = re.findall(r"`(tools/nisse/nisse log priced [^`]+)`",
+                           " ".join(self.step(1).split()))
+        self.assertEqual(re.findall(r"([a-z_]+)=", line),
+                         run.NEEDS["priced"])
+        self.assertIn("Where the `close` names a `slice`", self.step(1))
+
     def test_it_is_ten_steps_in_order(self):
         self.assertEqual([number for number, _ in self.steps],
                          [str(number) for number in range(1, 11)])
@@ -510,13 +523,16 @@ class Close(unittest.TestCase):
         self.assertIn("`tools/nisse/nisse report --json`", said)
         shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
         for name in ('"rows"', '"end"', '"kind"', '"pr"', '"flagged"',
-                     '"dollars"', '"all"', '"per_module"'):
+                     '"dollars"', '"all"', '"per_module"', '"unpriced"'):
             self.assertIn(name, shown)
         for name in ("`rows`", "`end`", "`kind`", "`pr`", "`flagged`",
-                     "`dollars`", "`per_module`"):
+                     "`dollars`", "`per_module`", "`unpriced`"):
             self.assertIn(name, said)
         report = self.step(9)
-        self.assertIn("Cost: $<all>, about $<per_module> a module", report)
+        self.assertIn("Cost: $<all>, about $<per_module> a module; "
+                      "<n> helpers not priced.", report)
+        self.assertRegex(report, r"gives `unpriced` as its `<n>`, only "
+                         r"where\s+it is not 0")
         self.assertNotIn("you logged", self.text)
 
     def test_the_analyst_looks_at_the_close_and_its_proposals_go_on(self):

@@ -10,8 +10,10 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import docs_check
+import measure
 import plan
 import pulls
+import report
 import repo
 
 HELPERS = ["none", "working", "idle", "stuck", "failed", "limit"]
@@ -266,10 +268,10 @@ class Wake:
     docs on main say, and what it can ask of GitHub."""
 
     def __init__(self, project, settings, entries, helper, reset, now,
-                 github):
+                 github, kept=None):
         self.project, self.settings, self.entries = project, settings, entries
         self.helper, self.reset, self.now = helper, reset, now
-        self.github = github
+        self.github, self.kept = github, kept or {}
 
     def wait(self, why, minutes=0, **more):
         """While usage is at a limit there is one wake, a few minutes
@@ -543,6 +545,8 @@ class Wake:
             "why": plan.word(found[-1][1].get("why")),
             "figures": self.figured(name)}
             for name, found in zip(last, flags)],
+            "ceilings": measure.beside(report.figured(
+                self.entries, self.project), self.kept),
             "why": f"two slices in a row were flagged: {' and '.join(last)}"}
 
     def figured(self, name):
@@ -587,7 +591,8 @@ class Wake:
                 "message": message(self.project, title, one)}
 
 
-def decide(project, settings, entries, helper, reset, now, github):
+def decide(project, settings, entries, helper, reset, now, github,
+           kept=None):
     """The keeper's one next action.
 
     `helper` is what the keeper sees of the helper's session, `reset`
@@ -595,8 +600,9 @@ def decide(project, settings, entries, helper, reset, now, github):
     for a slice's name, `checks` for its pull request, `refused` with
     the rules of `nisse land` that a green one does not keep,
     `failures` and `reruns` for checks that failed, and `strays` with
-    what main holds that is no landing of the run. A `wait` always
-    gives its wake time.
+    what main holds that is no landing of the run. `kept` is the cost
+    per changed line the run's body carries, by size, which the flag
+    holds a slice to. A `wait` always gives its wake time.
     """
     return Wake(set_aside(project, entries), settings, entries, helper,
-                reset, now, github).action()
+                reset, now, github, kept).action()

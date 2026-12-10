@@ -11,6 +11,7 @@ arguments and the `--json` forms.
 
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import tempfile
 import threading
 import time
 import traceback
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -866,10 +868,20 @@ def log(root, args):
             "An entry belongs to an open run. `tools/nisse/nisse status` "
             "says whether one is open")])
     before = [runs.bare(one) for one in seen.entries(issue["number"])]
+    # A helper is priced once, whichever entry carried its cost.
+    mine = next((one for one in report.slices(before)
+                 if one["slice"] == entry.get("slice")), None)
+    if entry["event"] == "priced" and not mine:
+        return stop("nisse log", [(
+            f"the run's log names no helper of {entry['slice']} to price",
+            "Price the helper of a slice that `tools/nisse/nisse next` "
+            "named in this run, with the cost its session gives")])
     # Run twice, it writes once. A run is told to stop once.
     written = entry not in before[-1:] and not (
         entry["event"] == "stop"
-        and any(one["event"] == "stop" for one in before))
+        and any(one["event"] == "stop" for one in before)) and not (
+        entry["event"] == "priced"
+        and mine["priced"] >= len(mine["helpers"]))
     if written:
         runs.write(repo, issue["number"], entry)
     return 0, [f"log: {'written to' if written else 'already in'} issue "
@@ -916,8 +928,60 @@ FIXED = ("Put it right, with a test that fails without the fix, and say "
 LOOKING = ("Another slice's work changed ground its design stands on: an "
            "`affects:` line under Built in that slice's own module doc "
            "names this module. Read the design against what landed, and put "
-           "the doc right where it no longer holds. `finish` takes the mark "
-           "off. A question for the owner parks the module")
+           "the doc right where it no longer holds")
+LOOK_MAY = ("What a look changes: its own module's doc, and nothing else. "
+            "Where another module's design needs work of this one that no "
+            "slice in its list builds, add a build slice for that work at "
+            "the end of the list, `todo`, with the next id; one that changes "
+            "what a person types or sees is a choice. `finish` takes the "
+            "mark off. A question for the owner parks the module")
+# How far back main's history is read for the landings that marked a
+# module to be looked over.
+MARKS_BACK = 30
+
+
+def marked_by(root, name, at=f"origin/{repo.MAIN}"):
+    """The slices whose landing marked a module to be looked over, as
+    main's history has it, oldest first: the landing that set the mark
+    main has on it now, and each landing since then whose `affects:`
+    line named the module too. A mark that no landing set, as start or
+    adapt sets one, names none. A landing is a commit of main's own
+    line that gave a module doc a new `affects:` name: a slice that its
+    module's list says landed there, a fix whose line left the queue,
+    or a look whose mark came off."""
+    folder = posixpath.dirname(getattr(plan.read(repo.At(root, at)).named.get(
+        name), "file", "")) or "docs/modules"
+    listed = repo.git(root, "log", "--first-parent", f"-{MARKS_BACK}",
+                      "--format=%H", at, "--", folder, plan.QUEUE,
+                      ok=(0, 128)).split()
+    found = []
+    for commit in listed:
+        try:
+            after = plan.read(repo.At(root, commit))
+            before = plan.read(repo.At(root, f"{commit}^"))
+        except repo.Failed:         # The first commit, or a short clone.
+            break
+        if not getattr(after.named.get(name), "review", False):
+            break
+        for module in after.modules:
+            was = before.named.get(module.name)
+            new = Counter(finish.affects(module.body)) - Counter(
+                finish.affects(was.body) if was else [])
+            if module.name == name or name not in new:
+                continue
+            done = {one.id for one in getattr(was, "slices", [])
+                    if one.state == "landed"}
+            ones = [plan.slug(one) for one in module.slices
+                    if one.state == "landed" and one.id not in done]
+            ones += [plan.fixing(line) for line in before.defects
+                     if line.startswith(f"{module.name}: ")
+                     and line not in after.defects]
+            if was and was.review and not module.review:
+                ones.append(f"{module.name}-{plan.LOOK}")
+            found += [one for one in reversed(ones) if one not in found]
+        if not getattr(before.named.get(name), "review", False):
+            break           # The mark was set here.
+    return found[::-1]
 
 
 def not_todo(one):
@@ -1004,7 +1068,7 @@ def next_(root, args):
     else:
         action = decide.decide(
             on_main(root), it.settings, entries, helper, reset,
-            datetime.now(timezone.utc), land.Seen(name, root))
+            datetime.now(timezone.utc), land.Seen(name, root), it.per_line)
     return 0, [json.dumps(action)], action
 
 
@@ -1198,6 +1262,8 @@ def begin(root, args):
     accept = dict(docs_check.sections(module.body)).get("Acceptance", "")
     accept = accept.split("\n") if accept else []
     choose = choices(root)
+    looking = plan.virtual(one) and one.kind == "design"
+    set_by = marked_by(root, one.module) if looking else []
     lines = [
         f"begin: on the branch {branch}" + (
             "." if built is None else ", with nothing built on it yet."
@@ -1211,9 +1277,11 @@ def begin(root, args):
         *([plan.clean(f"Defect, from {plan.QUEUE}: {one.module}: "
                       f"{one.title.rstrip('.')}. {FIXED}.")]
           if one.kind == "fix" else []),
-        *([plan.clean(f"The look: `{one.module}` is marked `review: true`. "
-                      f"{LOOKING}.")] if plan.virtual(one)
-          and one.kind == "design" else []),
+        *([plan.clean(
+            f"The look: `{one.module}` is marked `review: true`, " + (
+                f"by the landing of {docs_check.listed(set_by)}" if set_by
+                else "by no landing that main's history names")
+            + f". {LOOKING}."), f"{LOOK_MAY}."] if looking else []),
         "Must-read:", *(f"  {file}" for file in must)]
     if sources:
         lines += ["Sources, on the shelf:",
@@ -1229,7 +1297,7 @@ def begin(root, args):
         "title": one.title, "size": one.size, "branch": branch,
         "commit": head, "commits": built, "done_check": module.done_check,
         "choices": choose, "must_read": must, "sources": sources,
-        "acceptance": accept}
+        "set_by": set_by, "acceptance": accept}
 
 
 # nisse done-checks
@@ -1307,6 +1375,15 @@ def helping(step, root, does):
     on, asked = own(root)
     now = plan.read(root)
     one = now.slice(asked)
+    if asked and not one:
+        # A look that its own work hides, by a design slice it added to
+        # its list, is still the look main has, and is told why.
+        try:
+            one = plan.read(repo.At(root, f"origin/{repo.MAIN}")).slice(
+                asked)
+        except repo.Failed:
+            one = None
+        one = one if one and plan.virtual(one) else None
     return on, asked, now, one, None if one else stop(step, [(
         (f"this checkout is on the branch `{plan.clean(on)}`" if on else
          "this checkout is on no branch") + ", which is no slice's own",
@@ -1708,11 +1785,12 @@ def report_(root, args):
             closed if every else closed[:1] * (not going))
     # The keeper's checkout is not brought up to date: what is built
     # is what main says.
-    now, found, looked, begun = on_main(root), [], [], False
+    now, found, looked, begun, helpers = on_main(root), [], [], False, []
     for issue in chosen:
         entries = seen.entries(issue["number"])
         found += report.rows(entries, now, issue["number"])
         looked += report.looks(entries)
+        helpers += report.figured(entries, now)
         begun |= issue is chosen[0] and any(
             entry["event"] == "publishing" for entry in entries)
     # The medians the newest of them gives the run after it.
@@ -1720,8 +1798,12 @@ def report_(root, args):
     kept = measure.carried(runs.Run(newest).per_line, report.landings(
         [one for one in found if one["run"] == newest["number"]])) \
         if newest else {}
+    # The ceilings are as the newest run held its helpers to them.
+    ceilings = measure.beside(helpers, runs.Run(newest).per_line) \
+        if newest else []
     said = dict({"runs": [issue["number"] for issue in chosen]},
-                **report.total(found, now, kept, looked), publishing=begun)
+                **report.total(found, now, kept, looked, ceilings),
+                publishing=begun)
     if not chosen:
         return 0, ["report: no run has been opened here, so there is "
                    "nothing to add up."], said
@@ -2195,8 +2277,8 @@ def park(root, args):
     # finished, and a `park` cut short before it runs again.
     whole = pulls.read(name, pull["number"])[0] or pull
     pulls.describe(name, whole, finish.body(
-        whole.get("body"), ASKED.format(module=one.module, asked=block),
-        runs.SIGNED))
+        whole.get("body"), ASKED.format(module=one.module, asked=block)
+        + finish.costs(figures, [], ""), runs.SIGNED))
     logs = not decide.names(last_word(seen.entries(issue["number"]), asked),
                             commit)
     if logs:
