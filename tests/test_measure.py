@@ -20,6 +20,7 @@ import test_toolkit as base  # noqa: E402
 import finish  # noqa: E402
 import measure  # noqa: E402
 import plan  # noqa: E402
+import report  # noqa: E402
 
 SESSION = "0b5e4c1a-3f2d-4e6a-9c8b-7d1e2f3a4b5c"
 
@@ -606,12 +607,12 @@ class Report(base.InARun):
         self.assertTrue(json.loads(self.nisse("report", "--json")[0])[
             "publishing"])
 
-    def test_a_parking_and_a_blocked_slice_are_priced_with_their_words(
+    def test_a_parking_is_priced_and_a_helper_with_no_price_is_counted(
             self):
         """The keeper prices the helper of a parking, and of a slice
-        the run closed on, with a `priced` entry. A helper with no price
-        is counted, and a slice that did not land gives its helper's own
-        words on why."""
+        the run closed on, with a `priced` entry. A helper with no price,
+        here the blocked one, is counted, and a slice that did not land
+        gives its helper's own words on why."""
         did = base.did
         entries = [
             did("started", "commands-look", session="s1", title="h1"),
@@ -640,6 +641,18 @@ class Report(base.InARun):
         self.assertEqual((said["dollars"]["not_landed"], said["unpriced"]),
                          (2.27, 1))
         self.assertIn("1 helper has no price.", self.nisse("report")[1])
+
+    def test_a_helper_at_work_again_after_its_slice_ended_waits_to_be_priced(
+            self):
+        # A look is due again once a later landing marks its module.
+        did = base.did
+        entries = [did("started", "commands-look", session="s1", title="h1"),
+                   did("landed", "commands-look", cost=1.0),
+                   did("started", "commands-look", session="s2", title="h2")]
+        one, = report.slices(entries)
+        self.assertEqual((len(one["helpers"]), one["unpriced"]), (2, 0))
+        one, = report.slices(entries + [did("closed", reason="stopped")])
+        self.assertEqual(one["unpriced"], 1)
 
     def test_it_adds_up_the_last_run_another_or_every_run(self):
         self.a_run(5, "closed", entries=[base.entry(base.runs_say(one), one)

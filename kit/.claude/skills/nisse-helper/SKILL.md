@@ -58,9 +58,8 @@ The brief gives the slice's kind, and the kind says what lands:
 - **Front matter.** Of your own module's, a design slice sets what
   its design settles, `done_check` and `connectors` among it, and a
   build slice may correct `depends`, `files` and `sources`. The
-  state, `approved`, the list of slices and the index are `finish`'s,
-  save the build slices a look adds, as its brief says. Another
-  module's is not yours: an `affects:` line has it marked.
+  state, `approved`, the slices and the index are `finish`'s, save a
+  look's new build slices. Another module's: `affects:` marks it.
 - **What is outside the slice** goes to `docs/QUEUE.md` as one line,
   never into the slice.
 - **`finish` commits everything in the checkout** that git does not

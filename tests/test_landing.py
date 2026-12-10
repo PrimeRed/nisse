@@ -521,8 +521,10 @@ class Finish(OnASlice):
         self.assert_teaches(
             said, "docs/modules/commands.md", "its list of slices is not "
             "what main has, beyond this slice's own state. Of that list a "
-            "slice sets only its own state, to `landed`: start or adapt "
-            "writes the list, with the owner present", "Put the lines under "
+            "slice sets only its own state, to `landed`, and a look adds "
+            "build slices at its end, each `todo` with an id above every one "
+            "before: start or adapt writes the rest, with the owner present",
+            "Put the lines under "
             "`slices:` back as main has them. `finish` sets this slice to "
             "`landed` itself. Where the list is wrong, say so under Open "
             "questions")
@@ -1121,6 +1123,47 @@ class ALookMarkedByLandings(ALook):
         self.assertEqual(json.loads(self.helper(
             "begin", self.SLICE, "--json")[0])["set_by"],
             ["commands-1", "commands-2"])
+
+    def third(self):
+        """The edits that land `commands` 3, which names `store` too."""
+        file = "docs/modules/commands.md"
+        return ((file, "state: building", "state: built"),
+                (file, 'more", size: S, state: todo', 'more", size: S, '
+                 "state: landed"),
+                (file, self.LANDED.format(2), self.LANDED.format(2) + "\n"
+                 + self.LANDED.format(3)))
+
+    def test_a_landing_that_land_merged_is_found(self):
+        # Main's own line holds the merge that `land` makes, not the work.
+        base = self.at("HEAD")
+        self.git("checkout", "-q", "-b", "nisse/commands-3")
+        self.on_main(*self.third(), where=None)
+        work = self.at("HEAD")
+        self.git("checkout", "-q", "--detach", base)
+        self.git("merge", "-q", "--no-ff", "-m", "Merge pull request", work)
+        self.git("push", "-q", "-f", "origin", "HEAD:refs/heads/main")
+        self.assertEqual(cli.marked_by(self.root, "store"), (
+            ["commands-1", "commands-2", "commands-3"], True))
+
+    def test_a_slice_that_took_its_own_modules_mark_off_is_no_look(self):
+        # A marked module offers its slice before its look, and `finish`
+        # takes the mark off as that slice lands.
+        file = "docs/modules/commands.md"
+        self.on_main((file, "review: false", "review: true"))
+        self.on_main((file, "review: true", "review: false"), *self.third())
+        self.assertEqual(cli.marked_by(self.root, "store"), (
+            ["commands-1", "commands-2", "commands-3"], True))
+
+    def test_a_mark_older_than_the_commits_read_is_said_to_be(self):
+        was = cli.MARKS_BACK
+        self.addCleanup(setattr, cli, "MARKS_BACK", was)
+        cli.MARKS_BACK = 1
+        self.assertEqual(cli.marked_by(self.root, "store"),
+                         (["commands-2"], False))
+        cli.MARKS_BACK = 2
+        self.assertEqual(cli.marked_by(self.root, "store"),
+                         (["commands-1", "commands-2"], True))
+
 
 class Land(OnASlice):
     """The gate, and the merge."""

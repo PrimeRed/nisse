@@ -136,6 +136,16 @@ def flight(project, entries):
     return "", None, []
 
 
+def aboard(project, entries):
+    """The slice in flight, and its newest pull request, for a close
+    that ends the run over it: nothing where none is in flight."""
+    name, _, since = flight(project, entries)
+    pr = next((entry["pr"] for entry in reversed(since)
+               if type(entry.get("pr")) is int), None)
+    return {"slice": plain(name), **({"pr": pr} if pr else {})} \
+        if name else {}
+
+
 def landed(project, entries):
     """The slices that landed in this run, in their order: those the
     log says landed, and those it says took off that the docs on main
@@ -295,7 +305,8 @@ class Wake:
         if stray:
             # The guard that stands in for spike S17 (D38).
             return self.close("main has changed by something that is no "
-                              f"landing of this run: {stray}", stray=True)
+                              f"landing of this run: {stray}", stray=True,
+                              **aboard(self.project, self.entries))
         name, one, since = flight(self.project, self.entries)
         return self.aloft(name, one, since) if name else self.grounded()
 

@@ -580,15 +580,15 @@ None.
   `SCHEMA.md` holds the forms. The build settled:
   - The landings that set a look's mark are read from main's own
     line of commits, the newest 30 that changed a module doc or the
-    queue. A look that parked its module is still its look.
+    queue.
   - A ceiling is set beside the median of one helper's newest
     figures each. The cost per changed line has one to each size.
-  - The slice a close names is priced too. `report` counts the
-    helpers none prices, and its `why` holds a parking's question
-    and a blocked report's words. A parking's pull request has its
-    figures table.
+  - A close over a slice in flight names it, a stop's too, and its
+    helper is priced. `report` counts the helpers none prices, and
+    its `why` holds a parking's question and a blocked report's
+    words. A parking's pull request has its figures table.
 
-  Sized S: about 270 lines of code, 310 of tests.
+  Sized S: about 290 lines of code, 380 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

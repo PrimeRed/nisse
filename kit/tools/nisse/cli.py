@@ -929,7 +929,8 @@ LOOKING = ("Another slice's work changed ground its design stands on: an "
            "`affects:` line under Built in that slice's own module doc "
            "names this module. Read the design against what landed, and put "
            "the doc right where it no longer holds")
-LOOK_MAY = ("What a look changes: its own module's doc, and nothing else. "
+LOOK_MAY = ("What a look changes: its own module's doc, and what is outside "
+            "it goes to the queue, as for any slice. "
             "Where another module's design needs work of this one that no "
             "slice in its list builds, add a build slice for that work at "
             "the end of the list, `todo`, with the next id; one that changes "
@@ -948,7 +949,8 @@ def marked_by(root, name, at=f"origin/{repo.MAIN}"):
     adapt sets one, names none. A landing is a commit of main's own
     line that gave a module doc a new `affects:` name: a slice that its
     module's list says landed there, a fix whose line left the queue,
-    or a look whose mark came off."""
+    or else a look whose mark came off. Also whether the commits read
+    reach back to where the mark was set."""
     folder = posixpath.dirname(getattr(plan.read(repo.At(root, at)).named.get(
         name), "file", "")) or "docs/modules"
     listed = repo.git(root, "log", "--first-parent", f"-{MARKS_BACK}",
@@ -962,7 +964,7 @@ def marked_by(root, name, at=f"origin/{repo.MAIN}"):
         except repo.Failed:         # The first commit, or a short clone.
             break
         if not getattr(after.named.get(name), "review", False):
-            break
+            return found[::-1], True
         for module in after.modules:
             was = before.named.get(module.name)
             new = Counter(finish.affects(module.body)) - Counter(
@@ -976,12 +978,13 @@ def marked_by(root, name, at=f"origin/{repo.MAIN}"):
             ones += [plan.fixing(line) for line in before.defects
                      if line.startswith(f"{module.name}: ")
                      and line not in after.defects]
-            if was and was.review and not module.review:
+            # A design slice that landed takes the mark off too.
+            if was and was.review and not module.review and not ones:
                 ones.append(f"{module.name}-{plan.LOOK}")
             found += [one for one in reversed(ones) if one not in found]
         if not getattr(before.named.get(name), "review", False):
-            break           # The mark was set here.
-    return found[::-1]
+            return found[::-1], True        # The mark was set here.
+    return found[::-1], False
 
 
 def not_todo(one):
@@ -1058,7 +1061,8 @@ def next_(root, args):
     elif done:          # Its log says it closed: its issue is yet to be.
         action = {"action": "close", "reason": written or SWITCHED_OFF}
     elif any(one["event"] == "stop" for one in entries):
-        action = {"action": "close", "reason": SWITCHED_OFF}
+        action = {"action": "close", "reason": SWITCHED_OFF,
+                  **decide.aboard(on_main(root), entries)}
     elif not it.settings:
         return stop(step, [(
             f"the settings of the run in issue {it.number} cannot be read: "
@@ -1263,7 +1267,11 @@ def begin(root, args):
     accept = accept.split("\n") if accept else []
     choose = choices(root)
     looking = plan.virtual(one) and one.kind == "design"
-    set_by = marked_by(root, one.module) if looking else []
+    set_by, whole = marked_by(root, one.module) if looking else ([], True)
+    short = "" if whole else (
+        f", and perhaps earlier ones, past the newest {MARKS_BACK} changes "
+        "to main's docs" if set_by else
+        f" that the newest {MARKS_BACK} changes to main's docs name")
     lines = [
         f"begin: on the branch {branch}" + (
             "." if built is None else ", with nothing built on it yet."
@@ -1279,8 +1287,9 @@ def begin(root, args):
           if one.kind == "fix" else []),
         *([plan.clean(
             f"The look: `{one.module}` is marked `review: true`, " + (
-                f"by the landing of {docs_check.listed(set_by)}" if set_by
-                else "by no landing that main's history names")
+                f"by the landing of {docs_check.listed(set_by)}{short}"
+                if set_by else "by no landing"
+                + (short or " that main's history names"))
             + f". {LOOKING}."), f"{LOOK_MAY}."] if looking else []),
         "Must-read:", *(f"  {file}" for file in must)]
     if sources:

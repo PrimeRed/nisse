@@ -1425,20 +1425,18 @@ class Log(OnGitHub):
                    "nisse log", "a `priced` entry needs `cost`",
                    "Give each field once")
         self.nisse("log", *self.STARTED)
+        # A helper priced as it was replaced leaves the new one to price.
+        self.nisse("log", "recovered", "slice=commands-1",
+                   "session=session_h2", "title=Tally-helper 2", "cost=1.1")
         self.assertEqual(self.nisse("log", *priced), [
             "log: written to issue 7: priced: commands-1, cost 2.27"])
         self.nisse("log", "rerun", "slice=commands-1", "commit=0123456")
         self.assertEqual(self.nisse("log", *priced)[0][:20],
                          "log: already in issu")
-        # A helper priced as it was replaced leaves the new one to price.
-        self.nisse("log", "recovered", "slice=commands-1",
-                   "session=session_h2", "title=Tally-helper 2", "cost=1.1")
-        self.assertEqual(self.nisse("log", "landed", "slice=commands-1",
-                                    "cost=0.9")[0][:20],
-                         "log: written to issu")
-        self.assertEqual(self.nisse("log", *priced)[0][:20],
+        self.assertEqual(self.nisse("log", "priced", "slice=commands-1",
+                                    "cost=3")[0][:20],
                          "log: already in issu")
-        self.assertEqual(len(self.bodies(7)), 5)
+        self.assertEqual(len(self.bodies(7)), 4)
 
     def test_a_number_is_kept_as_a_number(self):
         self.a_run()
@@ -3097,16 +3095,17 @@ class Next(InARun):
             "reason": "the phase has ended"})
 
     def test_a_run_switched_off_closes_with_a_slice_in_flight_too(self):
-        self.opened()
+        number = self.opened()
         made = self.pushed()
         self.checks(made, GREEN)
         self.assertEqual(self.next("idle")["action"], "land")
         self.log({"event": "stop"})
+        # It names the slice, for the keeper to price its helper.
         for helper in ("none", "working", "idle", "stuck", "failed",
                        "limit"):
             self.assertEqual(self.next(helper), {
-                "action": "close", "reason": "the run was switched off"},
-                helper)
+                "action": "close", "reason": "the run was switched off",
+                "slice": "commands-1", "pr": number}, helper)
         self.github(issues=[dict(one, state="closed")
                             for one in self.held("issues")],
                     comments={"7": self.held("comments")["7"][:-1]})
@@ -3708,7 +3707,7 @@ class Decide(unittest.TestCase):
                     pull(), [GREEN], stray="the commit abc1234 (By hand)")),
                 {"action": "close", "reason": "main has changed by something "
                  "that is no landing of this run: the commit abc1234 (By "
-                 "hand)", "stray": True})
+                 "hand)", "stray": True, "slice": "a-2"})
             self.assertEqual(self.seen.asked, [])
         self.decide(self.TWO, [did("opened")])      # An older kit's run.
         self.assertEqual(self.seen.watched[0], "")

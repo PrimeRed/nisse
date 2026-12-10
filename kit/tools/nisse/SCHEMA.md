@@ -239,7 +239,7 @@ rule:
   finish` takes out.
 - **A look**, `<module>-look`, of `design` kind, is the look over the
   design of a module marked `review: true` that has no design slice
-  left, once it is `designed` or further on, or parked by its look.
+  left, once it is `designed` or further on, or `parked`.
   It is ready as a design slice is. It has landed once the mark is
   off, which `nisse finish` takes off. It may add build slices to its
   module's list, for work that another module's design needs of it
@@ -337,11 +337,10 @@ pull request, the counters over their ceilings, the helper's own
 lines on why, and its figures as its newest `pr` entry gives them,
 or null. `ceilings` sets each ceiling beside the run's median (D42):
 see `nisse report`. It waits out a usage limit, as a start does.
-Nothing starts
-until the analyst's look is logged as `reviewed`. Its `answer=close`
-closes the run, with the analyst's `why` in the reason;
-`answer=carry_on` goes on, and a flag before the look does not count
-again.
+Nothing starts until the analyst's look is logged as `reviewed`. Its
+`answer=close` closes the run, with the analyst's `why` in the
+reason; `answer=carry_on` goes on, and a flag before the look does
+not count again.
 
 ```json
 {"action": "wait", "why": "the checks of pull request 12 are running",
@@ -366,7 +365,8 @@ slice is in flight, and `pr` once its pull request is found.
 
 `reason` is one line, for `nisse run close` to write. `slice` and
 `pr` are given when the run closes over a slice in flight, whose
-helper the keeper prices, as `priced`, before it closes. A close
+helper the keeper prices, as `priced`, before it closes. A run
+closed by hand names none: its log takes no more entries. A close
 because main has changed by something that is no landing of the run
 (D38) adds `stray`: true. A close
 for nothing being ready adds `held`, as `[{"module": "history",
@@ -465,8 +465,9 @@ that main's module doc has now, and each since that named the module
 under `affects:` too. Each is found in main's own line of commits,
 the newest 30 that changed a module doc or the queue: a slice its
 module's list says landed there, a fix whose line left the queue, or
-a look whose mark came off. A mark that no landing set, as start or
-adapt sets one, names none.
+else a look whose mark came off. A mark that no landing set, as
+start or adapt sets one, names none. Where those 30 do not reach back
+to where the mark was set, the lines for a person say so.
 
 ## `nisse finish --json`
 
@@ -618,7 +619,8 @@ the subagents it called lie beside it, under `subagents/`.
 | `lines`, `per_line` | the lines the branch changed since it left main, added and taken out, work in hand and new files counted; and `cost` for each. `lines` is null where the diff cannot be read, and `per_line` wherever no line is known to have changed: it is then held to no ceiling |
 
 `flagged` names each figure past its ceiling. The kit's starting
-ceilings are guesses, to be replaced by the Phase 2 trial's figures:
+ceilings are guesses: `review` and `report` set each beside the
+run's median, for the analyst to weigh (D42):
 
 | Counter | Ceiling |
 |---|---|
@@ -690,8 +692,8 @@ broken.
 
 `dollars` adds up the `cost` the keeper gave on any entry: when a
 slice lands, is deferred, or its helper is replaced, and when it
-prices a helper that ended with no cost, as a parking does. `tokens` adds
-up each helper's newest figures, from the `pr`, `parked` and
+prices a helper that ended with no cost, as a parking does. `tokens`
+adds up each helper's newest figures, from the `pr`, `parked` and
 `blocked` entries: a helper begins at each `started` or `recovered`
 entry of a new session. Both are in the units their entries hold:
 dollars, and fresh input tokens. `unmeasured` counts the helpers of
@@ -712,11 +714,11 @@ sets each ceiling beside the median of the figures of the runs it
 reports, one helper's newest to each (D42): the counter, its `size`
 for `per_line`, which has a ceiling to each size, the ceiling, as
 the newest run holds a helper to it, the median, and how many `over`
-it `of` how many gave the counter. A counter none gave is left out. `looks` gives
-each `reviewed` entry: what the analyst's look at a review answered,
-and the proposals it gave, as one line. `publishing` is true where the
-newest run's log has a `publishing` entry: its keeper began to
-publish.
+it `of` how many gave the counter. A counter none gave is left out.
+`looks` gives each `reviewed` entry: what the analyst's look at a
+review answered, and the proposals it gave, as one line.
+`publishing` is true where the newest run's log has a `publishing`
+entry: its keeper began to publish.
 
 ## `nisse land --json`
 
@@ -784,10 +786,10 @@ have must leave the module `designed`, with a question that blocks
 the build open for the owner, and no slice takes its module out of
 `designed`. Of its own module's `slices` a slice changes only its
 own state, and a look adds build slices at the end of the list, each
-`todo` with an id above every one before it (D40): its module is
-`building` once it lands. `nisse finish` asks these of a helper's
-work before it is pushed, as its `rules` step, apart from the mark,
-which it sets itself.
+`todo` with an id above every one before it (D40): a `built`
+module is `building` once it lands. `nisse finish` asks these of a
+helper's work before it is pushed, as its `rules` step, apart from
+the mark, which it sets itself.
 
 The head that GitHub makes when it
 brings a branch up to date is taken for the finished commit when it

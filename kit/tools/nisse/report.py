@@ -43,17 +43,18 @@ def slices(entries):
         one = found.setdefault(name, {
             "slice": name, "end": "", "dollars": 0, "priced": 0,
             "again": False, "flagged": [], "helpers": [], "sessions": [],
-            "pr": None, "why": ""})
+            "pr": None, "why": "", "ended": False})
         event = entry["event"]
         session = plan.word(entry.get("session"))
         if not one["helpers"] or event in BEGUN \
                 and session not in one["sessions"]:
             one["helpers"].append(None)
             one["sessions"].append(session if event in BEGUN else "")
+            one["ended"] = False
         if event in FIGURED and isinstance(entry.get("figures"), dict):
             one["helpers"][-1] = entry["figures"]
         if event in ENDS:
-            one["end"] = event
+            one["end"], one["ended"] = event, True
         # The keeper prices one helper with each cost it logs.
         one["dollars"] += number(entry.get("cost"))
         one["priced"] += type(entry.get("cost")) in (int, float)
@@ -68,8 +69,9 @@ def slices(entries):
             one["pr"] = entry["pr"]
     closed = any(entry["event"] == "closed" for entry in entries)
     for one in found.values():
-        # A helper still at work in an open run is priced once it ends.
-        working = one["end"] == "" and not closed
+        # A helper still at work in an open run is priced once it ends:
+        # the newest, where no end came after it began.
+        working = not one["ended"] and not closed
         one["unpriced"] = max(0, len(one["helpers"]) - working
                               - one["priced"])
     return list(found.values())
