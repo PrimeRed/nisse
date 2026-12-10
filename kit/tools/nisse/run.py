@@ -228,6 +228,18 @@ def bare(entry):
             if name not in ("at", "by")}
 
 
+def proposals(entry):
+    """The analyst's proposals a `closed` entry holds, as `nisse run
+    close` wrote them: lines for the queue, and changes to ask the
+    owner about."""
+    held = entry.get("proposals")
+    held = held if isinstance(held, dict) else {}
+    return {name: [plan.clean(one) for one in held[name]
+                   if isinstance(one, str)]
+            if isinstance(held.get(name), list) else []
+            for name in ("queue", "ask")}
+
+
 def say(entry):
     """An entry as a line a person can read. What a field holds as a
     table, figures or medians, is in the JSON line alone."""

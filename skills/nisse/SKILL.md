@@ -133,7 +133,7 @@ same three steps.
 | `rerun` | For each call in `rerun`: `gh api -X POST <call>`. Then `tools/nisse/nisse log rerun slice=<slice> commit=<commit>`, and wake again |
 | `recover` | Where it carries `interrupt`, first `interrupt_session` that session. Then `create_session` as for `start`, with this `message`, `title`, `model` and `effort`, and `tools/nisse/nisse log recovered slice=<slice> session=<the new id> title="<title>" cost=<dollars>`, with the cost of the helper it replaces, read as for `land`. Set the check-in 50 minutes ahead. End your turn |
 | `defer` | Where it carries `interrupt`, first `interrupt_session` that session. Unless its `why` begins `finish gave up`, the helper could not say why: start the analyst as for `review`, with this `defer` line and the helper's session id in place of the `review` line. Then `tools/nisse/nisse log deferred slice=<slice> why="<why>" cost=<dollars> diagnosis="<the analyst's two lines, as one>"`, with the helper's cost read as for `land`, and no `diagnosis` where the analyst was not asked. Then `unsubscribe_pr_activity`. Its pull request stays open, as it is. Wake again |
-| `review` | Start a subagent with the `Agent` tool. Its `prompt` is the text of [`analyst.md`](analyst.md), beside this skill, then the `review` line as `next` printed it, and nothing else. Its answer's first line is `carry_on` or `close`, and its second says why. Run `tools/nisse/nisse log reviewed answer=<its first line> why="<its second line>"`, and wake again |
+| `review` | Start a subagent with the `Agent` tool. Its `prompt` is the text of [`analyst.md`](analyst.md), beside this skill, then the `review` line as `next` printed it, and nothing else. Its answer's first line is `carry_on` or `close`, its second says why, and any after are its proposals. Run `tools/nisse/nisse log reviewed answer=<its first line> why="<its second line>" proposals="<the lines after, as one>"`, with no `proposals` where it gave none, and wake again |
 | `wait` | Set the check-in `minutes` ahead, unless one still to come is due (its `run_once_at`) no later than then and at most five minutes before it: keep that one. End your turn |
 | `close` | Close the run, as below |
 
@@ -194,4 +194,5 @@ beside this skill, says: read it now. It says too what is left of a
 - Raise a limit, or open a closed run again, without the owner.
 - Do what cannot be undone: spend money, use an outside account,
   send data out, write a secret, rewrite history, or delete what the
-  owner made.
+  owner made. The owner's own publish steps, at the close, are the
+  one exception.

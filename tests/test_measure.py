@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_landing as landing  # noqa: E402
 import test_toolkit as base  # noqa: E402
+import finish  # noqa: E402
 import measure  # noqa: E402
 import plan  # noqa: E402
 
@@ -502,6 +503,8 @@ def log():
             figures=carried(1000, 10, cold=1, review=(1, 100))),
         did("landed", "commands-1", pr=11, commit="0123456"),
         did("landed", "commands-1", cost=4.2),
+        did("reviewed", answer="carry_on", why="the two were alike",
+            proposals="queue: store: a fact, 40 steps"),
         did("started", "history-1", session="s2", title="h2"),
         did("pr", "history-1", pr=12, commit="1234567",
             figures=carried(500, 5)),
@@ -531,19 +534,27 @@ class Report(base.OnGitHub):
             "runs": [7],
             "slices": {"landed": 1, "deferred": 1, "parked": 0,
                        "blocked": 0, "open": 1},
-            "dollars": {"all": 5.7, "not_landed": 1.5},
+            "dollars": {"all": 5.7, "not_landed": 1.5, "per_module": 5.7},
             "tokens": {"all": 1800, "not_landed": 800},
             "unmeasured": 0,
             "modules": [{"module": "commands", "dollars": 4.2,
                          "tokens": 1000, "slices": 1}],
             "first_pass": {"slices": 1, "of": 1}, "cold": 1,
             "review": {"runs": 1, "cost": 100}, "flags": {"steps": 1},
-            "medians": {"S": {"per_line": 100, "slices": 1}}})
+            "medians": {"S": {"per_line": 100, "slices": 1}},
+            "looks": [{"answer": "carry_on", "why": "the two were alike",
+                       "proposals": "queue: store: a fact, 40 steps"}]})
         self.assertEqual([(one["slice"], one["end"], one["tokens"],
                            one["lines"], one["helpers"]) for one in rows], [
             ("commands-1", "landed", 1000, 10, 1),
             ("history-1", "deferred", 800, 6, 2),
             ("clock-1", "open", 0, 0, 1)])
+        # What the return report names: a slice's kind and its pull
+        # request, and a flagged helper's own words on why.
+        self.assertEqual([(one["kind"], one["pr"], one["flagged"],
+                           one["why"]) for one in rows], [
+            ("build", 11, ["steps"], "x"), ("design", 12, [], ""),
+            ("", None, [], "")])
         self.assertEqual(self.nisse("report"), [
             "report: run 7, open: 1 landed, 1 deferred, 1 in flight.",
             "Cost: $5.70 as the keeper logged it, $1.50 of it (26%) on "
@@ -628,7 +639,7 @@ class Medians(base.InARun):
         lines = self.nisse("run", "close", *self.ME, "done")
         pull = self.held("pulls")[-1]
         self.assertEqual(pull["ref"], "nisse/close-7")
-        self.assertEqual(lines[1], "  The deferred slices' states are "
+        self.assertEqual(lines[1], "  What the run leaves behind it is "
                          f"written in pull request {pull['number']}. Once "
                          "its checks are green, it lands with `tools/nisse/"
                          f"nisse land {pull['number']} --setup`. "
@@ -654,6 +665,107 @@ class Medians(base.InARun):
         self.assertEqual(plan.read(self.root).slice("history-1").state,
                          "deferred")
 
+
+FACT = ("store: its doc does not say that a count is read back as text, "
+        "which cost store-2 40 steps")
+CHANGE = ("Give the reviewer the module's tests to read: 3 of 4 reviews "
+          "read them again")
+
+
+class Queued(unittest.TestCase):
+    """A line the kit adds to docs/QUEUE.md: last under its section, as
+    the queue's lines are read back."""
+
+    def test_it_joins_the_list_or_starts_one(self):
+        text = ("# Queue\n\n## Ideas and discoveries\n\n## Defects\n\n"
+                "Each line names its module.\n")
+        once = finish.queued(text, "store: a fact")
+        self.assertEqual(once, text + "\n- store: a fact\n")
+        twice = finish.queued(once, "commands: another")
+        self.assertTrue(twice.endswith("- store: a fact\n- commands: "
+                                       "another\n"))
+        self.assertEqual(finish.queued(twice, "store: a fact"), twice)
+        idea = finish.queued(twice, "An idea", "Ideas and discoveries")
+        self.assertIn("## Ideas and discoveries\n\n- An idea\n\n## Defects",
+                      idea)
+        self.assertEqual(plan.items(idea, "Ideas and discoveries"),
+                         ["An idea"])
+        self.assertEqual(plan.defects(idea), ["store: a fact",
+                                              "commands: another"])
+
+    def test_a_section_it_lacks_is_added_and_a_long_line_wrapped(self):
+        line = "store: " + "word " * 30
+        said = finish.queued("# Queue\n", line.strip())
+        self.assertTrue(said.startswith("# Queue\n\n## Defects\n\n- store:"))
+        self.assertTrue(all(len(one) <= 72 for one in said.splitlines()))
+        self.assertEqual(plan.defects(said), [line.strip()])
+
+
+class LeftBehind(base.InARun):
+    """`nisse run close` given the analyst's proposals and what
+    publishing gave: kept in the closing entry, and the lines for the
+    queue written in the close's pull request."""
+
+    def close(self, *args, code=0):
+        return self.nisse("run", "close", *self.ME, "done", *args,
+                          code=code)
+
+    def test_the_analysts_lines_go_to_the_queue_and_the_rest_is_kept(self):
+        said = json.loads(self.close(f"queue={FACT}", f"ask={CHANGE}",
+                                     "published=https://example.com/tally",
+                                     "--json")[0])
+        pull = self.held("pulls")[-1]
+        self.assertEqual((said["pr"], pull["ref"]),
+                         (pull["number"], "nisse/close-7"))
+        self.assertEqual((said["proposals"], said["published"]), (
+            {"queue": [FACT], "ask": [CHANGE]}, "https://example.com/tally"))
+        closed = self.entries(7)[-1]
+        self.assertEqual((closed["proposals"], closed["published"],
+                          closed["pr"]), (said["proposals"],
+                                          said["published"], said["pr"]))
+        self.assertIn(f"`{FACT}`", pull["body"])
+        self.git("fetch", "-q", "origin", "nisse/close-7")
+        head = self.git("rev-parse", "FETCH_HEAD").strip()
+        self.assertEqual(self.git("diff", "--name-only", "origin/main",
+                                  head).split(), ["docs/QUEUE.md"])
+        queue = self.git("show", f"{head}:docs/QUEUE.md")
+        self.assertEqual(plan.defects(queue)[-1], FACT)
+        self.assertTrue(queue.endswith(
+            "- store: a count written as `3.0` is refused, though it is a "
+            "whole\n  number.\n- store: its doc does not say that a count "
+            "is read back as text, which\n  cost store-2 40 steps\n"))
+        # Closed again, what was written the first time stands.
+        said = json.loads(self.close("ask=another", "--json")[0])
+        self.assertEqual(said["proposals"], {"queue": [FACT],
+                                             "ask": [CHANGE]})
+        self.assertEqual(len(self.held("pulls")), 1)
+        # It lands by the gate, between runs.
+        self.checks(head, base.GREEN)
+        self.assertIn("is merged into main", self.nisse(
+            "land", str(pull["number"]), "--setup")[0])
+
+    def test_a_line_the_queue_has_already_opens_nothing(self):
+        line = "store: a count written as `3.0` is refused, though it is " \
+               "a whole number."
+        said = json.loads(self.close(f"queue={line}", "--json")[0])
+        self.assertEqual((said["pr"], self.held("pulls")), (None, []))
+        self.assertEqual(said["proposals"]["queue"], [line])
+
+    def test_what_it_is_given_is_held_to_its_form(self):
+        for args, rule in (
+                (["queue=no module named here"], "the line for the queue "
+                 "`no module named here` does not name its module first"),
+                (["queue=clock: it is slow"], "names `clock`, which is no "
+                 "module of this project"),
+                ([f"ask={n}" for n in "abcd"], "it was given 4 proposals, "
+                 "and the analyst gives at most 3"),
+                (["published=a", "published=b"], "`published=b` is not a "
+                 "field with its value, given once"),
+                (["ask= "], "`ask=` is not a field with its value")):
+            self.stops(self.close(*args, code=2), "nisse run close", rule,
+                       "")
+        self.assertEqual(self.writes(), [])
+        self.assertEqual(self.held("issues")[0]["state"], "open")
 
 if __name__ == "__main__":
     unittest.main()

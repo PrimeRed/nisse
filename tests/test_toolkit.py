@@ -1548,7 +1548,8 @@ class RunClose(OnGitHub):
         self.assertEqual(said, {
             "issue": 5, "url": "https://github.com/tally/tally/issues/5",
             "closed": False, "reason": "the phase has ended", "pr": None,
-            "medians": {}})
+            "medians": {}, "proposals": {"queue": [], "ask": []},
+            "published": ""})
 
     def test_closed_twice_by_a_session_that_did_not_open_it(self):
         """A keeper that came back in a new container closes the run.
@@ -2036,7 +2037,8 @@ class Schema(OnGitHub):
                          f"queue={DEFECT}"],
             "log": ["landed", "slice=commands-1", "pr=12", "commit=0123abc",
                     "cost=4.2"],
-            "run close": ["--me", "session_keeper", "the phase has ended"]}
+            "run close": ["--me", "session_keeper", "the phase has ended",
+                          "ask=a change", "published=a link"]}
 
     def test_each_json_form_is_as_shown(self):
         self.assertEqual(sorted(shown()), [
@@ -2065,7 +2067,12 @@ class Schema(OnGitHub):
                 if "medians" in want:
                     said["medians"] = want["medians"]
                 if name == "report":
-                    said.update(modules=want["modules"], flags=want["flags"])
+                    said.update(modules=want["modules"], flags=want["flags"],
+                                looks=want["looks"])
+                # A line for the queue opens a pull request, which needs
+                # a repository on GitHub that this one has not.
+                if name == "run close":
+                    said["proposals"]["queue"] = want["proposals"]["queue"]
                 self.assertEqual(shape(said), shape(want))
 
     def test_the_settings_and_the_events_it_lists_are_the_kits(self):

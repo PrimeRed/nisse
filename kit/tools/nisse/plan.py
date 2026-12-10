@@ -20,6 +20,8 @@ import docs_check
 DESIGNED = ["designed", "approved", "building", "built"]
 SHELF = "docs/sources"
 SETTINGS, QUEUE = "docs/NISSE.md", "docs/QUEUE.md"
+# A defect line of the queue names its module first.
+DEFECT = r"([^\s:]+): \S"
 NUMBER = re.compile(r"[0-9]{1,9}")
 
 Slice = namedtuple("Slice", "module id kind title size state phase")
@@ -119,15 +121,21 @@ def front(path):
     return parse(Folder(path.parent).text(path.name))
 
 
+def items(text, section):
+    """The lines of one section of docs/QUEUE.md, each whole and on one
+    line."""
+    part = dict(docs_check.sections(text or "")).get(section, "")
+    return [" ".join(item.split("\n\n")[0].split())
+            for item in re.split(r"^[-*] +", docs_check.blank(
+                docs_check.FENCE, part), flags=re.M)[1:]]
+
+
 def defects(text):
     """The open defect lines of docs/QUEUE.md, each whole and on one
     line, as `<module>: <what is wrong>`."""
-    part = dict(docs_check.sections(text or "")).get("Defects", "")
     found = []
-    for item in re.split(r"^[-*] +", docs_check.blank(
-            docs_check.FENCE, part), flags=re.M)[1:]:
-        line = " ".join(item.split("\n\n")[0].split())
-        if re.match(r"[^\s:]+: \S", line) and line not in found:
+    for line in items(text, "Defects"):
+        if re.match(DEFECT, line) and line not in found:
             found.append(line)
     return found
 

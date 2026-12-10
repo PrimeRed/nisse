@@ -65,7 +65,7 @@ every later step.
 | `nisse land <pr>` | keeper | proves the pull request is safe to merge and merges it |
 | `nisse park "<question>" "<answer>: <why>" … undo=<yes\|no>` | helper | pushes main with the module `parked`, the question and the index to the slice's pull request. The work in hand stays in the branch's history, out of what lands |
 | `nisse blocked "<what>"` | helper | keeps the work in hand on the branch and reports a broken task or environment to the run issue |
-| `nisse answer <module> <question> <choice>` | keeper, start, adapt, between runs | writes the owner's answer into the module doc, takes the module on when no blocking question is left, and waits on the branch `nisse/answers` in one pull request, landed with `--setup` |
+| `nisse answer <module> <question> <choice>` | keeper, start, adapt, between runs | writes the owner's answer under a question or into a choice taken for review, takes the module on when no blocking question is left, and waits on the branch `nisse/answers` in one pull request, landed with `--setup`. Alone, it lists what waits |
 | `nisse log <event>` | keeper, helper; any of the owner's conversations, for `stop` | appends one entry to the run issue |
 | `nisse measure` | `finish`, the Stop hook | the slice's figures, from the helper's own record |
 | `nisse revert <run>` | keeper, on the owner's word | opens one pull request that reverses everything a run merged, newest first, and sets its slices back to `todo`. It lands through the same gate |
@@ -274,9 +274,9 @@ short thinking pass over these figures, which the keeper calls (see
   every conversation that touched it, usage spent on slices that did
   not land, first-attempt passes of the full check, cold rebuilds,
   flags by kind. `nisse run close` writes the run's medians into
-  its closing entry, so they live with the run and in no file. When
-  a slice was deferred, it writes the deferred states to the module
-  docs in one pull request that lands through the same gate.
+  its closing entry, so they live with the run and in no file. It
+  writes the deferred states, and the analyst's lines for the queue,
+  in one pull request that lands through the same gate.
 
 Dollar cost comes from the keeper, which reads it from each
 helper's session and logs it.
@@ -303,8 +303,7 @@ CI and adapt knows which version a project has.
 
 Slices 1 to 4 build what one unattended landing needs, slice 5 what
 a run does when the work cannot land, and slice 6 the analyst's
-figures. Step 2 of `begin` and step 5 of `finish` came with the
-helper's hooks and review record, in `helper` 2.
+figures. `helper` 2 brought step 2 of `begin` and step 5 of `finish`.
 
 ## 3. Interface
 

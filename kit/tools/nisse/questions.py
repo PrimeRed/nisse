@@ -1,9 +1,11 @@
 """An open question of a module doc, as a script writes and answers it.
 
 `nisse park` adds one, with the state `parked`. `nisse answer` writes
-the owner's answer under it and takes the module on. A doc's text is
-changed a line at a time, so that every other line stays as its author
-wrote it.
+the owner's answer under it and takes the module on. A choice a helper
+took for the owner's review is a row of the doc's Decisions table, and
+`nisse answer` writes the owner's word on it into that row. A doc's
+text is changed a line at a time, so that every other line stays as
+its author wrote it.
 """
 
 import re
@@ -19,6 +21,15 @@ MARK = "(recommended)"
 WIDTH = 72
 ACCOUNT = re.compile(r"`([^`\s]+)`")
 YES_NO = re.compile(r"(yes|no)\b", re.I)
+UNDO = re.compile(r"^- Can be undone:\s*(yes|no)\s*$", re.M | re.I)
+# A choice a helper took and left for the owner to review, as it marks
+# it in a row of Decisions, and the words that take the mark's place
+# once the owner has answered: kept, or to be changed.
+DECISIONS = re.compile(r"^## (?:\d+\. )?Decisions[ \t]*\r?$", re.M)
+REVIEW = re.compile(r"\b(t)aken, for review\b", re.I)
+REVIEWED = re.compile(r"\b(t)aken, and (kept|to be changed), as the owner "
+                      r"answered on ([0-9]{1,2} [A-Z][a-z]+ [0-9]{4})", re.I)
+KEEP = ("keep", "keep it")
 
 
 def one_line(text):
@@ -193,3 +204,112 @@ def unparked(module):
             one.kind == "design" for one in landed):
         return "stub"
     return "designed" if module.blocking() else "approved"
+
+
+def undo(rest):
+    """Whether a question's choice can be undone later: `yes`, `no`, or
+    nothing where its doc does not say."""
+    found = UNDO.search(rest)
+    return found[1].lower() if found else ""
+
+
+def waiting(text):
+    """Each open question of a doc that has no answer yet: its title,
+    its answers, whether it blocks the build and whether its choice can
+    be undone."""
+    return [{"question": one["title"], "answers": answers(one["rest"]),
+             "blocks": blocks(one["rest"]), "undo": undo(one["rest"])}
+            for one in asked(text) if not decided(one["rest"])]
+
+
+def cells(line):
+    """The cells of a table's row, each on one line."""
+    return [one_line(cell) for cell in
+            re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+
+
+def taken(text):
+    """Each choice of a doc's Decisions table that a helper took for the
+    owner's review, answered or not: its row's line, the choice, its
+    why and what was considered, and how the owner answered it:
+    `kept`, `to be changed`, or nothing yet."""
+    found = DECISIONS.search(text)
+    if not found:
+        return []
+    after = re.search(r"^## ", text[found.end():], re.M)
+    part = text[found.end():found.end() + after.start() if after
+                else len(text)]
+    rows = []
+    for line in part.split("\n"):
+        said = REVIEWED.search(line)
+        if not line.strip().startswith("|") or not (
+                said or REVIEW.search(line)):
+            continue
+        held = cells(line) + ["", "", ""]
+        rows.append({"line": line, "choice": held[0], "why": held[1],
+                     "considered": held[2],
+                     "answered": said[2].lower() if said else ""})
+    return rows
+
+
+def reviewing(rows, words):
+    """The choices taken for review that words stand for: the one whose
+    choice it is, letter for letter, or else every one that holds the
+    words."""
+    want = one_line(words).casefold()
+    same = [one for one in rows if one["choice"].casefold() == want]
+    return same or [one for one in rows
+                    if want and want in one["choice"].casefold()]
+
+
+def review_answer(row, choice):
+    """What the owner's choice says of a choice taken for review: kept,
+    or changed to an answer, with that answer. With it, or in its place,
+    what is wrong with the choice. Answer 1 keeps it, and answer 2 is
+    what was considered."""
+    choice = one_line(choice)
+    offered = ["keep"] + [row["considered"]] * bool(row["considered"])
+    if re.fullmatch(r"[0-9]{1,3}", choice):
+        if not 1 <= int(choice) <= len(offered):
+            return None, "", (f"the choice has {len(offered)} answer"
+                              f"{'s' * (len(offered) > 1)}, and `{choice}` "
+                              "is none of them")
+        choice = offered[int(choice) - 1]
+    said = choice.rstrip(".")
+    if not said:
+        return None, "", "it was not told the owner's answer"
+    if said.casefold() in KEEP:
+        return True, "", ""
+    return False, said, ""
+
+
+def reviewed(text, row, kept, when):
+    """A doc's text with the owner's word written into the row of a
+    choice taken for review, in the place of its mark."""
+    line = REVIEW.sub(lambda found: (
+        f"{found[1]}aken, and {'kept' if kept else 'to be changed'}, as "
+        f"the owner answered on {when}"), row["line"], count=1)
+    at = text.index(row["line"])
+    return text[:at] + line + text[at + len(row["line"]):]
+
+
+def to_change(module, row, answer):
+    """The defect line that a choice the owner would change leaves in
+    the queue, for a fix to put right."""
+    found = REVIEW.search(row["choice"])
+    what = row["choice"][:found.start()].strip().rstrip(".,;") \
+        if found and found.start() else row["choice"]
+    return one_line(f"{module}: the owner would change a choice taken for "
+                    f"review, \"{what}\", to: {answer}")
+
+
+def accepted(proposal, run, when):
+    """The line an analyst's proposal the owner said yes to leaves in the
+    queue, under Ideas and discoveries, until adapt makes it."""
+    return one_line(f"{proposal.rstrip('.')}. {proposed(run)}, and the "
+                    f"owner said yes on {when}: a change to the process, "
+                    "made through adapt.")
+
+
+def proposed(run):
+    return f"The analyst proposed it at the close of run {run}"

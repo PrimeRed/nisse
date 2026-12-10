@@ -141,17 +141,27 @@ While another keeper's run is open it stops with exit code 2.
 
 ## `nisse run close --json`
 
-`nisse run close --me <session> "<reason>"`, for the run's keeper.
-The reason is the one `nisse next` gave with `close`.
+`nisse run close --me <session> "<reason>" [queue="<line>" ...]
+[ask="<change>" ...] [published="<link>"]`, for the run's keeper. The
+reason is the one `nisse next` gave with `close`. A `queue` is a
+missing fact the analyst's look at the close found, as a defect line
+that names its module first: `store: <the fact, with its figure>`. An
+`ask` is a change to the process it proposes, for the owner to answer.
+The two are its proposals, at most three in all. `published` is what
+the publish steps gave: a link, or what went wrong.
 
 ```json
 {"issue": 14, "url": "https://github.com/owner/tally/issues/14",
  "closed": true, "reason": "the phase has ended", "pr": 31,
- "medians": {"S": {"per_line": 4200, "slices": 7}}}
+ "medians": {"S": {"per_line": 4200, "slices": 7}},
+ "proposals": {"queue": ["store: its doc does not say ..."],
+               "ask": ["Give the reviewer the module's tests ..."]},
+ "published": "https://example.com/tally"}
 ```
 
 `closed` is false when the run was closed already with its reason
-written. Then `reason` is the one written the first time.
+written. Then `reason`, `proposals` and `published` are the ones
+written the first time, whatever was given now.
 
 `medians` gives, by size, the median cost per changed line of the
 project's newest landings, this run's among them, and how many it
@@ -159,14 +169,15 @@ stands on. The closing entry keeps them, with the figures under
 them, and the next `nisse run open` copies those into its body, for
 the flag (see `nisse measure`).
 
-`pr` is the pull request that writes the states of the slices this
-run deferred: each one's row in its module's doc says `deferred`,
-and the index is written again. It is opened once, on the branch
-`nisse/close-<the run's issue>`, from main, and lands with
-`nisse land <pr> --setup` once its checks are green: the run is
+`pr` is the pull request that writes what the run leaves behind it:
+the states of the slices it deferred, each one's row in its module's
+doc saying `deferred` and the index written again, and each `queue`
+line that docs/QUEUE.md lacks, last under Defects. It is opened once,
+on the branch `nisse/close-<the run's issue>`, from main, and lands
+with `nisse land <pr> --setup` once its checks are green: the run is
 closed by then. A fix or a look has no row, so its deferral writes
-nothing. `pr` is null where nothing was deferred, or main says so
-already.
+nothing. `pr` is null where there is nothing to write, or main has
+it already.
 
 ## `nisse log --json`
 
@@ -621,7 +632,7 @@ one and the newest hundred closed. It changes nothing.
 {"runs": [14],
  "slices": {"landed": 3, "deferred": 1, "parked": 0, "blocked": 0,
             "open": 1},
- "dollars": {"all": 12.4, "not_landed": 3.1},
+ "dollars": {"all": 12.4, "not_landed": 3.1, "per_module": 6.2},
  "tokens": {"all": 2100000, "not_landed": 400000},
  "unmeasured": 1,
  "modules": [{"module": "store", "dollars": 4.2, "tokens": 1100000,
@@ -630,18 +641,25 @@ one and the newest hundred closed. It changes nothing.
  "cold": 1, "review": {"runs": 3, "cost": 200000},
  "flags": {"steps": 2},
  "medians": {"S": {"per_line": 4200, "slices": 7}},
+ "looks": [{"answer": "carry_on", "why": "...",
+            "proposals": "queue: store: ..."}],
  "rows": [{"slice": "store-1", "run": 14, "module": "store",
-           "size": "S", "end": "landed", "dollars": 2.1,
-           "tokens": 600000, "lines": 140, "per_line": 4286,
-           "measured": 1, "helpers": 1, "first_pass": true, "cold": 0,
-           "review": {"runs": 1, "cost": 61000}, "flagged": []}]}
+           "size": "S", "kind": "build", "pr": 12, "end": "landed",
+           "dollars": 2.1, "tokens": 600000, "lines": 140,
+           "per_line": 4286, "measured": 1, "helpers": 1,
+           "first_pass": true, "cold": 0,
+           "review": {"runs": 1, "cost": 61000}, "flagged": [],
+           "why": ""}]}
 ```
 
 Each slice a log names is a row, in the order the log first names
-it. `end` is what became of it: `landed`, `deferred`, `parked` or
-`blocked`, by the newest such entry, and `open` while it is in
-flight. A slice that did not land is one that ended in any but
-`landed`.
+it. `kind` is the slice's kind, as its module's doc gives it, and
+empty for a slice the docs no longer name. `pr` is the newest pull
+request its log names. `end` is what became of it: `landed`,
+`deferred`, `parked` or `blocked`, by the newest such entry, and
+`open` while it is in flight. A slice that did not land is one that
+ended in any but `landed`. `flagged` names the counters each of its
+`flagged` entries was over, and `why` is the newest one's words.
 
 `dollars` adds up the `cost` the keeper gave on any entry: when a
 slice lands, is deferred, or its helper is replaced. `tokens` adds
@@ -653,11 +671,14 @@ slices that ended, and left no figures: a record not found, or a
 helper that stopped before it pushed.
 
 `modules` gives each module built now that a row is of, over every
-helper of every slice of it. `first_pass` counts the slices that
+helper of every slice of it, and `dollars.per_module` is all the
+dollars over how many those are, or null where there are none. `first_pass` counts the slices that
 landed with no `sent_back` and no `rerun`: their full check, as CI
 ran it, was green at the first try. `cold`, `review` and `flags` add
 up the figures and the `flagged` entries. `medians` are the newest
-run's, as its close would carry them (see `nisse run close`).
+run's, as its close would carry them (see `nisse run close`). `looks`
+gives each `reviewed` entry: what the analyst's look at a review
+answered, and the proposals it gave, as one line.
 
 ## `nisse land --json`
 
@@ -830,8 +851,8 @@ The answer is committed on the branch `nisse/answers`, from main or
 from that branch where it holds answers main lacks, and waits there
 in one pull request with any other answer since the last landing.
 That branch is built on only while its pull request is open, and
-while it changes nothing but module docs and the index.
-The checkout is not touched. It is landed with
+while it changes nothing but module docs, the index and
+`docs/QUEUE.md`. The checkout is not touched. It is landed with
 `nisse land <pr> --setup`.
 
 ```json
@@ -852,6 +873,64 @@ once, for one decided otherwise already, for a number that is none
 of the answers, and for an account question answered with neither
 yes nor no. It stops with exit code 1, `failed` set to
 `docs`, where the docs check refuses what the answer would leave.
+
+**A choice taken for review** is a row of the module's Decisions
+table that a helper marked `Taken, for review`. Where no question
+has the words given, the choice whose first cell has them is
+answered, the same way. Its answers are `1`, keep it, and `2`, what
+its Considered cell holds; or the owner's own words for what it
+should be. Its mark becomes `Taken, and kept, as the owner answered
+on <date>`, or `Taken, and to be changed, as the owner answered on
+<date>`. A change adds a defect line for its module to the queue:
+`<module>: the owner would change a choice taken for review,
+"<the choice>", to: <the answer>`, which a fix puts right once a run
+takes it in.
+
+```json
+{"module": "store", "file": "docs/modules/store.md",
+ "choice": "Write beside the file, then swap. Taken, for review",
+ "kept": false, "answer": "writing over the file in place",
+ "written": true, "commit": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "queued": "store: the owner would change a choice taken for review, ...",
+ "pr": 15, "url": "https://github.com/owner/tally/pull/15",
+ "opened": true}
+```
+
+`answer` is empty and `queued` too where the choice is kept. A
+choice answered once is not answered otherwise.
+
+**A proposal the owner said yes to.** `nisse answer --process
+"<proposal>"` finds the proposal by its words among the `ask`
+proposals of the last closed run's `closed` entry. It adds a line
+under Ideas and discoveries in the queue: the proposal, the run, the
+day, and that adapt makes it. A no needs nothing written.
+
+```json
+{"proposal": "Give the reviewer the module's tests to read: ...",
+ "run": 14, "written": true,
+ "commit": "0123abc0123abc0123abc0123abc0123abc0123a", "pr": 15,
+ "url": "https://github.com/owner/tally/pull/15", "opened": true}
+```
+
+**What waits on the owner.** `nisse answer` alone lists, from where
+the next answer would be written, each open question with no
+`Decided:` line, those that block a build first, and each choice
+taken for review not yet answered. It changes nothing.
+
+```json
+{"questions": [{"module": "commands",
+                "question": "Should `add` print the new count?",
+                "answers": ["Yes, as `apples: 3` (recommended): ...",
+                            "No, it prints nothing: ..."],
+                "blocks": true, "undo": "yes"}],
+ "choices": [{"module": "store",
+              "choice": "Write beside the file, then swap. Taken, for review",
+              "why": "a failure halfway leaves the old counts whole",
+              "considered": "writing over the file in place"}]}
+```
+
+Each answer is as its doc writes it, on one line: its words, then
+after `: ` its reason. `undo` is `yes` or `no`, as its doc says.
 
 ## `nisse done-checks --json`
 
@@ -971,7 +1050,7 @@ are left to the JSON.
 | `started` | the keeper, with `nisse log`, once the helper's session is started | `slice`, `session`, `title` |
 | `pr` | `nisse finish`, for each finished push. `nisse land` too, for the head GitHub made when it brought a branch up to date with main | `slice`, `pr`, `commit`: the commit pushed, whole; `figures`, as `nisse measure` gives them, where the helper's record was found. From `land`, `main` as well: the commit of main that was merged in |
 | `flagged` | `nisse finish`, before the `pr` entry, for a slice past a ceiling | `slice`, `pr`, `commit`, `over`: the counters past their ceilings, and `why`: the helper's own words |
-| `reviewed` | the keeper, with `nisse log`, once the analyst has looked, when `next` says `review` | `answer`: `carry_on` or `close`, and `why` |
+| `reviewed` | the keeper, with `nisse log`, once the analyst has looked, when `next` says `review` | `answer`: `carry_on` or `close`, and `why`; `proposals`, the analyst's proposals as one line, where it gave any, for its look at the close to read |
 | `sent_back` | the keeper, with `nisse log`, once the helper is told | `slice`, `commit`: the head it was told about |
 | `rerun` | the keeper, with `nisse log`, once the failed jobs are asked to run again | `slice`, `commit` |
 | `landed` | `nisse land`, once for a slice. The keeper adds the cost in an entry of its own, with `nisse log landed` | `slice`. From `land`: `pr`, `commit`, the head that was checked, and `merge`, the commit main has for it. From the keeper: `cost` |
@@ -981,4 +1060,4 @@ are left to the JSON.
 | `recovered` | the keeper, with `nisse log`, once the fresh helper is started | `slice`, `session`, `title`; from the keeper, the `cost` of the helper it replaced too |
 | `taken` | `nisse run take`, and nothing else | `keeper`, the new one, and `from`, the one before |
 | `stop` | any of the owner's conversations, with `nisse log stop` | nothing |
-| `closed` | `nisse run close`, and nothing else | `reason`, `per_line` and `medians` (see `nisse run close`), and `pr` where it opened one for the deferred states |
+| `closed` | `nisse run close`, and nothing else | `reason`, `per_line` and `medians` (see `nisse run close`); `proposals`, as `{"queue": [], "ask": []}`, where the analyst gave any; `published` where the keeper published; and `pr` where it opened one for what the run leaves behind it |

@@ -5,11 +5,12 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs.
 
-**The one next step:** Phase 2, its eighth step: `keeper` 3,
-publishing, and the return report with its tap questions. What
-`toolkit` 6 and `keeper` 2 left for it is in their modules' Built:
-the analyst's proposals, at a review as at the close, and the queue
-lines they leave in the close pull request. When the slice has
+**The one next step:** Phase 2, its ninth and last step: `trials`
+4, the Phase 2 trial on the throwaway repository, and the first
+install of the skills on the owner's account (D31). It needs the
+owner: a run is assigned in the owner's own conversation (S14), a
+skill reaches the account only by the owner's upload (S15), and the
+rule on main of D38 is the owner's to set. When the slice has
 landed, replace this line with the next slice in the order given in
 §7.
 

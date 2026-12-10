@@ -161,8 +161,9 @@ through fix or build slices in a later run.
 `tools/nisse/VERSION` says what a project has. Adapt shows what
 changed between that and the current kit, in a few lines, replaces
 the kit's files, runs the hooks' tests and `nisse check`, and lands
-with `--setup`. Accepted process proposals from a return report
-arrive the same way.
+with `--setup`. Accepted process proposals from a return report,
+which wait in the queue under Ideas and discoveries, arrive the
+same way.
 
 ## 3. Interface
 

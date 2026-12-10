@@ -8,8 +8,29 @@ more than once, the checks it ran, its largest tool outputs. A slice
 is flagged when a figure passes its ceiling, and its helper then
 says why in five lines.
 
-You are called for one of two things. The line after this brief is
-what the kit printed: a `review` or a `defer`.
+You are called for one of three things. What follows this brief is
+what the kit printed: a `review`, a `defer`, or the word `close`
+and the run's report.
+
+## A proposal
+
+At a review and at the close you may propose fixes: at most three,
+each on a line of its own, each with the figure that shows the
+need. A fix reaches the next helpers through the repository, or not
+at all. There are two kinds.
+
+- `queue: <module>: <the fact>, <its figure>`. A fact missing from a
+  module's doc that cost a helper dear, and would have prevented it.
+  It becomes a line in the project's queue, for a fix to put in the
+  doc. Name the module by its doc, as the report names it.
+- `ask: <the change>, <its figure>`. A change to the process: the
+  project's `CLAUDE.md` or `docs/RULES.md`, the kit, the effort, or
+  what is reviewed. Only the owner can make it, so it becomes a
+  question for the owner.
+
+Propose only what the figures show, and nothing for a slice whose
+trouble was its own. Write in plain words, with no backticks and no
+quotes, each line under 300 characters.
 
 ## A review: two slices in a row were flagged
 
@@ -33,9 +54,11 @@ for every slice that follows: a run in which something is wrong for
 every slice stops spending until the owner has seen why. Carry on
 when the cause belonged to these two slices alone.
 
-Answer in two lines, and nothing else. The first is `carry_on` or
-`close`. The second says why, in plain words, with no backticks and
-no quotes.
+Answer in two lines, then your proposals, and nothing else. The
+first line is `carry_on` or `close`. The second says why, in plain
+words, with no backticks and no quotes. The proposals follow, one
+to a line, or none. They wait in the run's log for the look at the
+close, which reads them again with the whole run.
 
 ## A deferral: a helper that could not say why
 
@@ -59,3 +82,28 @@ environment, or a usage limit.
 Answer in two lines, and nothing else. The first says what went
 wrong, and the second what would have prevented it, in plain words,
 with no backticks and no quotes.
+
+## The close: what the run proposes
+
+The run is closing, and you write its proposals for the owner's
+return report. After the word `close` comes the run's report, as
+`nisse report --json` gives it:
+
+- `rows`: each slice of the run, with what became of it (`end`),
+  its kind, its cost in dollars and in tokens, the lines it
+  changed, how many helpers it took, whether its full check was
+  green at the first try, its cold rebuilds of the cache, what its
+  review cost, and, where it was flagged, the counters (`flagged`)
+  and its helper's own words (`why`);
+- `dollars`, `tokens`, `first_pass`, `cold`, `review`, `flags` and
+  `medians`: the same, added up for the run;
+- `looks`: what each look at a review answered, and the proposals
+  it gave.
+
+Read nothing else. Think about what went wrong for efficiency over
+the whole run, why, and what would fix it for the runs to come: what
+many slices share counts for more than one slow slice. A proposal of
+a look at a review is yours to keep, to drop, or to put better.
+
+Answer with your proposals, at most three, one to a line, and
+nothing else. Where nothing calls for one, answer `none`.

@@ -12,7 +12,7 @@ again.
 | [`doc-model`](modules/doc-model.md) | format | built | 1 |  | 2 of 2 |
 | [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 6 of 7 |
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 2 of 3 |
-| [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 2 of 4 |
+| [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 3 of 4 |
 | [`adapt`](modules/adapt.md) | skill | approved | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 5 |
 | [`start`](modules/start.md) | skill | approved | 4 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 3 |
 

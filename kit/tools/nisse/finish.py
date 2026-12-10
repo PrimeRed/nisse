@@ -8,6 +8,7 @@ other line of the doc stays as its author wrote it.
 
 import json
 import re
+import textwrap
 from collections import Counter
 
 import docs_check
@@ -26,6 +27,7 @@ AFFECTS = re.compile(r"^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?affects:(?:\*\*)?"
                      r"[ \t]*(\S.*)$", re.I | re.M)
 NONE = ("none", "nothing", "no module", "no other module")
 DATED = re.compile(r"\d{4}-\d\d-\d\d")
+WIDTH = 72      # The width a line the kit adds to a doc is wrapped to.
 
 
 def matter(text):
@@ -170,6 +172,36 @@ def unqueued(text, line):
             continue
         at += 1
     return text
+
+
+def queued(text, line, section="Defects"):
+    """docs/QUEUE.md with a line added last under one of its sections,
+    wrapped as its lines are. A section it lacks is added at its end.
+    The text as it was where the section has the line already."""
+    if line in plan.items(text, section):
+        return text
+    item = textwrap.wrap(line, WIDTH, initial_indent="- ",
+                         subsequent_indent="  ", break_long_words=False,
+                         break_on_hyphens=False)
+    lines = text.split("\n")
+    start = next((at for at, one in enumerate(lines) if re.fullmatch(
+        rf"## +(?:\d+\. +)?{re.escape(section)}\s*", one)), None)
+    if start is None:
+        held = text.rstrip("\n")
+        return "\n".join(([held, ""] if held else [])
+                         + [f"## {section}", "", *item, ""])
+    end = next((at for at in range(start + 1, len(lines))
+                if re.match(r"#{1,6} ", lines[at])), len(lines))
+    last = end
+    while last > start + 1 and not lines[last - 1].strip():
+        last -= 1
+    # It joins a list that ends the section, or starts one of its own.
+    head = last - 1
+    while head > start and lines[head][:1] in (" ", "\t"):
+        head -= 1
+    listed = head > start and re.match(r"[-*] +", lines[head])
+    return "\n".join(lines[:last] + [""] * (not listed) + item
+                     + ([""] + lines[end:] if end < len(lines) else [""]))
 
 
 def apply(text, changes):

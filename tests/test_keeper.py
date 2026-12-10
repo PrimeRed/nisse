@@ -24,6 +24,7 @@ SKILL = FOLDER / "SKILL.md"
 SETTINGS = FOLDER / "settings.md"
 ANALYST = FOLDER / "analyst.md"
 CLOSE = FOLDER / "close.md"
+PUBLISH = FOLDER / "publish.md"
 
 # A subcommand named as `tools/nisse/nisse <word>`, or `... run <word>`.
 COMMAND = re.compile(r"tools/nisse/nisse ((?:run )?[a-z][a-z-]*)")
@@ -124,7 +125,7 @@ class Skill(unittest.TestCase):
             encoding="utf-8")))
         self.assertLessEqual(
             {"check", "status", "run open", "run close", "run take",
-             "next", "open", "land", "log"}, named)
+             "next", "open", "land", "log", "report", "answer"}, named)
 
     def test_it_names_no_command_that_is_a_helpers(self):
         for text in (self.body, CLOSE.read_text(encoding="utf-8")):
@@ -161,7 +162,8 @@ class Skill(unittest.TestCase):
                 # set aside is given the analyst's word on it.
                 ends = event in ("landed", "deferred", "recovered")
                 self.assertEqual(named, run.NEEDS[event] + ["cost"] * ends
-                                 + ["diagnosis"] * (event == "deferred"))
+                                 + ["diagnosis"] * (event == "deferred")
+                                 + ["proposals"] * (event == "reviewed"))
 
     def test_a_helper_that_waits_on_nobody_is_interrupted_first(self):
         said = dict(zip(rows(self.body, "`action`"),
@@ -267,7 +269,20 @@ class Skill(unittest.TestCase):
                       "`before_id`",
                       "Answer in two lines, and nothing else"):
             self.assertIn(words, part)
-        self.assertIn("a `review` or a `defer`", brief)
+        self.assertIn("a `review`, a `defer`, or the word `close`", brief)
+
+    def test_the_analysts_proposals_at_a_review_wait_in_the_log(self):
+        said = dict(zip(rows(self.body, "`action`"),
+                        cells(self.body, "`action`", 1)))["review"]
+        self.assertIn("any after are its proposals", said)
+        self.assertIn("with no `proposals` where it gave none", said)
+        brief = ANALYST.read_text(encoding="utf-8")
+        part = brief[brief.index("## A review"):brief.index("## A deferral")]
+        self.assertIn("Answer in two lines, then your proposals", part)
+        # What the log keeps, the report gives the look at the close.
+        shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
+        self.assertIn('"looks": [{"answer"', shown)
+        self.assertIn("- `looks`:", brief)
 
     def test_the_analysts_look_is_a_subagent_given_its_brief(self):
         said = dict(zip(rows(self.body, "`action`"),
@@ -415,11 +430,11 @@ class Skill(unittest.TestCase):
 
     def test_the_folder_holds_what_a_skill_is_uploaded_with(self):
         self.assertEqual(sorted(path.name for path in FOLDER.iterdir()),
-                         ["SKILL.md", "analyst.md", "close.md",
+                         ["SKILL.md", "analyst.md", "close.md", "publish.md",
                           "settings.md"])
 
     def test_no_line_of_prose_runs_past_72_characters(self):
-        for file in (SKILL, SETTINGS, ANALYST, CLOSE):
+        for file in (SKILL, SETTINGS, ANALYST, CLOSE, PUBLISH):
             for number, line in enumerate(
                     file.read_text(encoding="utf-8").split("\n"), 1):
                 if line.strip().startswith(("|", "`")) \
@@ -428,7 +443,7 @@ class Skill(unittest.TestCase):
                 self.assertLessEqual(len(line), 72, f"{file.name}:{number}")
 
     def test_it_has_no_em_dash(self):
-        for file in (SKILL, SETTINGS, ANALYST, CLOSE):
+        for file in (SKILL, SETTINGS, ANALYST, CLOSE, PUBLISH):
             self.assertNotIn("—", file.read_text(encoding="utf-8"))
 
 
@@ -438,25 +453,32 @@ class Close(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.text = CLOSE.read_text(encoding="utf-8")
-        cls.steps = re.findall(r"(?ms)^(\d)\. (.*?)(?=^\d\. |^## |\Z)",
+        cls.steps = re.findall(r"(?ms)^(\d+)\. (.*?)(?=^\d+\. |^## |\Z)",
                                cls.text)
 
     def step(self, number):
         return dict(self.steps)[str(number)]
 
-    def test_it_is_seven_steps_in_order(self):
+    def test_it_is_ten_steps_in_order(self):
         self.assertEqual([number for number, _ in self.steps],
-                         ["1", "2", "3", "4", "5", "6", "7"])
+                         [str(number) for number in range(1, 11)])
         self.assertIn('`tools/nisse/nisse run close --me <your id> '
-                      '"<reason>"`', self.step(2))
+                      '"<reason>"`', self.step(5))
         # A keeper whose run was taken from it closes nothing.
-        self.assertRegex(self.step(2), r"kept by another session, the run "
+        self.assertRegex(self.step(5), r"kept by another session, the run "
                          r"is not yours to\s+close")
         for tool in ("`delete_trigger`", "`unsubscribe_pr_activity`"):
-            self.assertIn(tool, self.step(3))
+            self.assertIn(tool, self.step(6))
+        # What `run close` is given is gathered before it: the look at
+        # the close and the publishing.
+        order = [self.text.index(words) for words in (
+            "nisse report --json", "word\n   `close`", "publish.md",
+            "nisse run close --me", "PushNotification", "nisse answer "
+            "--json", "AskUserQuestion")]
+        self.assertEqual(order, sorted(order))
 
     def test_the_close_pull_request_lands_through_the_gate(self):
-        said = self.step(4)
+        said = self.step(7)
         self.assertIn("`tools/nisse/nisse land <pr> --setup`", said)
         # `--setup` refuses while a run is open: the close comes first.
         self.assertIn("the run is closed", said)
@@ -474,22 +496,73 @@ class Close(unittest.TestCase):
         self.assertRegex(said, r"under half\s+an hour old")
         self.assertIn("- Anything else, or `land` stopped: leave it open",
                       said)
+        self.assertIn("the analyst's lines for the queue", said)
 
     def test_what_the_run_did_is_read_from_its_log(self):
         # Whoever kept the run: a keeper that took it over logged only
         # its own share.
-        said = self.step(5)
+        said = self.step(2)
         self.assertIn("`tools/nisse/nisse report --json`", said)
         shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
-        for name in ('"rows"', '"end"', '"dollars"', '"all"'):
+        for name in ('"rows"', '"end"', '"kind"', '"pr"', '"flagged"',
+                     '"dollars"', '"all"', '"per_module"'):
             self.assertIn(name, shown)
-        report = self.step(7)
-        self.assertIn("Landed: <each row whose end is landed>", report)
-        self.assertIn("Cost: $<dollars.all>", report)
+        for name in ("`rows`", "`end`", "`kind`", "`pr`", "`flagged`",
+                     "`dollars`", "`per_module`"):
+            self.assertIn(name, said)
+        report = self.step(9)
+        self.assertIn("Cost: $<all>, about $<per_module> a module", report)
         self.assertNotIn("you logged", self.text)
 
+    def test_the_analyst_looks_at_the_close_and_its_proposals_go_on(self):
+        said = self.step(3)
+        self.assertIn("`Agent`", said)
+        self.assertIn("[`analyst.md`](analyst.md)", said)
+        self.assertIn("Where the report has rows", said)
+        brief = ANALYST.read_text(encoding="utf-8")
+        self.assertIn("the word `close`\nand the run's report", brief)
+        part = brief[brief.index("## The close"):]
+        self.assertIn("at most three, one to a line", part)
+        self.assertIn("answer `none`", part)
+        # The two kinds the analyst gives are the two `run close` takes,
+        # each as `run close` is told it.
+        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        self.assertIn('PROPOSED = ("queue", "ask")', source)
+        self.assertIn("MOST_PROPOSED = 3", source)
+        for kind in ("queue", "ask"):
+            self.assertIn(f"- `{kind}: <", brief)
+            self.assertIn(f'`{kind}="<what follows {kind}: >"`',
+                          " ".join(self.step(5).split()))
+        self.assertIn("begins `queue:` or `ask:`", said)
+
+    def test_publishing_is_the_owners_steps_from_main_and_kept_once(self):
+        said = self.step(4)
+        self.assertIn("where a row's `end` is `landed`", said)
+        self.assertIn("`git show origin/main:docs/NISSE.md`", said)
+        self.assertIn("Where it begins None", said)
+        self.assertIn("[`publish.md`](publish.md)", said)
+        self.assertIn("Keep\n   that line, and nothing else of it", said)
+        # What it gave is written in the closing entry, once, so a run
+        # closed before is never published again.
+        self.assertIn('`published="<the line of step\n   4>"`', self.step(5))
+        self.assertIn("run step 5 again and go on from step 7",
+                      self.text)
+        brief = PUBLISH.read_text(encoding="utf-8")
+        for words in ("`git fetch origin main`", "`origin/main`",
+                      "`git worktree add --detach`",
+                      "Follow the steps in their order, and nothing besides",
+                      "stop there", "Change nothing in the repository",
+                      "Answer in one line, and nothing else"):
+            self.assertIn(words, " ".join(brief.split()))
+        # The settings file says where the steps are: no script reads
+        # them, a conversation does.
+        template = (REPO / "templates" / "NISSE.md").read_text(
+            encoding="utf-8")
+        self.assertIn("## Publishing", template)
+        self.assertIn('"None" if\nnothing is published', template)
+
     def test_one_notification_goes_to_the_owners_phone(self):
-        said = self.step(6)
+        said = self.step(8)
         self.assertIn("`PushNotification`", said)
         self.assertIn("`status`\n   `proactive`", said)
         self.assertIn("under 200 characters", said)
@@ -497,22 +570,52 @@ class Close(unittest.TestCase):
         self.assertLess(len(" ".join(example.split())), 200)
         self.assertIn("send no other", said)
         # Nothing else in a run sends one.
-        for file in (SKILL, SETTINGS, ANALYST):
+        for file in (SKILL, SETTINGS, ANALYST, PUBLISH):
             self.assertNotIn("PushNotification",
                              file.read_text(encoding="utf-8"))
 
-    def test_the_report_is_the_last_message(self):
-        said = self.step(7)
-        self.assertIn("as your last message", said)
-        for line in ("Stopped:", "Landed:", "Cost: $", "Waiting:"):
-            self.assertIn(line, said)
-        self.assertRegex(said, r"the close pull request where\s+it did not "
+    def test_the_report_says_what_landed_and_what_waits(self):
+        said = self.step(9)
+        self.assertIn("first thing they read when they come back", said)
+        self.assertIn("`tools/nisse/nisse answer --json`", said)
+        for line in ("Stopped:", "Landed:", "Designed for next time:",
+                     "Cost: $", "Flagged:", "The analyst:",
+                     "Decided for you:", "Waiting:", "Published:"):
+            self.assertIn(f"   {line}", said)
+        self.assertIn("Stopped, Landed and Cost always", said)
+        self.assertRegex(said, r"the close pull request where it\s+did not "
                          r"land")
+        shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
+        for name in ("questions", "choices"):
+            self.assertIn(f'"{name}": [', shown)
+            self.assertIn(f"`{name}`", said)
+
+    def test_every_waiting_question_is_asked_and_answered_by_the_kit(self):
+        said = " ".join(self.step(10).split())
+        self.assertIn("as tap questions (AskUserQuestion), four to a call",
+                      said)
+        for line in ('`tools/nisse/nisse answer <module> "<a few words of '
+                     'the question>" <n>`',
+                     '`tools/nisse/nisse answer <module> "<a few words of '
+                     'the choice>" <n>`',
+                     '`tools/nisse/nisse answer --process "<a few words of '
+                     'it>"`'):
+            self.assertIn(line, said)
+        # A question is held to what `answer` reads: a number from 1,
+        # or the owner's words; a choice is kept at 1.
+        self.assertIn("the number of the answer tapped, from 1", said)
+        self.assertIn('"Keep it" (recommended)', said)
+        source = (helper.TOOLS / "questions.py").read_text(encoding="utf-8")
+        self.assertIn('offered = ["keep"] + [row["considered"]]', source)
+        self.assertIn("no backticks and no quotes", said)
+        # The answers land as the close pull request does.
+        self.assertIn("Land it as the close pull request in step 7", said)
 
     def test_a_run_closed_before_goes_on_only_to_its_report(self):
         said = self.text[self.text.index("## A run you closed before"):]
         self.assertIn('`"closed": true`', said)
-        self.assertIn("run step 2 again and go on from step 4", said)
+        self.assertIn("run step 5 again and go on from step 7", said)
+        self.assertIn("the answers' pull request", said)
         self.assertIn("say nothing more", said)
 
 

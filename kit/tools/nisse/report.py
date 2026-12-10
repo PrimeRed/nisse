@@ -39,7 +39,8 @@ def slices(entries):
             continue
         one = found.setdefault(name, {
             "slice": name, "end": "", "dollars": 0, "again": False,
-            "flagged": [], "helpers": [], "sessions": []})
+            "flagged": [], "helpers": [], "sessions": [], "pr": None,
+            "why": ""})
         event = entry["event"]
         session = plan.word(entry.get("session"))
         if not one["helpers"] or event in BEGUN \
@@ -54,7 +55,19 @@ def slices(entries):
         one["again"] |= event in ("sent_back", "rerun")
         if event == "flagged":
             one["flagged"] += plan.words(entry.get("over"))
+            one["why"] = plan.clean(plan.word(entry.get("why")))
+        if type(entry.get("pr")) is int:
+            one["pr"] = entry["pr"]
     return list(found.values())
+
+
+def looks(entries):
+    """What each of the analyst's looks at a review answered, and the
+    proposals it gave, in the order of the log."""
+    return [{"answer": plan.word(entry.get("answer")),
+             "why": plan.clean(plan.word(entry.get("why"))),
+             "proposals": plan.clean(plan.word(entry.get("proposals")))}
+            for entry in entries if entry["event"] == "reviewed"]
 
 
 def rows(entries, project, run=None):
@@ -72,6 +85,7 @@ def rows(entries, project, run=None):
             "module": known.module if known
             else one["slice"].rpartition("-")[0],
             "size": known.size if known else "",
+            "kind": known.kind if known else "", "pr": one["pr"],
             "end": one["end"] or "open", "dollars": round(one["dollars"], 2),
             "tokens": tokens, "lines": lines,
             "per_line": round(tokens / lines) if tokens and lines else None,
@@ -82,7 +96,7 @@ def rows(entries, project, run=None):
                                    for each in review),
                        "cost": sum(number(each.get("cost"))
                                    for each in review)},
-            "flagged": one["flagged"]})
+            "flagged": one["flagged"], "why": one["why"]})
     return found
 
 
@@ -97,9 +111,10 @@ def share(part, whole):
     return round(part * 100 / whole) if whole else 0
 
 
-def total(found, project, kept):
+def total(found, project, kept, looked=()):
     """The figures of a set of slices' rows, as `nisse report` gives
-    them. `kept` is the cost per changed line the medians stand on."""
+    them. `kept` is the cost per changed line the medians stand on, and
+    `looked` what the analyst's looks at a review said."""
     ends = {end: sum(one["end"] == end for one in found)
             for end in ENDS + ("open",)}
     lost = [one for one in found if one["end"] in LOST]
@@ -122,7 +137,9 @@ def total(found, project, kept):
     return {
         "slices": ends,
         "dollars": {"all": dollars, "not_landed": round(sum(
-            one["dollars"] for one in lost), 2)},
+            one["dollars"] for one in lost), 2),
+            "per_module": round(dollars / len(modules), 2)
+            if modules else None},
         "tokens": {"all": tokens,
                    "not_landed": sum(one["tokens"] for one in lost)},
         "unmeasured": sum(one["helpers"] - one["measured"]
@@ -134,7 +151,8 @@ def total(found, project, kept):
         "review": {"runs": sum(one["review"]["runs"] for one in found),
                    "cost": sum(one["review"]["cost"] for one in found)},
         "flags": dict(sorted(flags.items())),
-        "medians": measure.medians(kept), "rows": found}
+        "medians": measure.medians(kept), "looks": list(looked),
+        "rows": found}
 
 
 def lines(said, runs):

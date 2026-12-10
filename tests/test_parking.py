@@ -367,8 +367,8 @@ class Answer(slices.OnASlice):
         before = self.at(branch)
         self.stops(self.answer("history", "anything", "1", code=2),
                    "nisse answer", "the branch nisse/answers changes "
-                   "tally/x.py, and `nisse answer` writes only module docs "
-                   "and the index", "Do not land it")
+                   "tally/x.py, and `nisse answer` writes only module docs, "
+                   "the index and the queue", "Do not land it")
         self.assertEqual(self.at(branch), before)
 
     def test_it_writes_the_answer_and_takes_the_module_on(self):
@@ -460,7 +460,7 @@ class Answer(slices.OnASlice):
                 (("nowhere", "Which?", "1"), "`nowhere` is no module of "
                  "this project"),
                 (("commands", "When?", "1"), "docs/modules/commands.md has "
-                 "no question \"When?\""),
+                 "no question and no choice taken for review \"When?\""),
                 (("commands", "Should `add`", "3"), "the question has 2 "
                  "answers, and `3` is none of them")):
             self.stops(self.answer(*args, code=2), "nisse answer", rule,
@@ -496,6 +496,142 @@ class Answer(slices.OnASlice):
         self.answer("store", "day start", "1")
         self.assertEqual(self.at("refs/heads/nisse/answers^1"), self.main())
 
+
+ROW = ("| Write beside the file, then swap | a failure halfway leaves the old "
+       "counts whole | writing over the file in place |")
+TAKEN = ROW.replace("then swap |", "then swap. Taken, for review |")
+CHANGE = ("Give the reviewer the module's tests to read: 3 of 4 reviews "
+          "read them again")
+
+
+class AnswerWhatWaits(Answer):
+    """`nisse answer` alone lists what waits on the owner; and the
+    owner's word on a choice taken for review, and on a change the
+    analyst proposed, are written as answers are."""
+
+    def setUp(self):
+        super().setUp()
+        self.on_main(("docs/modules/store.md", ROW, TAKEN))
+
+    def test_each_json_is_as_shown(self):
+        forms = base.shown()["answer"]
+        said = json.loads(self.answer("--json")[0])
+        self.assertEqual(base.shape(said), base.shape(forms[3]))
+        said = json.loads(self.answer("store", "then swap", "2", "--json")[0])
+        self.assertEqual(base.shape(said), base.shape(forms[1]))
+        self.log({"event": "closed", "reason": "done",
+                  "proposals": {"queue": [], "ask": [CHANGE]}})
+        said = json.loads(self.answer("--process", CHANGE, "--json")[0])
+        self.assertEqual(base.shape(said), base.shape(forms[2]))
+
+    def test_alone_it_lists_the_questions_and_the_choices(self):
+        self.on_main(("docs/modules/store.md", "## 7. Open questions\n\n"
+                      "None.", "## 7. Open questions\n\n"
+                      + base.QUESTION.replace("build: yes", "build: no")
+                      .rstrip()))
+        before = self.writes()
+        said = json.loads(self.answer("--json")[0])
+        self.assertEqual(said["questions"], [
+            {"module": "commands",
+             "question": "Should `add` print the new count?",
+             "answers": [ASKED[1], ASKED[2]], "blocks": True, "undo": "yes"},
+            {"module": "store", "question": "Should a day start at midnight?",
+             "answers": ["Yes (recommended): it is what a calendar says.",
+                         "No, at four in the morning: a late night stays "
+                         "one day."], "blocks": False, "undo": "yes"}])
+        self.assertEqual(said["choices"], [{
+            "module": "store",
+            "choice": "Write beside the file, then swap. Taken, for review",
+            "why": "a failure halfway leaves the old counts whole",
+            "considered": "writing over the file in place"}])
+        self.assertEqual(self.answer(), [
+            "answer: 2 questions and 1 choice taken for review wait on the "
+            "owner.",
+            "  `commands`: Should `add` print the new count? It blocks the "
+            "build.",
+            "  `store`: Should a day start at midnight?",
+            "  `store`, taken for review: Write beside the file, then swap. "
+            "Taken, for review"])
+        self.assertEqual(self.writes(), before)
+        # What is answered, and waits to land, is not listed again.
+        self.answer("commands", "Should `add` print", "1")
+        self.answer("store", "then swap", "1")
+        said = json.loads(self.answer("--json")[0])
+        self.assertEqual(([one["module"] for one in said["questions"]],
+                          said["choices"]), (["store"], []))
+
+    def test_a_choice_kept_says_so_in_its_row(self):
+        said = self.answer("store", "then swap", "1")
+        pr = self.held("pulls")[-1]["number"]
+        self.assertEqual(said[0], "answer: written in the row of a choice "
+                         "taken for review in docs/modules/store.md: kept.")
+        doc = self.doc(file="docs/modules/store.md")
+        self.assertRegex(doc, r"\| Write beside the file, then swap\. Taken, "
+                         r"and kept, as the owner answered on \d{1,2} \w+ "
+                         r"20\d\d \|")
+        self.assertEqual(self.doc(file="docs/QUEUE.md"),
+                         self.doc(at="refs/heads/main", file="docs/QUEUE.md"))
+        # Asked again, it writes nothing more; asked otherwise, it says no.
+        head = self.at("refs/heads/nisse/answers")
+        self.assertEqual(self.answer("store", "then swap", "keep")[0],
+                         "answer: it was written before in the row of a "
+                         "choice taken for review in docs/modules/store.md: "
+                         "kept.")
+        self.assertEqual(self.at("refs/heads/nisse/answers"), head)
+        self.stops(self.answer("store", "then swap", "2", code=2),
+                   "nisse answer", "that choice is answered already: kept",
+                   "An answer is written once")
+        self.assertEqual(self.held("pulls")[-1]["number"], pr)
+
+    def test_a_choice_to_change_leaves_a_line_for_a_fix(self):
+        self.on_main(("docs/modules/store.md", "| `save` refuses what `load` "
+                      "would refuse |", "| `save` refuses what `load` would "
+                      "refuse. Taken, for review |"))
+        said = self.answer("store", "Write beside the file", "2")
+        line = ("store: the owner would change a choice taken for review, "
+                "\"Write beside the file, then swap\", to: writing over the "
+                "file in place")
+        self.assertEqual(said[1], "  The change waits in docs/QUEUE.md, as a "
+                         f"defect line for a fix: {line}")
+        self.assertIn("then swap. Taken, and to be changed, as the owner "
+                      "answered on ", self.doc(file="docs/modules/store.md"))
+        queue = self.doc(file="docs/QUEUE.md")
+        self.assertEqual(plan.defects(queue)[-1], line)
+        # The owner's own words are the change.
+        self.stops(self.answer("store", "save", "3", code=2), "nisse answer",
+                   "the choice has 2 answers, and `3` is none of them", "")
+        self.answer("store", "`save` refuses", "Check on load alone")
+        self.assertEqual(plan.defects(self.doc(file="docs/QUEUE.md"))[-1],
+                         "store: the owner would change a choice taken for "
+                         "review, \"`save` refuses what `load` would "
+                         "refuse\", to: Check on load alone")
+
+    def test_a_yes_to_the_analyst_waits_in_the_queue_for_adapt(self):
+        number = self.held("issues")[-1]["number"]
+        self.log({"event": "closed", "reason": "done", "proposals": {
+            "queue": [], "ask": [CHANGE, "Run the quick check less"]}})
+        self.stops(self.answer("--process", "a cache", code=2), "nisse answer",
+                   f"the last run, issue {number}, has no proposal "
+                   "\"a cache\"", "The analyst's proposals for the owner "
+                   f"were: \"{CHANGE}\"")
+        said = self.answer("--process", "the reviewer")
+        self.assertEqual(said[0], "answer: the owner's yes is written in "
+                         "docs/QUEUE.md, under Ideas and discoveries: "
+                         f"{CHANGE}")
+        ideas = plan.items(self.doc(file="docs/QUEUE.md"),
+                           "Ideas and discoveries")
+        self.assertRegex(ideas[-1], rf"^{re.escape(CHANGE)}\. The analyst "
+                         rf"proposed it at the close of run {number}, and the "
+                         r"owner said yes on \d{1,2} \w+ 20\d\d: a change to "
+                         r"the process, made through adapt\.$")
+        head = self.at("refs/heads/nisse/answers")
+        self.assertEqual(self.answer("--process", "the reviewer")[0],
+                         "answer: the owner's yes was written before in "
+                         "docs/QUEUE.md, under Ideas and discoveries: "
+                         f"{CHANGE}")
+        self.assertEqual(self.at("refs/heads/nisse/answers"), head)
+        self.stops(self.answer("--process", code=2), "nisse answer",
+                   "it was not told which proposal", "--process")
 
 class RunTake(base.OnGitHub):
     """`nisse run take`: a second keeper takes the run over, and the

@@ -14,7 +14,7 @@ review: false
 slices:
   - {id: 1, kind: build, title: "assigning a run, and the wake", size: M, state: landed}
   - {id: 2, kind: build, title: "usage limits, recovery and closing", size: S, state: landed}
-  - {id: 3, kind: build, title: "publishing, and the return report with its tap questions", size: S, state: todo}
+  - {id: 3, kind: build, title: "publishing, and the return report with its tap questions", size: S, state: landed}
   - {id: 4, kind: build, title: "undo a run; screenshots and the coder's summary in the report", size: S, state: todo, phase: 5}
 ---
 
@@ -208,7 +208,9 @@ It returns at most three proposals, each with its figure, and under
 1 k tokens to the keeper. A proposal that is a missing fact becomes
 a line in `docs/QUEUE.md` in the close pull request. A proposal that
 changes the process (`CLAUDE.md`, `docs/RULES.md`, the kit, the
-effort, what is reviewed) becomes a tap question for the owner.
+effort, what is reviewed) becomes a tap question for the owner. A
+review's proposals wait in the run's log, and the look at the close
+reads them with the whole run and gives the run's own.
 
 The keeper itself judges nothing. It does not compare a helper with
 a median, and nothing is whispered to the next helper: a fix reaches
@@ -220,16 +222,17 @@ it through the repository or not at all.
 
 1. Nothing lands unchecked. Work in hand stays on its branch,
    pushed.
-2. **Publish**, if the project's `docs/NISSE.md` lists publish steps
-   and something landed. Helpers do not have the owner's connectors
-   and the keeper does. It runs the steps through a subagent, so
-   their output stays out of its own context, and keeps only the
-   link.
-3. `nisse run close` writes the reason and the run's medians into
-   the run issue. If a slice was deferred or the analyst left queue
-   lines, it opens one pull request with them, and the keeper lands
-   it through the same gate, with `--setup` since the run is closed,
-   once its checks are green. Scheduled wakes are deleted.
+2. **The analyst's look at the close**, then **publish**, if the
+   project's `docs/NISSE.md` on main lists publish steps and
+   something landed. The keeper runs the steps through a subagent,
+   so their output stays out of its own context, and keeps one line:
+   the link, or where it stopped.
+3. `nisse run close` writes the reason, the run's medians, the
+   analyst's proposals and the publish line into the run issue, once.
+   If a slice was deferred or the analyst left queue lines, it opens
+   one pull request with them, and the keeper lands it through the
+   same gate, with `--setup` since the run is closed, once its
+   checks are green. Scheduled wakes are deleted.
 4. **One notification goes to the owner's phone** (D29). One was
    seen to arrive at the first run's close (S16, F22), so the step
    is built with the close. Its one line says whether work landed
@@ -243,13 +246,14 @@ Stopped: the 2 modules for this run are built.
 Landed: alarm (2 slices), world (1 slice). All green.
 To see: 5 screenshots, below.
 Designed for next time: timer, stopwatch.
-Cost: $31, about $15 a module. 1 slice was flagged: its note is on pull request 43.
-The analyst: 1 proposal, below.
-Decided for you: 2 choices, both can be undone.
-Waiting on you: 1 question holds the timer module.
+Cost: $31, about $15 a module.
+Flagged: 1 slice. Its note: pull request 43.
+The analyst: 1 proposal for you, below.
+Decided for you: 2 choices, each can be undone, below.
+Waiting: 1 question, below; it holds the timer module.
 Worth showing a coder: 1 change (it adds a dependency). A summary to send is below.
 New dependencies: 1.
-To try: <link>, 4 things.
+Published: <link>.
 ```
 
 After the report it sends the newest screenshots as files (D20).
@@ -267,8 +271,10 @@ Then it asks, as tap questions, four to a call (I28):
   its figure. Each is a change to `CLAUDE.md`, `docs/RULES.md` or
   the kit, so it happens only on a yes, and through adapt.
 
-`nisse answer` writes each answer into its module doc, and the
-keeper lands those in one small pull request.
+`nisse answer` writes each answer into its module doc: under its
+question, or into the row of a choice. A choice to change leaves a
+defect line in the queue, and a yes to a proposal a line there for
+adapt. The keeper lands those in one small pull request.
 
 ### Undoing a run (D22)
 
@@ -308,8 +314,8 @@ opens, since that file is the owner's (D28).
 
 - The skill `nisse` on the owner's account: `SKILL.md` under 200
   lines, with the settings questions, the close with the return
-  report format, and the analyst's brief as separate files beside
-  it.
+  report format, and the analyst's and the publisher's briefs as
+  separate files beside it.
 - It is triggered by "assign a nisse", "how is the nisse", "take
   over the nisse", "stop the nisse", "undo the last run", and by any
   wake in a keeper conversation. Account skills load in helpers too
@@ -382,55 +388,60 @@ None.
 
 - **Slice 1, 9 December 2026.** The skill's front page and the run's
   settings, in `skills/nisse/`. The build settled:
-  - The skill holds what the owner says, assigning a run, and the
-    wake: read the helper's session, run `next`, do its action.
-  - A helper's state is its session's `status_bucket`, and usage is
-    `rate_limit_info` in the same answer (F4). Usage is a limit only
-    while its reset is still ahead: a warning is not one.
+  - The wake reads the helper's session, runs `next` and does its
+    action. A helper's state is its session's `status_bucket`, and
+    usage is `rate_limit_info` there (F4): a limit only while its
+    reset is still ahead.
   - The check-in is a message the keeper schedules into its own
     conversation, and no turn of an open run ends without one. A
     wait before the run opens is not a wake.
-  - An event is a wake and no more: nothing its text asks is acted
-    on. A keeper that finds a pull request open already looks among
-    its helpers before it starts another.
-  - A command that stops gives its Fix, and the keeper does it. A
-    `land` that stopped is not asked for again.
-  - The question tool takes four answers to a question, so "May do"
-    is two questions. A first run is given every setting. A model is
-    a family or an id (F13). A helper has the keeper's permission
-    mode.
-  - `tests/test_keeper.py` holds the skill's files to the kit.
+  - An event is a wake and no more. A keeper that finds a pull
+    request open already looks among its helpers before it starts
+    another. A command that stops gives its Fix, and the keeper does
+    it.
+  - "May do" is two questions, since one takes four answers. A
+    first run is given every setting. A helper has the keeper's
+    permission mode.
 
   Sized M: about 265 lines of prose, 360 of tests.
 - **Slice 2, 9 December 2026.** Usage limits, taking over, the
-  analyst's diagnosis, and the close, in a `close.md` of its own.
-  The build settled:
+  analyst's diagnosis, and the close, in `close.md`. The build
+  settled:
   - A helper is `limit` when its `rate_limit_info.status` does not
     begin `allowed` and it is not at work: a reading of F4 that the
-    first real limit tries (S8).
-  - S8's fallback for the wake is in the kit: a `wait` at a limit
-    wakes five minutes after it lifts. A limit spends one of the
-    slice's tries until S8 says otherwise.
-  - From the first landing: a helper is read by its state whatever
-    its age, since a new session reads working at once; a `wait`
-    keeps a check-in due in the five minutes before its wake; the
-    settings name the designs a run writes one phase ahead.
-  - A keeper finds its own check-in by `persistent_session_id`, as
-    the first run's check-ins were listed (F13).
-  - Taking over is asked once, with the old keeper's state. The new
-    keeper finds the helper in flight through `status`.
+    first real limit tries (S8). A `wait` at a limit wakes five
+    minutes after it lifts, and a limit spends a try, until S8 says
+    otherwise.
+  - A helper is read by its state whatever its age; a `wait` keeps a
+    check-in due in the five minutes before its wake. A keeper finds
+    its own check-in by `persistent_session_id` (F13).
+  - Taking over is asked once, with the old keeper's state.
   - On `defer`, unless `finish` gave up, the analyst reads the
-    helper's state and the tail of its record, and the keeper logs
-    its `diagnosis`. Reading another session's events
-    has not been tried.
-  - The close pull request lands with `--setup` once green, and is
-    left open after half an hour without. Then one notification, and
-    the report, both from `nisse report`, so a run taken over counts
-    whole.
-  - Left for slice 3: the analyst's proposals and the queue lines
-    they leave, publishing, and the return report.
+    helper's state and the tail of its record. Reading another
+    session's events has not been tried.
   - Open: whether a check-in that falls inside a limit arrives (S8).
-    If not, a run whose limit came under a working helper waits for
-    the owner's word.
 
   Sized S: about 150 lines of prose, 250 of tests.
+- **Slice 3, 10 December 2026.** The analyst's proposals,
+  publishing, and the return report and its questions. The build
+  settled:
+  - A review's proposals are logged on `reviewed`. The look at the
+    close reads `nisse report`, with each flagged slice's own words
+    and the review's proposals, and gives the run's: `queue:` a
+    missing fact, `ask:` a change to the process.
+  - The look and publishing come before `run close`, which keeps
+    both in the closing entry, once: a keeper that wakes again never
+    publishes twice. A missing fact goes under Defects, naming its
+    module, so a later run can take it in as a fix.
+  - Publishing runs main's own steps, from a working tree of main.
+  - The report is read from `nisse report` and from `nisse answer`,
+    which, given nothing, lists what waits on the owner.
+  - A choice taken for review is found by `Taken, for review` in a
+    row of Decisions. Answer 1 keeps it, answer 2 is its Considered
+    cell. A change leaves a defect line; a yes to a proposal leaves
+    a line under Ideas and discoveries (`answer --process`).
+  - Left for slice 4: the screenshots, the coder's look and the new
+    dependencies in the report. Not tried: how long a tap question
+    waits for an owner who is away.
+
+  Sized M: about 520 lines of code, 430 of tests, 200 of prose.

@@ -618,18 +618,69 @@ def carried_over(root, seen):
             report.rows(entries, plan.read(root))))
 
 
+CLOSE = ("Run it as `tools/nisse/nisse run close --me <your session id> "
+         "\"<the reason `nisse next` gave>\"`, then any of the analyst's "
+         "proposals, at most three in all, each as `queue=\"<module>: <the "
+         "missing fact, with its figure>\"` or `ask=\"<the change, with its "
+         "figure>\"`, and what publishing gave, as `published=\"<the "
+         "link>\"`")
+# What `run close` takes besides its reason: the analyst's proposals at
+# the close, each once, and what publishing gave.
+PROPOSED = ("queue", "ask")
+MOST_PROPOSED = 3
+
+
+def closing(words, project):
+    """What `nisse run close` was given: the reason, the analyst's
+    proposals, and what publishing gave. With what is wrong: a list of
+    (rule, fix). A line for the queue names a module of the project."""
+    reason, proposed, published, wrong = [], {"queue": [], "ask": []}, \
+        None, []
+    for word in words:
+        name, mark, text = word.partition("=")
+        if not mark or name not in PROPOSED + ("published",):
+            reason.append(word)
+            continue
+        text = " ".join(plan.clean(text).split())
+        if not text or name == "published" and published is not None:
+            wrong.append((f"`{name}={text[:60]}` is not a field with its "
+                          "value" + ", given once" * bool(text), CLOSE))
+        elif name == "published":
+            published = text
+        elif name == "queue" and not re.match(plan.DEFECT, text):
+            wrong.append((f"the line for the queue `{text[:60]}` does not "
+                          "name its module first", CLOSE))
+        elif name == "queue" and re.match(plan.DEFECT, text)[1] \
+                not in project.named:
+            wrong.append((f"the line for the queue `{text[:60]}` names "
+                          f"`{re.match(plan.DEFECT, text)[1]}`, which is no "
+                          "module of this project", "Name the module the "
+                          "missing fact belongs to, by its doc, as "
+                          "`queue=\"store: <the fact>\"`"))
+        elif text not in proposed[name]:
+            proposed[name].append(text)
+    if sum(map(len, proposed.values())) > MOST_PROPOSED:
+        wrong.append((f"it was given {sum(map(len, proposed.values()))} "
+                      "proposals, and the analyst gives at most "
+                      f"{MOST_PROPOSED}", CLOSE))
+    return plan.clean(" ".join(reason)).strip().rstrip("."), proposed, \
+        published, wrong
+
+
 def run_close(root, args):
-    """Write why the run closes into its log, and close its issue."""
+    """Write why the run closes into its log, with the analyst's
+    proposals and what publishing gave, and close its issue."""
     step = "nisse run close"
     given, words = options(args, "me")
     me, repo = given.get("me"), github.repository(root)
-    reason = plan.clean(" ".join(words)).strip().rstrip(".")
+    reason, proposed, published, wrong = closing(words, plan.read(root))
     if not me or not reason:
         return stop(step, [(
             "it was not told " + ("why the run closes" if me else
                                   "which session is closing the run"),
-            "Run it as `tools/nisse/nisse run close --me <your session id> "
-            "\"<the reason `nisse next` gave>\"`")])
+            CLOSE)])
+    if wrong:
+        return stop(step, wrong)
     if not repo:
         return stop(step, NO_ORIGIN, 3)
     seen = runs.Issues(repo, known(repo))
@@ -647,18 +698,26 @@ def run_close(root, args):
             "can close the issue by hand")])
     entries = seen.entries(it.number)
     done = [one for one in entries if one["event"] == "closed"]
+    if done:        # What was written the first time stands.
+        proposed, published = runs.proposals(done[0]), plan.word(
+            done[0].get("published")) or None
     # A slice's size is the same in every checkout.
     found = report.rows(entries, plan.read(root))
     kept = measure.carried(it.per_line, report.landings(found))
-    # The deferred slices' states go to main in one pull request of
-    # their own, which lands through the gate once the run is closed.
+    # The deferred slices' states, and the analyst's lines for the
+    # queue, go to main in one pull request of their own, which lands
+    # through the gate once the run is closed.
     deferred = [one["slice"] for one in found if one["end"] == "deferred"]
-    pull = deferring(root, repo, it.number, on_main(root), deferred) \
-        if deferred else None
+    pull = left_behind(root, repo, it.number, on_main(root), deferred,
+                       proposed["queue"]) \
+        if deferred or proposed["queue"] else None
     if not done:
         runs.write(repo, it.number, {
             "event": "closed", "reason": reason, "per_line": kept,
             "medians": measure.medians(kept),
+            **({"proposals": proposed}
+               if any(proposed.values()) else {}),
+            **({"published": published} if published else {}),
             **({"pr": pull["number"]} if pull else {})})
     if it.number != seen.known:     # Until the listings name it as closed.
         keep("run.json", json.dumps({"repo": repo, "issue": it.number}))
@@ -669,35 +728,42 @@ def run_close(root, args):
     changed = it.open or not done
     return 0, [f"run: closed{'' if changed else ' already'}, issue "
                f"{it.number}: {said}."] + ([
-        f"  The deferred slices' states are written in pull request "
+        f"  What the run leaves behind it is written in pull request "
         f"{pull['number']}. Once its checks are green, it lands with "
         f"`tools/nisse/nisse land {pull['number']} --setup`. {pull['url']}"]
         if pull else []), {
         "issue": it.number, "url": it.url, "closed": changed,
         "reason": said, "pr": pull["number"] if pull else None,
-        "medians": measure.medians(kept)}
+        "medians": measure.medians(kept), "proposals": proposed,
+        "published": published or ""}
 
 
-DEFERRING = ("Deferred: {slices}\n\nThe states of the slices that run "
-             "{run} deferred, as `nisse run close` wrote them.")
-DEFERRED = ("The slices that run #{run} deferred: {slices}. Each one's "
-            "state in its module's doc is `deferred`, and the index says "
-            "so. A slice's work stays on its own pull request. This lands "
-            "with `tools/nisse/nisse land <this pull request's number> "
-            "--setup`, once the run is closed.")
+LEFT = ("Closing run {run}\n\nWhat run {run} leaves behind it, as `nisse "
+        "run close` wrote it.")
+LEFT_PULL = ("What run #{run} leaves behind it.{deferred}{queue} This lands "
+             "with `tools/nisse/nisse land <this pull request's number> "
+             "--setup`, once the run is closed.")
+DEFERRED = (" The slices it deferred: {slices}. Each one's state in its "
+            "module's doc is `deferred`, and the index says so. A slice's "
+            "work stays on its own pull request.")
+QUEUED = (" The analyst's lines for docs/QUEUE.md, each a fact it found "
+          "missing, under Defects: {lines}.")
 
 
-def deferring(root, name, number, now, deferred):
-    """The pull request that writes the states of a run's deferred
-    slices, opened once. Nothing where main says each one already, or
-    where none has a row to write it in: a fix or a look has none."""
+def left_behind(root, name, number, now, deferred, lines):
+    """The pull request that writes what a run leaves behind it: the
+    states of its deferred slices, and the analyst's lines for the
+    queue. Opened once. Nothing where main has all of it already: a
+    fix or a look has no row to write its state in."""
     branch = f"{repo.BRANCHES}close-{number}"
     pull = next(iter(pulls.of(name, branch, "open")), None)
     ones = [one for one in map(now.slice, deferred)
             if one and not plan.virtual(one) and one.state == "todo"]
-    if pull or not ones:
+    lines = [line for line in lines if line not in now.defects]
+    if pull or not ones and not lines:
         return pull
-    listed = docs_check.listed([plan.slug(one) for one in ones])
+    listed = docs_check.listed([plan.slug(one) for one in ones]) \
+        if ones else ""
     main = repo.sha(root, f"origin/{repo.MAIN}")
     with repo.aside(root, main) as folder:
         for one in ones:
@@ -705,18 +771,29 @@ def deferring(root, name, number, now, deferred):
             path.write_bytes(finish.landed(path.read_bytes().decode(
                 "utf-8", "surrogateescape"), one.id, "deferred").encode(
                 "utf-8", "surrogateescape"))
-        (folder / INDEX).write_bytes(plan.index(folder).encode("utf-8"))
-        commit = repo.made(root, repo.tree(folder), [main], DEFERRING.format(
-            slices=listed, run=number))
+        if lines:
+            path = folder / plan.QUEUE
+            text = path.read_bytes().decode("utf-8", "surrogateescape") \
+                if path.is_file() else "# Queue\n"
+            for line in lines:
+                text = finish.queued(text, line)
+            path.write_bytes(text.encode("utf-8", "surrogateescape"))
+        if ones:
+            (folder / INDEX).write_bytes(plan.index(folder).encode("utf-8"))
+        commit = repo.made(root, repo.tree(folder), [main],
+                           LEFT.format(run=number))
     try:
         repo.send(root, commit, branch)
     except repo.Failed:
         if not repo.remote(root, branch):
             raise               # Pushed before: that one is opened.
+    said = LEFT_PULL.format(
+        run=number, deferred=DEFERRED.format(slices=listed) * bool(ones),
+        queue=QUEUED.format(lines="; ".join(
+            f"`{line}`" for line in lines)) * bool(lines))
     try:
-        return pulls.create(name, branch, f"Deferred in run {number}: "
-                            f"{listed}", DEFERRED.format(
-                                run=number, slices=listed) + runs.SIGNED)
+        return pulls.create(name, branch, f"Closing run {number}" + (
+            f": deferred {listed}" if ones else ""), said + runs.SIGNED)
     except github.Refused as error:     # Opened in the meantime.
         pull = next(iter(pulls.of(name, branch, "open")), None)
         if error.status != 422 or not pull:
@@ -1625,17 +1702,18 @@ def report_(root, args):
         closed = seen.closed()
         chosen = ([going] if going else []) + (
             closed if every else closed[:1] * (not going))
-    now, found = plan.read(root), []
+    now, found, looked = plan.read(root), [], []
     for issue in chosen:
-        found += report.rows(seen.entries(issue["number"]), now,
-                             issue["number"])
+        entries = seen.entries(issue["number"])
+        found += report.rows(entries, now, issue["number"])
+        looked += report.looks(entries)
     # The medians the newest of them gives the run after it.
     newest = chosen[0] if chosen else None
     kept = measure.carried(runs.Run(newest).per_line, report.landings(
         [one for one in found if one["run"] == newest["number"]])) \
         if newest else {}
     said = dict({"runs": [issue["number"] for issue in chosen]},
-                **report.total(found, now, kept))
+                **report.total(found, now, kept, looked))
     if not chosen:
         return 0, ["report: no run has been opened here, so there is "
                    "nothing to add up."], said
@@ -2190,39 +2268,36 @@ def blocked(root, args):
 
 ANSWERS = repo.BRANCHES + "answers"     # The branch the answers wait on.
 ANSWER = ("Run it as `tools/nisse/nisse answer <module> \"<the question>\" "
-          "<choice>`: the question by its heading in the module's doc, and "
-          "the choice as the number of the answer the owner tapped, from 1, "
-          "or the owner's own words in quotes")
+          "<choice>`: the question, or a choice taken for review, by its "
+          "words in the module's doc, and the choice as the number of the "
+          "answer the owner tapped, from 1, or the owner's own words in "
+          "quotes. `tools/nisse/nisse answer` alone lists what waits on the "
+          "owner")
+PROCESS = ("Run it as `tools/nisse/nisse answer --process \"<the "
+           "proposal>\"`, with words of one of the changes the analyst "
+           "proposed at the close of the last run, once the owner has said "
+           "yes to it")
 WRITTEN = ("The owner's answer for {module}\n\n{question}\n{answer}\n\n"
            "Written with `tools/nisse/nisse answer`.")
 ANSWERED = ("The owner's answers to open questions",
-            "The owner's answers to open questions of the module docs, each "
+            "The owner's answers to open questions of the module docs, to "
+            "choices taken for review, and to the analyst's proposals, each "
             "written with `tools/nisse/nisse answer`, with the owner "
             "present. It lands between runs, with `tools/nisse/nisse land "
             "<this pull request's number> --setup`.")
+# What the answers' branch may change.
+ANSWERABLE = re.compile(r"docs/INDEX\.md|docs/QUEUE\.md|docs/modules/[^/]+\.md")
 
 
-def answer_(root, args):
-    """Write the owner's answer under an open question of a module doc,
-    and take the module on when no question blocks its build any more.
-    It works on a branch of its own, and touches nothing in the
-    checkout."""
-    step = "nisse answer"
-    given = [questions.one_line(arg) for arg in args]
-    if len(given) != 3 or not all(given):
-        return stop(step, [("it was not told the module, the question and "
-                            "the owner's choice, and those only", ANSWER)])
-    wanted, title, choice = given
-    name = github.repository(root)
-    if not name:
-        return stop(step, NO_ORIGIN, 3)
-    going = runs.Issues(name, known(name)).open()[0]
-    if going:
-        return stop(step, [(
-            f"a run is open, in issue {going['number']}, and an answer is "
-            "written between runs", "What `answer` writes lands with "
-            "`tools/nisse/nisse land --setup`, which lands nothing while a "
-            "run is open. The run's keeper closes the run first")])
+def today():
+    now = datetime.now(timezone.utc)
+    return f"{now.day} {now:%B} {now.year}"
+
+
+def answering(root, step, name):
+    """Where an answer is written: on the answers' branch where it
+    holds answers that wait to land, or else on main. With it, whether
+    answers wait; or, in their place, the lines that stop it."""
     main, there = repo.fetch(root), repo.remote(root, ANSWERS)
     if there:
         repo.fetch(root, ANSWERS)
@@ -2230,7 +2305,7 @@ def answer_(root, args):
     # the next start from main.
     waiting = bool(there) and repo.lacks(root, main, there) > 0
     if waiting and not any(pulls.of(name, ANSWERS, "open")):
-        return stop(step, [(
+        return None, False, stop(step, [(
             f"the branch {ANSWERS} holds answers that main lacks, and no "
             "open pull request carries them", "The owner closed that pull "
             "request without merging. Ask the owner: open it again on "
@@ -2240,38 +2315,219 @@ def answer_(root, args):
         try:
             more = land.listed([
                 path for path in repo.changed(root, there)[1]
-                if path != "docs/INDEX.md" and not re.fullmatch(
-                    r"docs/modules/[^/]+\.md", path)])
+                if not ANSWERABLE.fullmatch(path)])
         except repo.Unrelated:
             more = "what it holds, with none of main's history"
         if more:
-            return stop(step, [(
+            return None, False, stop(step, [(
                 f"the branch {ANSWERS} changes {more}, and `nisse answer` "
-                "writes only module docs and the index",
+                "writes only module docs, the index and the queue",
                 "Do not land it: something else wrote there. Put it to the "
                 f"owner, who deletes the branch {ANSWERS} on github.com to "
                 "start again from main")])
-    base = there if waiting else main
+    return (there if waiting else main), waiting, None
+
+
+def between_runs(step, name):
+    """The lines that stop an answer while a run is open, or nothing."""
+    going = runs.Issues(name, known(name)).open()[0]
+    return stop(step, [(
+        f"a run is open, in issue {going['number']}, and an answer is "
+        "written between runs", "What `answer` writes lands with "
+        "`tools/nisse/nisse land --setup`, which lands nothing while a "
+        "run is open. The run's keeper closes the run first")]) \
+        if going else None
+
+
+def waits(name, lines, about, written, waiting):
+    """An answer's last lines, and its pull request: opened once, with
+    every answer since the last landing."""
+    if not written and not waiting:
+        return 0, lines + ["  It is in the docs on main already."], dict(
+            about, pr=None)
+    pull = next(iter(pulls.of(name, ANSWERS, "open")), None)
+    opened = not pull
+    if opened:
+        try:
+            pull = pulls.create(name, ANSWERS, ANSWERED[0],
+                                ANSWERED[1] + runs.SIGNED)
+        except github.Refused as error:     # Opened in the meantime.
+            pull = next(iter(pulls.of(name, ANSWERS, "open")), None)
+            if error.status != 422 or not pull:
+                raise
+            opened = False
+    return 0, lines + [
+        f"  It waits in pull request {pull['number']}, on the branch "
+        f"{ANSWERS}, with any other answer given since the last landing. "
+        f"Land it with `tools/nisse/nisse land {pull['number']} --setup` "
+        f"once its checks are green. {pull['url']}"], dict(
+        about, pr=pull["number"], url=pull["url"], opened=opened)
+
+
+def checked_in(root, folder, base, message):
+    """Commit what an answer wrote in its own tree onto the answers'
+    branch, once the docs check passes it. The commit, or the lines
+    that stop it."""
+    (folder / INDEX).write_bytes(plan.index(folder).encode("utf-8"))
+    report, code = docs_check.report(
+        docs_check.check(folder, index=plan.index), most=20)
+    if code:
+        return None, (1, report + [
+            "answer: stopped at the docs, as the answer would leave them. "
+            "Nothing was written."])
+    commit = repo.made(root, repo.tree(folder), [base], message)
+    repo.send(root, commit, ANSWERS)
+    return commit, None
+
+
+def waiting_answers(root):
+    """What waits on the owner's answer: each open question of the
+    module docs, those that block a build first, and each choice taken
+    for the owner's review."""
+    step = "nisse answer"
+    name = github.repository(root)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    base, _, stopped = answering(root, step, name)
+    if stopped:
+        return stopped
+    now, asked, chosen = plan.read(repo.At(root, base)), [], []
+    for module in now.modules:
+        text = repo.At(root, base).text(module.file) or ""
+        asked += [dict({"module": module.name}, **one)
+                  for one in questions.waiting(text)]
+        chosen += [{"module": module.name, "choice": one["choice"],
+                    "why": one["why"], "considered": one["considered"]}
+                   for one in questions.taken(text) if not one["answered"]]
+    asked.sort(key=lambda one: not one["blocks"])
+    lines = [f"answer: {len(asked)} question{'s' * (len(asked) != 1)} and "
+             f"{len(chosen)} choice{'s' * (len(chosen) != 1)} taken for "
+             "review wait on the owner" + ("." if asked or chosen else
+                                           ": nothing waits.")]
+    lines += [f"  `{one['module']}`: {one['question']}"
+              + " It blocks the build." * one["blocks"] for one in asked]
+    lines += [f"  `{one['module']}`, taken for review: {one['choice']}"
+              for one in chosen]
+    return 0, lines, {"questions": asked, "choices": chosen}
+
+
+def answer_process(root, args):
+    """Keep the owner's yes to one of the changes to the process that
+    the analyst proposed at the close of the last run: a line under
+    Ideas and discoveries in the queue, until adapt makes the change."""
+    step = "nisse answer"
+    words = questions.one_line(" ".join(args))
+    if not words:
+        return stop(step, [("it was not told which proposal the owner said "
+                            "yes to", PROCESS)])
+    name = github.repository(root)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    stopped = between_runs(step, name)
+    if stopped:
+        return stopped
+    seen = runs.Issues(name, known(name))
+    last = next(iter(seen.closed()), None)
+    closing = next((one for one in reversed(
+        seen.entries(last["number"]) if last else [])
+        if one["event"] == "closed"), {})
+    offered = runs.proposals(closing)["ask"]
+    found = [one for one in offered if one.casefold() == words.casefold()] \
+        or [one for one in offered if words.casefold() in one.casefold()]
+    if len(found) != 1:
+        return stop(step, [(
+            (f"the last run, issue {last['number']}, has " if last else
+             "no run has closed here, so there is ")
+            + ("more than one proposal" if found else "no proposal")
+            + f" \"{words[:60]}\"", "Give the proposal by its words. "
+            + ("The analyst's proposals for the owner were: " + "; ".join(
+                f"\"{one}\"" for one in offered) if offered else
+               "The last run's analyst proposed no change to the process")
+            + ". " + PROCESS)])
+    proposal, number = found[0], last["number"]
+    base, waiting, stopped = answering(root, step, name)
+    if stopped:
+        return stopped
+    about = {"proposal": proposal, "run": number}
+    text = repo.At(root, base).text(plan.QUEUE) or "# Queue\n"
+    before = any(line.startswith(f"{proposal.rstrip('.')}. "
+                                 f"{questions.proposed(number)}")
+                 for line in plan.items(text, "Ideas and discoveries"))
+    commit = base
+    if not before:
+        line = questions.accepted(proposal, number, today())
+        with repo.aside(root, base) as folder:
+            (folder / plan.QUEUE).write_bytes(finish.queued(
+                text, line, "Ideas and discoveries").encode(
+                "utf-8", "surrogateescape"))
+            commit, stopped = checked_in(root, folder, base, (
+                f"The owner's yes to the analyst's proposal\n\n{line}\n\n"
+                "Written with `tools/nisse/nisse answer`."))
+        if stopped:
+            return stopped[0], stopped[1], dict(about, failed="docs")
+    about.update(written=not before, commit=commit)
+    return waits(name, ["answer: " + (
+        "the owner's yes was written before" if before else
+        "the owner's yes is written") + f" in {plan.QUEUE}, under Ideas and "
+        f"discoveries: {proposal}"], about, not before, waiting)
+
+
+def answer_(root, args):
+    """Write the owner's answer under an open question of a module doc,
+    and take the module on when no question blocks its build any more;
+    or into the row of a choice taken for review. Given nothing, list
+    what waits on the owner. It works on a branch of its own, and
+    touches nothing in the checkout."""
+    step = "nisse answer"
+    if not args:
+        return waiting_answers(root)
+    if args[0] == "--process":
+        return answer_process(root, args[1:])
+    given = [questions.one_line(arg) for arg in args]
+    if len(given) != 3 or not all(given):
+        return stop(step, [("it was not told the module, the question and "
+                            "the owner's choice, and those only", ANSWER)])
+    wanted, title, choice = given
+    name = github.repository(root)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    stopped = between_runs(step, name)
+    if stopped:
+        return stopped
+    base, waiting, stopped = answering(root, step, name)
+    if stopped:
+        return stopped
     module = plan.read(repo.At(root, base)).named.get(wanted)
     if not module:
         return stop(step, [(
             f"`{wanted}` is no module of this project", "Name the module "
-            "by its doc, as `history`. `tools/nisse/nisse status` says "
-            "which modules are parked, and behind what")])
+            "by its doc, as `history`. `tools/nisse/nisse answer` lists what "
+            "waits on the owner")])
     about = {"module": wanted, "file": module.file}
     with repo.aside(root, base) as folder:
         path = folder / module.file
         text = path.read_bytes().decode("utf-8", "surrogateescape")
         held = questions.asked(text)
         found = questions.named(held, title)
+        rows = questions.taken(text)
+        if not found and len(questions.reviewing(rows, title)) == 1:
+            return review(root, folder, base, waiting, name, module, text,
+                          questions.reviewing(rows, title)[0], choice)
         if len(found) != 1:
+            many = found or questions.reviewing(rows, title)
             return stop(step, [(
                 f"{module.file} has " + ("more than one question" if found
-                                         else "no question") + f" \"{title}\"",
-                "Give the question by its heading. " + (
+                                         else "more than one choice taken "
+                                         "for review" if many else
+                                         "no question and no choice taken "
+                                         "for review") + f" \"{title}\"",
+                "Give the question by its heading, or the choice by its "
+                "words. " + (
                     "Its questions are: " + "; ".join(
                         f"\"{one['title']}\"" for one in held)
-                    if held else "That doc has none"))])
+                    if held else "That doc has no question")
+                + (". Its choices taken for review are: " + "; ".join(
+                    f"\"{one['choice']}\"" for one in rows) if rows else ""))])
         question = found[0]
         answer, wrong = questions.chosen(question["rest"], choice)
         if wrong:
@@ -2295,9 +2551,7 @@ def answer_(root, args):
                 "owner present")])
         state, dropped, commit = module.state, [], base
         if not before:
-            today = datetime.now(timezone.utc)
-            text = questions.answered(text, question, answer, (
-                f"{today.day} {today:%B} {today.year}"))
+            text = questions.answered(text, question, answer, today())
             after = plan.Module(module.name, module.file, *plan.parse(text))
             # Approved on the answer it is given, never on a `Decided:`
             # line it finds.
@@ -2315,8 +2569,9 @@ def answer_(root, args):
             if state in docs_check.APPROVED and (
                     module.state == "designed"
                     or not finish.DATED.fullmatch(module.approved)):
-                text = finish.field(text, "approved",
-                                    today.strftime("%Y-%m-%d"))
+                text = finish.field(
+                    text, "approved",
+                    datetime.now(timezone.utc).strftime("%Y-%m-%d"))
             after = plan.Module(module.name, module.file, *plan.parse(text))
             if after.state != state or after.connectors != left:
                 return stop(step, [(
@@ -2326,18 +2581,12 @@ def answer_(root, args):
                     "line, as `connectors: [gmail]`, with the owner "
                     "present, and run it again")])
             path.write_bytes(text.encode("utf-8", "surrogateescape"))
-            (folder / INDEX).write_bytes(plan.index(folder).encode("utf-8"))
-            report, code = docs_check.report(
-                docs_check.check(folder, index=plan.index), most=20)
-            if code:
-                return 1, report + [
-                    "answer: stopped at the docs, as the answer would leave "
-                    "them. Nothing was written."], dict(about, failed="docs")
-            commit = repo.made(root, repo.tree(folder), [base], WRITTEN.format(
+            commit, stopped = checked_in(root, folder, base, WRITTEN.format(
                 module=wanted, question=question["title"],
                 answer=questions.decided(questions.named(questions.asked(
                     text), question["title"])[0]["rest"])))
-            repo.send(root, commit, ANSWERS)
+            if stopped:
+                return stopped[0], stopped[1], dict(about, failed="docs")
     about.update(state=state, written=not before, commit=commit,
                  connectors_removed=dropped)
     lines = ["answer: " + ("written" if not before else "it was written "
@@ -2353,26 +2602,50 @@ def answer_(root, args):
     if dropped:
         lines.append(f"  Taken out of its `connectors`: "
                      f"{docs_check.listed(dropped)}.")
-    if before and not waiting:
-        return 0, lines + ["  It is in the docs on main already."], dict(
-            about, pr=None)
-    pull = next(iter(pulls.of(name, ANSWERS, "open")), None)
-    opened = not pull
-    if opened:
-        try:
-            pull = pulls.create(name, ANSWERS, ANSWERED[0],
-                                ANSWERED[1] + runs.SIGNED)
-        except github.Refused as error:     # Opened in the meantime.
-            pull = next(iter(pulls.of(name, ANSWERS, "open")), None)
-            if error.status != 422 or not pull:
-                raise
-            opened = False
-    return 0, lines + [
-        f"  It waits in pull request {pull['number']}, on the branch "
-        f"{ANSWERS}, with any other answer given since the last landing. "
-        f"Land it with `tools/nisse/nisse land {pull['number']} --setup` "
-        f"once its checks are green. {pull['url']}"], dict(
-        about, pr=pull["number"], url=pull["url"], opened=opened)
+    return waits(name, lines, about, not before, waiting)
+
+
+def review(root, folder, base, waiting, name, module, text, row, choice):
+    """Write the owner's word on a choice taken for review into its row:
+    kept, or to be changed. A change leaves a defect line in the queue,
+    for a fix to put right."""
+    step = "nisse answer"
+    kept, answer, wrong = questions.review_answer(row, choice)
+    if wrong:
+        return stop(step, [(wrong, ANSWER)])
+    said = "kept" if kept else "to be changed"
+    about = {"module": module.name, "file": module.file,
+             "choice": row["choice"], "kept": kept, "answer": answer}
+    if row["answered"] and row["answered"] != said:
+        return stop(step, [(
+            f"that choice is answered already: {row['answered']}",
+            "An answer is written once. To change one, the owner says so, "
+            "and the row in the module's doc is edited with the owner "
+            "present")])
+    commit, before = base, bool(row["answered"])
+    line = "" if kept else questions.to_change(module.name, row, answer)
+    if not before:
+        (folder / module.file).write_bytes(questions.reviewed(
+            text, row, kept, today()).encode("utf-8", "surrogateescape"))
+        if line:
+            queue = folder / plan.QUEUE
+            held = queue.read_bytes().decode("utf-8", "surrogateescape") \
+                if queue.is_file() else "# Queue\n"
+            queue.write_bytes(finish.queued(held, line).encode(
+                "utf-8", "surrogateescape"))
+        commit, stopped = checked_in(root, folder, base, (
+            f"The owner's answer for {module.name}\n\n{row['choice']}\n"
+            + ("Kept." if kept else f"To be changed: {answer}") + "\n\n"
+            "Written with `tools/nisse/nisse answer`."))
+        if stopped:
+            return stopped[0], stopped[1], dict(about, failed="docs")
+    about.update(written=not before, commit=commit, queued=line)
+    return waits(name, ["answer: " + (
+        "written" if not before else "it was written before")
+        + f" in the row of a choice taken for review in {module.file}: "
+        + ("kept." if kept else f"to be changed, to: {answer}.")] + (
+        [f"  The change waits in {plan.QUEUE}, as a defect line for a fix: "
+         f"{line}"] if line else []), about, not before, waiting)
 
 
 COMMANDS = {
@@ -2415,9 +2688,11 @@ COMMANDS = {
              "`undo=<yes|no>`"),
     "blocked": (blocked, "tells the run that a helper's task or "
                 "environment is broken. Takes what is broken, in quotes"),
-    "answer": (answer_, "writes the owner's answer to an open question "
-               "into a module doc, between runs. Takes the module, the "
-               "question and the choice"),
+    "answer": (answer_, "writes the owner's answer to an open question, "
+               "or to a choice taken for review, into a module doc, between "
+               "runs. Takes the module, the question and the choice; or "
+               "`--process` and a proposal of the analyst's the owner said "
+               "yes to. Given nothing, lists what waits on the owner"),
     "done-checks": (done_checks, "runs the done-check of every module "
                     "whose files the branch changed. For CI"),
 }
