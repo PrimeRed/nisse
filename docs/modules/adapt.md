@@ -188,9 +188,9 @@ before it is packed, the skill takes the kit from `kit/`.
 
 ## 4. Acceptance
 
-1. On a copy of antikron, Adopt SHALL change only the kit's paths,
-   module-doc front matter, CI, `docs/NISSE.md` and the index the kit
-   writes, and a run SHALL then build one module.
+1. On antikron, Adopt SHALL change only the kit's paths, module-doc
+   front matter, CI, `docs/NISSE.md` and the index the kit writes,
+   and a run SHALL then build one module.
 2. On a copy of antikron, Align SHALL list the issues above with
    figures and SHALL change no file before a yes.
 3. WHEN material is shelved, the file in `docs/sources/` SHALL be

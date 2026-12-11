@@ -8,14 +8,14 @@ written up in `trials/phase-2.md`, met the phase's line, and the
 keeper's skill is on the owner's account.
 
 **The one next step:** Phase 3, its fourth step: `trials` 5,
-antikron adopted, the Phase 3 trial. First the owner uploads the
-skills again as this repository has them: the keeper's, which
-`keeper` 5 changed, and `nisse-adapt`, packed with the kit as its
-doc's Interface says. Then the owner adopts antikron with that
-skill, each change asked first (D5), and a run builds one module,
-whose cost is set beside the old nisse's rounds. When the slice has
-landed, replace this line with the next slice in the order given in
-§7.
+antikron adopted, the Phase 3 trial. The owner has uploaded both
+skills again, the keeper's and `nisse-adapt` with its kit, and on
+11 December 2026 they matched this repository byte for byte. Next
+the owner opens a conversation on antikron and says "adopt the
+nisse here", and the skill asks each change first (D5). Then a run
+builds one module, whose cost is set beside the old nisse's rounds.
+When the slice has landed, replace this line with the next slice in
+the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner
