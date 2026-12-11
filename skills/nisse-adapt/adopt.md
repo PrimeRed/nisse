@@ -32,12 +32,17 @@ Only these, and the last two only with a yes for each:
 4. the project's CI: the two steps, and a checkout of the whole
    history;
 5. the smallest change to a check of the project's that refuses the
-   kit's files or the headers, so that it leaves them alone and
-   judges everything else as before (D43);
+   nisse's files: the kit, the headers, `docs/NISSE.md`, the index,
+   and a file kept on the shelf. It leaves them alone and judges
+   everything else as before (D43). Where the project's rules say
+   such a change is recorded, as a decision or a log entry, the
+   record goes with it;
 6. what the project has already, where adopt would change it: a
    file at a path the kit or adopt writes, or a line of a doc's text
    that the docs check cannot pass. It is the project's: say what it
-   holds, and ask before anything is written over it.
+   holds, and ask before anything is written over it. A file that is
+   replaced is kept whole on the shelf, `docs/sources/`, unless the
+   owner says otherwise.
 
 ## 1. Look
 
@@ -117,7 +122,7 @@ Read each field from the project's own docs:
 | `depends` | the modules with a doc that it builds on |
 | `files` | globs of the files it owns, as its doc or the tree shows them |
 | `sources`, `connectors` | `[]`. Adopt gives no module a connected account (D33) |
-| `done_check` | the narrowest command of the project's that proves the module and runs in CI; its full check where it has no narrower one |
+| `done_check` | the narrowest command of the project's that proves the module and runs in CI, since CI runs it again for each module a change touches; its full check where it has no narrower one |
 | `review` | `false` |
 | `slices` | its pieces of work in order: `landed` for each that has, `todo` for each still to do. A built module that lists none has one, landed. Kind `build`, or `design` where its design is not written yet; size S, M or L by the project's own estimate, M where it gives none |
 
@@ -165,7 +170,8 @@ its own, named exactly so, for `land` finds them by name:
 ```
 
 Its checkout fetches the whole history (`fetch-depth: 0`): the docs
-check reads what a branch changed.
+check reads what a branch changed. `nisse check` runs the project's
+quick check too.
 
 **Then run the checks:** `tools/nisse/nisse check`, and every check
 of the project's that can run here. What the docs check finds in a
@@ -173,33 +179,42 @@ header, put right. What it finds in a doc's text is mostly the
 project's format, not a mistake: a cap in `limits`, a section in
 `sections`. What no setting covers, such as a link to a file that
 is gone, is item 6.
-What one of the project's checks refuses in the kit's files or the
-headers is item 5: find the smallest change that has it leave them
-alone, such as a list of places that gains the kit's folders, or a
-rule on a doc's lines that skips its front matter. Make it as the
-project's own rules say such a change is made. A check that cannot
-run here runs in CI on the pull request, and a refusal there is
-met the same way, before anything lands.
+
+What one of the project's checks refuses in the nisse's files is
+item 5: find the smallest change that has it leave them alone, such
+as a list of places that gains the kit's folders and the shelf, or
+a rule on a doc's lines that skips the nisse's files and front
+matter. Make it as the project's own rules say such a change is
+made. A check that cannot run here runs in CI on the pull request,
+and a refusal there is met the same way, before anything lands.
 
 ## 3. Ask
 
-Show the owner what a run would see, and ask, four at a time:
+What is the project's to say, settle yourself: the commands, from
+its own docs and by running them, and each field of each header. A
+question about how the code does something is not the owner's.
+Then show the owner, in plain words, what a run would see, and ask
+what is theirs, four at a time:
 
 - the name its nisse carries: three folklore names that fit, or the
   project's own plain one (D19);
-- the commands read in step 1, and the publish steps: right?
+- what is published, and where, after a run: right?
 - the modules: how many are built, which a run would build first,
-  and with which done-check; and those a run cannot reach;
-- each cap raised, with the doc's size;
-- each item 5, with the check's own words and the change;
-- each item 6, with what it holds. Where it is an old nisse's
-  settings, recommend keeping it whole on the shelf,
-  `docs/sources/`, with a line in the new file that points to it;
+  and those a run cannot reach, and why;
+- each cap raised: which documents may stay as large as they are;
+- each item 5: what the check would stop looking at, why, and that
+  it looks at everything else as before;
+- each item 6: what it is, and what becomes of it. Where it is an
+  old nisse's settings, recommend keeping it whole on the shelf,
+  with a line in the new file that points to it;
 - each clash between the project's instructions and a run, and
   what a helper does in its place.
 
 An answer that changes something: change it, run the checks again,
-and ask again what changed. Then ask once whether to land it.
+and ask again what changed. Last, ask once whether to land it all
+as one change, through a pull request and the nisse's gate, and say
+so where the project's own instructions would save work another
+way.
 
 ## 4. Land
 

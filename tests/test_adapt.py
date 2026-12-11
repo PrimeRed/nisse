@@ -113,6 +113,11 @@ class Skill(unittest.TestCase):
         self.assertEqual(set(built.values()), {"later"})
         self.assertIn('A level marked "later" is not built yet', self.body)
 
+    def test_it_lands_through_the_gate_whatever_the_project_says(self):
+        self.assertIn("The one exception is how this work lands: through "
+                      "a pull request and `tools/nisse/nisse land --setup`",
+                      " ".join(self.body.split()))
+
     def test_every_question_is_a_tap_question(self):
         self.assertIn("**Every question is a tap question** "
                       "(`AskUserQuestion`)", self.body)
@@ -204,6 +209,9 @@ class Adopt(unittest.TestCase):
                          list("123456"))
         self.assertIn("the last two only with a yes for each", allowed)
         self.assertIn("(D43)", allowed)
+        for written in ("the kit", "the headers", "`docs/NISSE.md`",
+                        "the index", "the shelf"):
+            self.assertIn(written, " ".join(allowed.split()))
         self.assertIn("D43", text(REPO / "docs" / "PLAN.md"))
 
     def test_it_installs_the_kit_from_beside_itself(self):

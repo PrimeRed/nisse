@@ -16,12 +16,18 @@ a run, this skill is not for you.
 ## How you work
 
 - **Look before you touch.** Read the project's own instructions
-  first and follow them: its reading rule, its gates, its way of
-  saving work and of writing commits. They stand, and nothing you
-  do here outranks them.
-- **List every change with its reason, and ask each** (D5). The
-  owner taps, and nothing outside what the level allows is made
-  without a yes. A change you did not list is not made.
+  first and follow them in how its files are written: its words,
+  its width, its commit messages, its reading rule and its gates.
+  They stand. The one exception is how this work lands: through a
+  pull request and `tools/nisse/nisse land --setup`, never a push
+  or a merge of your own, since that gate is what a run trusts
+  later. Where the project's instructions would save work another
+  way, say so when you ask whether to land. Join, merge or push no
+  other branch they point to.
+- **List every change with its reason, and ask** (D5). Nothing is
+  made without a yes. What the level allows is shown as a whole and
+  asked once, before it lands; anything beyond it is asked one
+  change at a time. A change you did not list is not made.
 - **Every question is a tap question** (`AskUserQuestion`), in plain
   words, with two to four answers and the one you recommend first,
   marked so, with its reason. At most four at a time. The owner is
@@ -72,8 +78,9 @@ fits, and ask whether to do that. Do nothing else.
 
 - Change a file the level does not allow, or one the owner has not
   said yes to.
-- Change what the project's own docs say. A header goes above a
-  doc's text and the text stays as it was written.
+- Change a word of the project's own docs unasked. A header goes
+  above a doc's text, and the text stays as it was written but for
+  what adopt's items 5 and 6 allow, each with a yes.
 - Weaken a check of the project's, or switch one off, to get past
   it. A check that refuses the kit is taught to leave the kit's
   files alone, with a yes, and judges everything else as before.

@@ -68,18 +68,21 @@ The smallest step that lets a keeper run the project.
    its own size limits, where its docs live. The check enforces the
    project's format, not the nisse's.
 5. Add `nisse check` and `nisse done-checks` to the project's CI.
-   Where one of the project's own checks refuses the kit's files or
-   the headers, make the smallest change that has it leave them
-   alone, and judge everything else as before, each asked first
-   (D43).
+   Where one of the project's own checks refuses the nisse's files
+   (the kit, the headers, `docs/NISSE.md`, the index, the shelf),
+   make the smallest change that has it leave them alone and judge
+   everything else as before, each asked first (D43).
 6. Ask the owner to turn on "Automatically delete head branches",
    with the steps for a browser, since a session cannot change the
    setting or delete a merged branch itself (F9, F16).
 7. Land it with `nisse land --setup`. A run can now be assigned.
 
 Nothing else changes. A file at a path adopt writes, which the
-project has already, is the project's, and is asked about before
-anything is written over it. A module the project names without a
+project has already, is the project's: it is asked about before
+anything is written over it, and one replaced is kept whole on the
+shelf. So is a line of a doc's text that the docs check cannot
+pass. The work lands through a pull request and the gate, even
+where the project's own instructions save work another way. A module the project names without a
 doc gets none: adopt writes no doc.
 
 The project keeps its reading rule, its gates and its hand-over
@@ -195,9 +198,11 @@ the kit it installs are always of one version.
 ## 4. Acceptance
 
 1. On a copy of antikron, Adopt SHALL change only the kit's paths,
-   module-doc front matter, CI, `docs/NISSE.md` and the index, and,
-   with the owner's yes for each, what the project's own checks need
-   to leave the kit alone (D43). A run SHALL then build one module.
+   module-doc front matter, CI, `docs/NISSE.md` and the index; and,
+   each with the owner's yes, a file of the project's that these
+   replace, kept whole on the shelf, and what the project's own
+   checks need to leave the nisse's files alone (D43). A run SHALL
+   then build one module.
 2. On a copy of antikron, Align SHALL list the issues above with
    figures and SHALL change no file before a yes.
 3. WHEN material is shelved, the file in `docs/sources/` SHALL be
@@ -217,7 +222,7 @@ the kit it installs are always of one version.
 | A skill of its own, beside start | The owner asked for one (D17). Existing work needs "look, list, ask" before anything is written, and that is a different skill from an interview about a new idea | Modes inside start |
 | Levels the owner chooses, lightest first | A project that works should not be reshaped to be run. Adopt lets the figures from real runs make the case for anything further | Converting in one pass |
 | Adopt leaves the project's own rules in force | Antikron's structure is good and its owner has not asked to change it. The docs check takes the project's format as given | Requiring the nisse's eight sections before any run |
-| A check of the project's that refuses the kit is taught to leave it alone, each change asked first | Antikron's own gates judge every file's place, repeated lines and the width of a doc's lines, so the kit alone cannot pass them. The smallest change keeps every other rule in force (D43) | Adopt changing nothing else, and stopping there; the kit rewritten to suit one project |
+| A check of the project's that refuses the nisse's files is taught to leave them alone, each change asked first | Antikron's own gates judge every file's place, repeated lines and the width of a doc's lines, so the kit alone cannot pass them. The smallest change keeps every other rule in force (D43) | Adopt changing nothing else, and stopping there; the kit rewritten to suit one project |
 | The kit travels in the skill as one tar | A ZIP uploaded from a phone may drop a folder whose name starts with a dot, or a file's mode, and the helper's skill inside the kit could be read as one of the account's own | The kit's files loose beside the skill; the kit read from this repository on GitHub |
 | Adopt is built first, in Phase 3 | It puts the nisse on a real project straight after the first end-to-end version works, so every later part is designed on real figures (D16) | Antikron last, after everything is built |
 | Material is shelved whole, and distilled only when its module is designed | Distilling everything at once is the up-front design work D15 set aside. A pointer costs nothing until it is followed (D18) | Breaking a long plan into module docs on arrival |
@@ -246,8 +251,11 @@ None.
   rough headers, and settled:
   - Three of antikron's gates refuse the kit: its layout gate every
     file of the kit, its gate on repeated lines eight places in the
-    kit, and its docs gate every header line over 72 characters.
-    The owner decided D43. Its other gates that could run without a
+    kit, and its docs gate every line over 72 characters in what
+    adopt writes: a header, `docs/NISSE.md`'s settings, a line the
+    index can hold. The shelf, where the old settings file would
+    go, fails its layout gate too. The owner decided D43, for all
+    of the nisse's files. Its other gates that could run without a
     build took the kit and the headers; three need a build and were
     not tried.
   - The docs check refused antikron's own open questions. With its
@@ -262,12 +270,15 @@ None.
     and ask before a push, and send a nisse's conversations to
     `docs/NISSE.md`. So that file says what a helper does instead.
   - The header's lists may go one item a line, to keep a project's
-    width. `limits` cannot, so on antikron its docs gate skipping
-    front matter is one of the changes D43 asks for.
+    width. `limits` and the index cannot, so on antikron its docs
+    gate leaving the nisse's files alone is one of D43's changes.
+  - What is the project's to say, the commands among it, adopt
+    settles itself. The owner is asked only what is theirs, in
+    plain words.
   - `land --setup` runs on the branch: main has no kit before it
     lands.
 
   Left for the Phase 3 trial: antikron's modules without a doc,
   which a run cannot reach, and its own open questions, which `nisse
-  answer` cannot write. Sized M: about 320 lines of skill and 290
+  answer` cannot write. Sized M: about 340 lines of skill and 290
   of tests.
