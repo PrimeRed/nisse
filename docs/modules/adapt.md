@@ -1,18 +1,18 @@
 ---
 module: adapt
-state: approved
+state: building
 approved: 2026-12-07
 kind: skill
 phase: 3
 order: 1
 depends: [doc-model, toolkit, helper, keeper]
-files: [skills/nisse-adapt/**]
+files: [skills/nisse-adapt/**, tests/test_adapt.py]
 sources: []
 connectors: []
 done_check: trial:phase-3
 review: false
 slices:
-  - {id: 1, kind: build, title: "adopt: the kit and headers, nothing else changed", size: M, state: todo}
+  - {id: 1, kind: build, title: "adopt: the kit and headers, nothing else changed", size: M, state: landed}
   - {id: 2, kind: build, title: "shelve: keep the owner's material whole and point to it", size: S, state: todo, phase: 5}
   - {id: 3, kind: build, title: "align: the rubric as tap questions, one change at a time", size: M, state: todo, phase: 5}
   - {id: 4, kind: build, title: "convert: a verified map, zones and pin tests", size: M, state: todo, phase: 5}
@@ -44,7 +44,7 @@ picks.
 
 | Level | For | What changes |
 |---|---|---|
-| Adopt | a project that already has a good structure of its own | the least possible: the kit, a header on each module doc, `docs/NISSE.md`. The project's own rules stand |
+| Adopt | a project that already has a good structure of its own | the least possible: the kit, a header on each module doc, `docs/NISSE.md`, two steps in CI. The project's own rules stand |
 | Shelve | a plan too extensive for the format; an idea written out in more detail than a stub | nothing existing. The material is kept whole and stubs point to it |
 | Align | a structured project whose structure costs more than it should | one change at a time, each proposed with its reason and figure |
 | Convert | code with weak structure or none | a verified map, then tests that pin today's behaviour, then the structure around it |
@@ -58,7 +58,9 @@ The smallest step that lets a keeper run the project.
 1. Read the project's own instructions and follow them.
 2. Install the kit. Write `docs/NISSE.md`: the name the owner picks
    (a folklore name or the project's own, D19), the commands the
-   project already uses, its publish steps.
+   project already uses, its publish steps, and what a helper does
+   where the project's instructions would have it save to main or
+   wait for an answer.
 3. Add front matter to each existing module doc: state, phase,
    order, what it depends on, the files it owns, its done-check and
    its slices. The body is left as written.
@@ -66,10 +68,19 @@ The smallest step that lets a keeper run the project.
    its own size limits, where its docs live. The check enforces the
    project's format, not the nisse's.
 5. Add `nisse check` and `nisse done-checks` to the project's CI.
+   Where one of the project's own checks refuses the kit's files or
+   the headers, make the smallest change that has it leave them
+   alone, and judge everything else as before, each asked first
+   (D43).
 6. Ask the owner to turn on "Automatically delete head branches",
    with the steps for a browser, since a session cannot change the
    setting or delete a merged branch itself (F9, F16).
 7. Land it with `nisse land --setup`. A run can now be assigned.
+
+Nothing else changes. A file at a path adopt writes, which the
+project has already, is the project's, and is asked about before
+anything is written over it. A module the project names without a
+doc gets none: adopt writes no doc.
 
 The project keeps its reading rule, its gates and its hand-over
 format. If its instructions say "read these four documents first",
@@ -173,11 +184,20 @@ install. It is triggered by "adapt this project", "adopt the nisse
 here", "shelve this", "check this project up", "re-plan" and
 "upgrade the kit".
 
+The kit goes with it as one file, `kit.tar`, which keeps the kit's
+folders, `.claude/` among them, and its launcher's mode, and which
+no skill loader reads as a skill. It is made at packaging, from this
+repository's folder, with
+`tar -cf skills/nisse-adapt/kit.tar --exclude=__pycache__ -C kit .`,
+before the folder is zipped, and it is not committed: the skill and
+the kit it installs are always of one version.
+
 ## 4. Acceptance
 
 1. On a copy of antikron, Adopt SHALL change only the kit's paths,
-   module-doc front matter, CI and `docs/NISSE.md`, and a run SHALL
-   then build one module.
+   module-doc front matter, CI, `docs/NISSE.md` and the index, and,
+   with the owner's yes for each, what the project's own checks need
+   to leave the kit alone (D43). A run SHALL then build one module.
 2. On a copy of antikron, Align SHALL list the issues above with
    figures and SHALL change no file before a yes.
 3. WHEN material is shelved, the file in `docs/sources/` SHALL be
@@ -197,6 +217,8 @@ here", "shelve this", "check this project up", "re-plan" and
 | A skill of its own, beside start | The owner asked for one (D17). Existing work needs "look, list, ask" before anything is written, and that is a different skill from an interview about a new idea | Modes inside start |
 | Levels the owner chooses, lightest first | A project that works should not be reshaped to be run. Adopt lets the figures from real runs make the case for anything further | Converting in one pass |
 | Adopt leaves the project's own rules in force | Antikron's structure is good and its owner has not asked to change it. The docs check takes the project's format as given | Requiring the nisse's eight sections before any run |
+| A check of the project's that refuses the kit is taught to leave it alone, each change asked first | Antikron's own gates judge every file's place, repeated lines and the width of a doc's lines, so the kit alone cannot pass them. The smallest change keeps every other rule in force (D43) | Adopt changing nothing else, and stopping there; the kit rewritten to suit one project |
+| The kit travels in the skill as one tar | A ZIP uploaded from a phone may drop a folder whose name starts with a dot, or a file's mode, and the helper's skill inside the kit could be read as one of the account's own | The kit's files loose beside the skill; the kit read from this repository on GitHub |
 | Adopt is built first, in Phase 3 | It puts the nisse on a real project straight after the first end-to-end version works, so every later part is designed on real figures (D16) | Antikron last, after everything is built |
 | Material is shelved whole, and distilled only when its module is designed | Distilling everything at once is the up-front design work D15 set aside. A pointer costs nothing until it is followed (D18) | Breaking a long plan into module docs on arrival |
 | Pin before change, for existing code | Tests that capture today's behaviour are the only safe ground for changing code nobody has mapped (R24) | Trusting a generated summary of the codebase |
@@ -217,4 +239,35 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Slice 1, 11 December 2026.** Adopt, as
+  [`adopt.md`](../../skills/nisse-adapt/adopt.md), and the front
+  page that picks a level and says which are built. The build was
+  tried on a scratch copy of antikron, with the kit put over it and
+  rough headers, and settled:
+  - Three of antikron's gates refuse the kit: its layout gate every
+    file of the kit, its gate on repeated lines eight places in the
+    kit, and its docs gate every header line over 72 characters.
+    The owner decided D43. Its other gates that could run without a
+    build took the kit and the headers; three need a build and were
+    not tried.
+  - The docs check refused antikron's own open questions. With its
+    own `sections` a project's text there is now its own (see
+    [`doc-model`](doc-model.md)).
+  - Antikron already has a `docs/NISSE.md`, the old nisse's: what
+    the project has already is asked about before adopt changes it,
+    and so is a line of a doc's text the docs check cannot pass.
+  - A project's own `.claude/settings.json` keeps all it had and
+    gains the kit's entries; `nisse manifest` then lists it.
+  - Antikron's instructions tell every conversation to save to main
+    and ask before a push, and send a nisse's conversations to
+    `docs/NISSE.md`. So that file says what a helper does instead.
+  - The header's lists may go one item a line, to keep a project's
+    width. `limits` cannot, so on antikron its docs gate skipping
+    front matter is one of the changes D43 asks for.
+  - `land --setup` runs on the branch: main has no kit before it
+    lands.
+
+  Left for the Phase 3 trial: antikron's modules without a doc,
+  which a run cannot reach, and its own open questions, which `nisse
+  answer` cannot write. Sized M: about 320 lines of skill and 290
+  of tests.
