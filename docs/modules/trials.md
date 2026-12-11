@@ -16,7 +16,7 @@ slices:
   - {id: 2, kind: build, title: "the structured fixture in fixtures/, and recorded API responses", size: S, state: landed, phase: 1}
   - {id: 3, kind: build, title: "the structured fixture on nisse-test, and the first unattended landing", size: S, state: landed, phase: 2}
   - {id: 4, kind: build, title: "the Phase 2 trial, and the first install on the owner's account", size: M, state: landed, phase: 2}
-  - {id: 5, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: todo, phase: 3}
+  - {id: 5, kind: build, title: "antikron adopted: the Phase 3 trial", size: S, state: landed, phase: 3}
   - {id: 6, kind: build, title: "the idea and rough-plan fixtures; the Phase 4 trial", size: M, state: todo, phase: 4}
   - {id: 7, kind: build, title: "the messy fixture; the Phase 5 trial", size: S, state: todo, phase: 5}
   - {id: 8, kind: build, title: "the packaging test and the three real runs", size: M, state: todo, phase: 6}
@@ -271,3 +271,18 @@ None.
   a module it depends on (D39). The owner decided D40 to D42 on the
   figures. What was seen, and the slice each finding is for, are in
   [`trials/phase-2.md`](../../trials/phase-2.md).
+- **Slice 5, the Phase 3 trial, 11 December 2026.** Passed the
+  plan's line for Phase 3, on antikron. The owner adopted it with
+  `nisse-adapt`, each change asked first, and the kit, the headers
+  and the settings landed with only the two gate changes the owner
+  agreed (D43). One more change followed at the owner's word:
+  antikron's docs page showed the headers. Two runs built `power`'s
+  round D. The first helper built it and then parked it on the
+  owner's question, and the second landed the work kept. Four looks
+  put right what the round had made stale in other modules' docs.
+  Every landing was green at its first CI run. Beside the old
+  nisse's $11.53 and $13.12 a thousand changed lines, on Fable 5.2,
+  the helper that landed round D cost $8.74, and the round with its
+  parked try $20.61, on Opus 5.5. What was seen, and the slice each
+  finding is for, are in
+  [`trials/phase-3.md`](../../trials/phase-3.md).
