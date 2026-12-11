@@ -5,20 +5,18 @@ on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
 slices landed, its walkthrough runs with no model involved, and CI
 checks these docs. Phase 2 closed on 10 December 2026: its trial,
 written up in `trials/phase-2.md`, met the phase's line, and the
-keeper's skill is on the owner's account.
+keeper's skill is on the owner's account. Phase 3 closed on 11
+December 2026: antikron was adopted and a run built `power` there,
+as its trial in `trials/phase-3.md` records.
 
-**The one next step:** Phase 3, its fourth step: `trials` 5,
-antikron adopted, the Phase 3 trial. The first try stopped before
-any change on three of antikron's own rules, and `adapt` 6 made the
-nisse fit them, as the owner chose. Two more of its checks need the
-smallest change, asked first (D43). First the owner uploads
-`nisse-adapt` again, packed with the kit as its doc's Interface
-says; the keeper's skill on the account is already this
-repository's. Then the owner opens a new conversation on antikron
-and says "adopt the nisse here", and the skill asks each change
-first (D5). Then a run builds one module, whose cost is set beside
-the old nisse's rounds. When the slice has landed, replace this line
-with the next slice in the order given in §7.
+**The one next step:** Phase 4, its first step: `toolkit` 9, what
+the Phase 3 trial asked of the kit: the brief of a slice taken up
+after a parking names the work kept, a look's brief names what the
+slice that set it changed, and a ceiling that a project's own rules
+make every slice pass is set from the project (findings 3 to 5 of
+`trials/phase-3.md`). The owner chose that these come before
+`start`. When the slice has landed, replace this line with the next
+slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner
@@ -222,7 +220,7 @@ module's doc.
 | 1. The core | `doc-model`, and the part of `toolkit` that one landing needs (its slices 1 to 4), with unit tests and this repository's CI | every Phase 1 subcommand passes its tests on the fixture, and the walkthrough runs them in sequence, with no model involved |
 | 2. A thin slice end to end | first the helper's skill and the keeper's wake, until one slice lands unattended (D30); then the rest of `toolkit`, the hooks and the rest of the `keeper`; last, a first install of the skills on the owner's account (D31) | first, on the fixture: one slice lands with no owner input after "Go". Then, on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
 | 3. Antikron, adopted | what the Phase 2 trial asked for first, then `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes but what its own checks need to leave the nisse's files alone (D43); a run builds one module; its cost per module is set beside the old figures |
-| 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
+| 4. Start | what the Phase 3 trial asked for first, then `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
 | 6. Roll-out | the one-skill and three-skill packagings tested against each other; the final packaging and install on the owner's account (the old skill was removed on 8 December 2026) | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
 
@@ -234,7 +232,8 @@ in place before Phase 3 begins: the keeper's with `toolkit` 5, the
 rule on main at the Phase 2 trial. Phase 3: `toolkit` 8 and `keeper`
 5, which the Phase 2 trial asked for, then `adapt` 1, `adapt` 6
 (what antikron's first adoption asked for) and `trials` 5 (antikron
-adopted).
+adopted). Phase 4: `toolkit` 9, `helper` 4 and `adapt` 7, which the
+Phase 3 trial asked for, then `start` 1 to 3 and `trials` 6.
 
 The nisse's own build follows D21 through its trials: each phase's
 trial uses what that phase built the way a run would, so it is that

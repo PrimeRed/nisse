@@ -8,12 +8,12 @@ again.
 
 | Module | Kind | State | Phase | Depends on | Slices landed |
 |---|---|---|---|---|---|
-| [`trials`](modules/trials.md) | test | building | 0 |  | 3 of 9 |
+| [`trials`](modules/trials.md) | test | building | 0 |  | 4 of 9 |
 | [`doc-model`](modules/doc-model.md) | format | built | 1 |  | 2 of 2 |
-| [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 7 of 8 |
-| [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 2 of 3 |
+| [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 7 of 9 |
+| [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 2 of 4 |
 | [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 4 of 5 |
-| [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 2 of 6 |
+| [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 2 of 7 |
 | [`start`](modules/start.md) | skill | approved | 4 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 3 |
 
 ## Now
@@ -22,8 +22,8 @@ again.
 
 ## Next
 
-`trials` 5: antikron adopted: the Phase 3 trial (build, S), once that
-has landed.
+`trials` 6: the idea and rough-plan fixtures; the Phase 4 trial (build,
+M), once that has landed.
 
 ## Parked
 

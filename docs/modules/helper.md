@@ -15,6 +15,7 @@ slices:
   - {id: 1, kind: build, title: "the helper skill and the reviewer", size: S, state: landed}
   - {id: 2, kind: build, title: "the hooks, with tests", size: S, state: landed}
   - {id: 3, kind: build, title: "screenshots through the project's command", size: S, state: todo, phase: 5}
+  - {id: 4, kind: build, title: "a question only the owner can answer is looked for first, and parked before building", size: S, state: todo, phase: 4}
 ---
 
 # helper: what runs inside a helper

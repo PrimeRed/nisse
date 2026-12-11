@@ -18,6 +18,7 @@ slices:
   - {id: 4, kind: build, title: "convert: a verified map, zones and pin tests", size: M, state: todo, phase: 5}
   - {id: 5, kind: build, title: "re-plan, and upgrading the kit", size: S, state: todo, phase: 5}
   - {id: 6, kind: build, title: "adopt as antikron is: its width, its record of questions, the old nisse's settings", size: M, state: landed}
+  - {id: 7, kind: build, title: "the dry run also builds what the project makes from its docs", size: S, state: todo, phase: 4}
 ---
 
 # adapt: the skill that brings what exists into line

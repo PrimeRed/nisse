@@ -20,6 +20,7 @@ slices:
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: landed, phase: 2}
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
   - {id: 8, kind: build, title: "the Phase 2 trial's asks: looks add slices, ceilings beside medians, parkings priced", size: S, state: landed, phase: 3}
+  - {id: 9, kind: build, title: "the Phase 3 trial's asks: briefs after a parking and for a look, ceilings from the project", size: M, state: todo, phase: 4}
 ---
 
 # toolkit: the `nisse` command
@@ -500,18 +501,17 @@ None.
     finished commit with main that holds just what git's own merge
     gives, and `land` takes no other for it. The checks run again on
     it before it lands.
-  - A merge that GitHub refuses with nothing moved stops `land` as a
-    broken environment: asked again it would answer the same.
+  - A merge GitHub refuses with nothing moved stops `land` as a
+    broken environment.
   - Docs that fail their check are put back as the helper had them,
     so a slice that is not finished never says `landed`.
-  - Of a green run `land` asks its app, its repository, its job and
-    its commit. It does not ask which workflow, event or pull
-    request the run was for, so a helper that opens a second pull
-    request of its own could put the two step names on the commit.
-    Spike S17 could not be run: D38's guards stand in its place.
+  - Of a green run `land` asks its app, repository, job and commit,
+    not its workflow, event or pull request: a helper's second pull
+    request could carry the two step names. D38's guards stand in
+    for spike S17, which could not be run.
   - Whether a session loads `CLAUDE.md`, `CLAUDE.local.md` or
-    `.mcp.json` from a folder further down, as it does a skill (F1),
-    is untried. All are protected there.
+    `.mcp.json` from a folder further down (F1) is untried, so all
+    are protected there.
   - A changed path counts for the module that owns it on the branch
     and for the one that owned it where the branch left main. So a
     branch cannot take a file out of its module's done-check by

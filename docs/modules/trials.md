@@ -279,8 +279,9 @@ None.
   antikron's docs page showed the headers. Two runs built `power`'s
   round D. The first helper built it and then parked it on the
   owner's question, and the second landed the work kept. Four looks
-  put right what the round had made stale in other modules' docs.
-  Every landing was green at its first CI run. Beside the old
+  put right what the round had made stale in other modules' docs,
+  and one added `time` 2, which the run built too. Every landing
+  was green at its first CI run. Beside the old
   nisse's $11.53 and $13.12 a thousand changed lines, on Fable 5.2,
   the helper that landed round D cost $8.74, and the round with its
   parked try $20.61, on Opus 5.5. What was seen, and the slice each
