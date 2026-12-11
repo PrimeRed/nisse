@@ -67,12 +67,32 @@ def field(text, name, value):
 
 def landed(text, number, state="landed"):
     """A doc's text with one slice of its front matter set to `landed`,
-    or to the state given."""
+    or to the state given. A slice may be written on one line, or one
+    field to a line."""
     lines, end = matter(text)
     for at in range(1, end):
         bare = docs_check.uncomment(lines[at]).rstrip()
         item = docs_check.ITEM.match(bare)
         inside = item.group(1).strip() if item else ""
+        if item and inside[:1] != "{" and docs_check.PAIR.match(inside):
+            # Its fields: this line and those indented as its first.
+            held, where = {}, None
+            for one in range(at, end):
+                line = docs_check.uncomment(lines[one]).rstrip()
+                if one > at and (len(line) - len(line.lstrip())
+                                 != item.start(1) or not line.strip()):
+                    break
+                pair = docs_check.PAIR.match(
+                    inside if one == at else line.strip())
+                if pair:
+                    held[pair.group(1)] = docs_check.scalar(pair.group(2))
+                    where = one if pair.group(1) == "state" else where
+            if plan.whole(held.get("id"), -1) == number and where:
+                line = docs_check.uncomment(lines[where]).rstrip()
+                lines[where] = rewritten(lines[where], line[:line.index(
+                    "state:")] + f"state: {state}")
+                break
+            continue
         if inside[:1] != "{" or inside[-1:] != "}":
             continue
         parts = docs_check.split(inside[1:-1], ",")

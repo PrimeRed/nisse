@@ -83,10 +83,11 @@ Nothing is written until the owner has said yes to it. First:
   owner has seen what they are.
 - Change what the chosen level does not: at Adopt, the body of any
   doc, the code, the tests, `CLAUDE.md`, the project's own rules and
-  gates. Of its CI, Adopt adds two steps and has the checkout fetch
-  the whole history, and no more. Where the kit's check finds fault
-  with the project's own text, that is the owner's to decide, as
-  [`adopt.md`](adopt.md) says.
+  gates, but for the smallest change a gate needs to leave the
+  nisse's files alone, asked first (D43). Of its CI, Adopt adds two
+  steps and has the checkout fetch the whole history, and no more.
+  Where the kit's check finds fault with the project's own text,
+  that is the owner's to decide, as [`adopt.md`](adopt.md) says.
 - Work around a check: when `tools/nisse/nisse check` fails, mend
   what is yours, or ask the owner.
 - Merge by any road but `tools/nisse/nisse land <pr> --setup`.

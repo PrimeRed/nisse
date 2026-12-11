@@ -63,7 +63,8 @@ SLICE = {
 SHAPE = ("Front matter is lines of `name: value` between two lines of "
          "`---`. A list is `[a, b]`, and each slice is a line under "
          "`slices:`, as `  - {id: 1, kind: build, title: \"what it lands\", "
-         "size: S, state: todo}`")
+         "size: S, state: todo}`. A list may also take one `  - item` to "
+         "a line, and a slice one field to a line")
 STATE_RULE = ("A module is `built` when every slice has landed, and "
               "`building` once a build slice has. Before that it is `stub`, "
               "`designed` or `approved`, and no longer `stub` once a design "
@@ -89,6 +90,9 @@ LINK = re.compile(r"\[[^\]]*\]\(\s*(?:<([^>\n]*)>|([^)\s]+))[^)]*\)")
 SLOT = re.compile(r"\bTODO\b|(?i:\b(?:TBD|FIXME|XXX)\b)")
 ENTRY = re.compile(r"([a-z_]+):(?:\s+(.*))?$")
 ITEM = re.compile(r"\s+-\s+(.*)$")
+# A `key: value` of a map written one pair to a line: a slice's
+# field, as `title: "add"`, or a cap, as `docs/PLAN.md: 12 KB`.
+PAIR = re.compile(r"([^\s:#\[\]{},\"]+):\s+(\S.*)$")
 NUMBER = re.compile(r"[0-9]{1,9}")      # What int() reads, and no more.
 BY_HAND = re.compile(r"(?i)(?:^|[.;:]\s+)(?:to try )?by hand\.?\s*$")
 
@@ -168,22 +172,48 @@ def read(text):
     if lines[0] != "---" or "---" not in lines[1:]:
         return None, text, ["it has no front matter"]
     end = lines.index("---", 1)
-    fields, problems, items = {}, [], None
+    fields, problems, items, name = {}, [], None, None
+    # The map the next indented `key: value` belongs to, and how far
+    # its lines must be indented.
+    held, indent = None, 0
     for number, line in enumerate(lines[1:end], 2):
         line = uncomment(line).rstrip()
         entry, item = ENTRY.match(line), ITEM.match(line)
+        pair, margin = PAIR.match(line.strip()), len(line) - len(line.lstrip())
         try:
             if not line:
                 continue
             if entry and entry.group(1) in fields:
                 problems.append(f"line {number} gives `{entry.group(1)}` "
                                 "a second time")
+                held = None
             elif entry and not entry.group(2):
-                fields[entry.group(1)] = items = []
+                name = entry.group(1)
+                fields[name] = items = []
+                held = None
             elif entry:
                 fields[entry.group(1)], items = value(entry.group(2)), None
-            elif item and items is not None:
-                items.append(value(item.group(1)))
+                held = None
+            elif item and items is not None and not isinstance(
+                    fields[name], dict):
+                inside = item.group(1)
+                one = PAIR.match(inside)
+                if one and inside[:1] not in "[{":
+                    # A map written one pair to a line, as a slice may be.
+                    held, indent = {}, item.start(1)
+                    held[one.group(1)] = value(one.group(2))
+                    items.append(held)
+                else:
+                    items.append(value(inside))
+                    held = None
+            elif pair and margin and items == [] and fields[name] == []:
+                # `limits:` with a cap to a line under it.
+                fields[name] = held = {}
+                indent, items = margin, None
+                held[pair.group(1)] = value(pair.group(2))
+            elif pair and held is not None and margin == indent \
+                    and pair.group(1) not in held:
+                held[pair.group(1)] = value(pair.group(2))
             else:
                 raise ValueError(line)
         except ValueError:
@@ -597,8 +627,11 @@ class Check:
                      "instead")
 
     def questions(self, fail, state, text):
+        # In a project's own format, what stands above the first
+        # question in the nisse's shape is the project's own record,
+        # kept as it was written. Only the questions below it are read.
         lead, *questions = re.split(r"^### +", text, flags=re.M)
-        if not questions and not lead.startswith(
+        if not questions and not self.own_sections and not lead.startswith(
                 ("None", "Not designed yet.")):
             fail("its Open questions section holds text that is not a "
                  "question", QUESTION)

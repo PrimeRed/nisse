@@ -363,6 +363,38 @@ class ModuleDocs(OnTheFixture):
             {"id": "1", "title": 'a, b: "c" # d'}]})
         self.assertEqual((body, problems), ("# x", []))
 
+    def test_a_slice_and_a_cap_may_take_a_line_to_each_field(self):
+        # For a project that holds its lines to a width of its own.
+        fields, _, problems = docs_check.read(
+            "---\nfiles:\n  - tally/commands.py\nlimits:\n"
+            "  module: 30 KB\n  docs/PLAN.md: 12 KB\nslices:\n"
+            '  - id: 1   # The first.\n    title: "add: and show"\n'
+            "    state: todo\n  - {id: 2, title: b}\n---\n")
+        self.assertEqual(problems, [])
+        self.assertEqual(fields, {
+            "files": ["tally/commands.py"],
+            "limits": {"module": "30 KB", "docs/PLAN.md": "12 KB"},
+            "slices": [{"id": "1", "title": "add: and show",
+                        "state": "todo"}, {"id": "2", "title": "b"}]})
+        self.edit("docs/modules/commands.md",
+                  '  - {id: 1, kind: build, title: "add and show", size: S, '
+                  'state: todo}\n',
+                  "  - id: 1\n    kind: build\n    title: add and show\n"
+                  "    size: S\n    state: todo\n")
+        self.assertEqual(self.failures(), [])
+        for old, new in [("    size: S\n", "      size: S\n"),
+                         ("    size: S\n", "    size: S\n    size: M\n")]:
+            with self.subTest(new):
+                text = (self.root / "docs/modules/commands.md").read_text(
+                    encoding="utf-8")
+                self.edit("docs/modules/commands.md", old, new)
+                found = [one for one in self.failures()
+                         if "cannot be read: `size: " in one.rule]
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("one field to a line", found[0].fix)
+                (self.root / "docs/modules/commands.md").write_text(
+                    text, encoding="utf-8")
+
 
 class Ownership(OnTheFixture):
     """2. A branch may change only the files of approved modules."""
@@ -906,6 +938,31 @@ class OwnFormat(OnTheFixture):
         self.edit("modules/store.md", "state: built", "state: finished")
         self.assert_teaches(self.failures(), "modules/store.md",
                             "its `state` is `finished`", "")
+
+    def test_its_own_record_of_questions_stands_above_the_nisses(self):
+        # An adopted project keeps the questions it answered in its own
+        # way. Only those in the nisse's shape below them are read.
+        record = ("Two, answered by the owner.\n\n"
+                  "1. Should a count below zero be shown?\n"
+                  "   a. No (recommended): a list of minus numbers is noise."
+                  "\n   b. Yes.\n   Decided: a (the owner, 2 December "
+                  "2026).\n")
+        self.edit("docs/modules/commands.md",
+                  "## 7. Open questions\n\nNone.",
+                  "## 7. Open questions\n\n" + record)
+        self.assert_teaches(self.failures(), "docs/modules/commands.md",
+                            "holds text that is not a question",
+                            "### <the question>")
+        self.setting("sections:\n  - Purpose\n  - Behaviour\n"
+                     "  - Interface\n  - Acceptance\n  - Decisions\n"
+                     "  - Map\n  - Open questions\n  - Built")
+        self.assertEqual(self.failures(), [])
+        self.edit("docs/modules/commands.md", record,
+                  record + "\n" + QUESTION.replace(" (recommended)", ""))
+        self.assert_teaches(
+            self.failures(), "docs/modules/commands.md",
+            "\"Should a count below zero be shown?\" lacks the recommended "
+            "answer first", "- <the recommended answer> (recommended)")
 
     def test_a_setting_it_cannot_read_fails(self):
         for line, rule, fix in [

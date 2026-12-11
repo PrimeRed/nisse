@@ -627,10 +627,32 @@ class Index(Installed):
         self.nisse("index")
         text = self.read()
         self.assertIn("- `commands`: slice 1 was deferred. It holds back "
-                      "`first-count`, `history`.\n", text)
+                      "`first-count`,\n  `history`.\n", text)
         self.assertIn("| `store` | 0 of 2, 1 deferred |", text)
         self.assertIn("\n## Now\n\nNothing is ready. `tools/nisse/nisse "
-                      "status` says what each module waits for.\n", text)
+                      "status` says what each module waits\nfor.\n", text)
+
+    def test_its_prose_is_wrapped_as_the_docs_are(self):
+        # A project may hold its docs to a width of its own, and the
+        # index is one of its docs. Only the tables run long.
+        self.edit("docs/modules/commands.md", '"add and show"',
+                  '"add, and show what has been counted so far, name by '
+                  'name"')
+        self.edit("docs/modules/commands.md", '"remove and reset"',
+                  '"remove a count, and reset the whole tally to nothing"')
+        self.nisse("index")
+        text = self.read()
+        self.assertIn("\n## Now\n\n`commands` 1: add, and show what has "
+                      "been counted so far, name by name\n(build, S).\n",
+                      text)
+        self.assertIn("\n## Next\n\n`commands` 2: remove a count, and "
+                      "reset the whole tally to nothing\n(build, S), once "
+                      "that has landed.\n", text)
+        self.park("history")
+        self.nisse("index")
+        for line in self.read().split("\n"):
+            if not line.startswith("|"):
+                self.assertLessEqual(len(line), 72, line)
 
     def test_a_module_to_be_looked_over_says_so(self):
         self.edit("docs/modules/commands.md", "review: false", "review: true")

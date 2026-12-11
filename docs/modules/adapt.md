@@ -17,6 +17,7 @@ slices:
   - {id: 3, kind: build, title: "align: the rubric as tap questions, one change at a time", size: M, state: todo, phase: 5}
   - {id: 4, kind: build, title: "convert: a verified map, zones and pin tests", size: M, state: todo, phase: 5}
   - {id: 5, kind: build, title: "re-plan, and upgrading the kit", size: S, state: todo, phase: 5}
+  - {id: 6, kind: build, title: "adopt as antikron is: its width, its record of questions, the old nisse's settings", size: M, state: landed}
 ---
 
 # adapt: the skill that brings what exists into line
@@ -189,8 +190,10 @@ before it is packed, the skill takes the kit from `kit/`.
 ## 4. Acceptance
 
 1. On antikron, Adopt SHALL change only the kit's paths, module-doc
-   front matter, CI, `docs/NISSE.md` and the index the kit writes,
-   and a run SHALL then build one module.
+   front matter, CI, `docs/NISSE.md`, the index the kit writes, the
+   old nisse's settings, moved whole to the shelf, and the smallest
+   change to a check of antikron's that refuses those files (D43),
+   each asked first, and a run SHALL then build one module.
 2. On a copy of antikron, Align SHALL list the issues above with
    figures and SHALL change no file before a yes.
 3. WHEN material is shelved, the file in `docs/sources/` SHALL be
@@ -216,6 +219,8 @@ before it is packed, the skill takes the kit from `kit/`.
 | Every change asked first, with its reason | The owner's rule for antikron (D5), and right for any project that already works | A list of changes approved as a batch |
 | The kit travels inside the skill as one archive | A single file keeps the kit's `.claude/` folder and the launcher's leave to run, whatever an upload does with folders whose names start with a dot. It also keeps the helper's `SKILL.md` from reading as a second skill of the upload | The kit's folder copied into the skill as it is; the kit taken from this repository at each adoption, which would change the Interface |
 | A fault the docs check finds in the project's own text is the owner's, mended in a pull request of its own before the adoption | Adopt changes nothing but what it names (acceptance 1), and every change is the owner's to allow (D5) | Mending it inside the adoption; a setting that switches the rule off |
+| The kit fits a project's own rules, where they are sound, rather than the project fitting the kit's | Antikron's first adoption stopped on three: its width of 72 characters, its own record of answered questions, and the old nisse's settings in the kit's file. Changing its rules would have cost a day by hand and every later design. The owner chose that the nisse fit antikron (11 December 2026) | Changing antikron's rules first; leaving antikron for Align |
+| Where nothing in the kit can meet a check of the project's, the check is changed as little as will leave the nisse's files alone, asked first | Antikron's gate on where each file sits is a list of places, and its gate on repeated lines reads its tools folder: the kit's files fail both wherever they are. The owner decided D43 | Adopt stopping there; the kit rewritten to suit one project |
 
 ## 6. Map
 
@@ -276,3 +281,47 @@ None.
     archive, and each module doc gains one hunk above its first line.
 
   Sized M: about 390 lines of skill and 520 of tests.
+- **Slice 6, 11 December 2026.** What antikron's first adoption
+  asked for. That conversation looked, found three of antikron's own
+  rules in the kit's way, and stopped before any change, as it
+  should. The build settled:
+  - A width. Antikron's docs check counts every line outside a
+    fence, a heading or a table, front matter too, and holds it to
+    72 characters. A slice on one line leaves a title 13 of them, so
+    a slice may now be written one field to a line, `limits` one cap
+    to a line, and a list one item to a line. The kit reads all
+    three, and `nisse finish` keeps a slice's shape when it lands.
+    The index, the one text the kit wrote unwrapped, is wrapped at
+    72 like the rest.
+  - A record of questions. Antikron writes its questions as a
+    numbered list with lettered answers and a `Decided:` line, near
+    the kit's shape but not it, and every one there is answered. In
+    a project's own format the check now leaves such a record above
+    the first question in the kit's shape, and reads only those.
+    New questions take the kit's shape, below the record.
+  - The old nisse's settings. Antikron's `docs/NISSE.md` holds the
+    settings of the skill this one replaces, which is gone from the
+    owner's account. Adopt takes the project's commands from them,
+    moves them whole to `docs/sources/old-nisse-settings.md`, and
+    asks the owner first; what `CLAUDE.md` still says of the old
+    nisse is told to the owner, and left as it is.
+  - Two more of antikron's gates refuse the nisse's files, and only
+    its full check runs them, which the first try did not: the one
+    on where each file sits, a list of places that holds neither the
+    kit's folders nor the shelf, and the one on repeated lines, which
+    reads its tools folder. Nothing in the kit can meet them, so
+    Adopt now runs the project's full check over a scratch copy
+    before it asks, and proposes the smallest change to each such
+    check, one question each (D43). An earlier build of slice 1 had
+    found them and the owner had decided D43 then; that build never
+    reached main.
+  - Tried on a scratch copy of antikron, with this slice's kit, a
+    header on each of its sixteen module docs a field to a line, and
+    its old settings on the shelf: the kit's check passes, and so do
+    antikron's gates on its docs and its style. Its gate on where
+    files sit refuses 26 files, the kit's, those in `.claude/` and
+    the shelf's, and its gate on repeated lines 8 places in the kit.
+  - [`test_adapt.py`](../../tests/test_adapt.py) adopts a project
+    with all three, and holds every line the adoption writes to 72.
+
+  affects: doc-model, toolkit

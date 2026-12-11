@@ -84,7 +84,10 @@ somewhere else, anything too extensive to fit a module doc.
 
 Front matter, read by the scripts. It is a small fixed subset of
 YAML, so the kit can read it with no library. Any value may stand in
-double quotes, as a slice's title does:
+double quotes, as a slice's title does. Where a project holds its
+lines to a width, a list may be written one `- item` to a line, a
+slice one field to a line under `- id: 1`, and `limits` one cap to
+a line:
 
 ```yaml
 module: alarm
@@ -230,7 +233,15 @@ report says what is held and by what.
   order, in place of the eight), `limits` (a cap by path, or for
   `module` and `must-read`, as `{module: 40 KB, CLAUDE.md: 300
   lines}`) and `module_docs` (the folder its module docs live in.
-  A `README.md` there is not a module doc).
+  A `README.md` there is not a module doc). In a project's own
+  format, an Open questions section may begin with the project's own
+  record of questions, in its own words, which the check leaves as
+  it is: only questions in the shape above, below that record, are
+  read.
+- What the kit writes into a project's docs, the index among them,
+  is wrapped at 72 characters, so that a project's own rule on width
+  holds. A slice written one field to a line keeps that shape when
+  it lands.
 - `nisse check` and `nisse index` (see [`toolkit`](toolkit.md)).
 
 ## 4. Acceptance

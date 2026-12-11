@@ -11,6 +11,7 @@ import hashlib
 import os
 import posixpath
 import re
+import textwrap
 from collections import namedtuple
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -19,6 +20,7 @@ import docs_check
 
 DESIGNED = ["designed", "approved", "building", "built"]
 SHELF = "docs/sources"
+WIDTH = 72      # The width the index's prose is wrapped to.
 SETTINGS, QUEUE = "docs/NISSE.md", "docs/QUEUE.md"
 # A defect line of the queue names its module first.
 DEFECT = r"([^\s:]+): \S"
@@ -471,6 +473,14 @@ def shelf(root, plan):
     return found
 
 
+def wrapped(text, first="", rest=""):
+    """A line of the index's prose, wrapped as the docs are, so that it
+    holds to a project's own rule on width."""
+    return textwrap.wrap(text, WIDTH, initial_indent=first,
+                         subsequent_indent=rest, break_long_words=False,
+                         break_on_hyphens=False)
+
+
 def index(root):
     """The text of docs/INDEX.md, as the module docs and the shelf give it."""
     root = Path(root)
@@ -504,22 +514,23 @@ def index(root):
             + ", ".join(f"`{cell(name)}`" for name in module.depends)
             + f" | {slices} |")
     if plan.now:
-        now = [line(plan.now) + "."]
-        after = [line(plan.next) + ", once that has landed."
-                 if plan.next else "Nothing more is ready after that."]
+        now = wrapped(line(plan.now) + ".")
+        after = wrapped(line(plan.next) + ", once that has landed."
+                        if plan.next else "Nothing more is ready after that.")
     elif plan.phase is None:
         now, after = ["Nothing: every slice has landed."], ["Nothing."]
     else:
-        now = ["Nothing is ready. `tools/nisse/nisse status` says what each "
-               "module waits for."]
+        now = wrapped("Nothing is ready. `tools/nisse/nisse status` says "
+                      "what each module waits for.")
         after = ["Nothing."]
     lines += ["", "## Now", "", *now, "", "## Next", "", *after, "",
               "## Parked", ""]
     held = plan.held()
     for name, what, holds in held:
         back = ", ".join(f"`{clean(other)}`" for other in holds)
-        lines.append(f"- `{clean(name)}`: {clean('; '.join(what))}."
-                     + (f" It holds back {back}." if holds else ""))
+        lines += wrapped(f"`{clean(name)}`: {clean('; '.join(what))}."
+                         + (f" It holds back {back}." if holds else ""),
+                         "- ", "  ")
     lines += ["None."] * (not held) + ["", "## The shelf", ""]
     files = shelf(root, plan)
     if files:

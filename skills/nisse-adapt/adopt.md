@@ -2,7 +2,9 @@
 
 The smallest step that lets a keeper run a project that already has
 a structure of its own. The project keeps its rules, its gates, its
-reading order and its way of handing work over. If its instructions
+reading order and its way of handing work over. A gate changes only
+where it refuses the nisse's own files, and only so far as to leave
+them alone (D43). If its instructions
 say "read these four documents first", its helpers do, and what that
 costs shows in the figures of its runs.
 
@@ -12,8 +14,10 @@ costs shows in the figures of its runs.
   `docs/INDEX.md` and two steps in CI, landed with
   `tools/nisse/nisse land <pr> --setup`, and its checks are green.
 - `tools/nisse/nisse status` names what comes next.
-- Every other file is as it was. Each module doc is its old self,
-  byte for byte, with a header above its first line.
+- Every other file is as it was, but the old nisse's settings, which
+  are on the shelf byte for byte, and a check of the project's that
+  now leaves the nisse's files alone. Each module doc is its old
+  self, byte for byte, with a header above its first line.
 - The owner has the GitHub settings below, and has said done or
   later to each.
 
@@ -24,8 +28,10 @@ costs shows in the figures of its runs.
 | the kit: `tools/nisse/`, and in `.claude/` the helper's skill, the reviewer, and the hooks and permissions of `settings.json` | the command that decides, gates and measures; and what a helper's session loads from the clone |
 | a header on each module doc | the scripts choose the next slice from it, and read nothing else |
 | `docs/NISSE.md` | the project's name, its commands and publish steps, and its own format, which the docs check then holds it to in place of the nisse's |
+| the old nisse's settings, where `docs/NISSE.md` holds them, moved whole to `docs/sources/old-nisse-settings.md` | the kit needs the name. The old skill is gone from the owner's account, and its rules, left where the settings are read, would contradict the kit's. On the shelf nothing of them is lost |
 | `docs/INDEX.md` | the table of modules, written by `tools/nisse/nisse index` and never by hand |
 | two steps in CI | the gate lands only a commit on which both passed |
+| the smallest change to a check of the project's that refuses the nisse's files | some of a project's rules are made for its own code and docs, and nothing in the kit can meet them: a list of the places a file may be, a rule against repeated lines. The check leaves the kit, the headers, `docs/NISSE.md`, the index and the shelf alone, and judges everything else as before (D43) |
 
 Tell the owner too what the kit changes for every conversation in
 the project: each begins with the nisse's status, and runs the
@@ -45,7 +51,8 @@ the adoption.
   issue, so no run could open.
 - A path the adoption writes is the project's own already:
   `docs/NISSE.md`, `docs/INDEX.md`, `.claude/skills/nisse-helper/`,
-  `.claude/agents/nisse-reviewer.md`.
+  `.claude/agents/nisse-reviewer.md`. The old nisse's settings in
+  `docs/NISSE.md` are no such stop: they go to the shelf, as below.
 - A module doc has a header of its own: its first line is `---`.
 - The module docs' folder holds a `.md` file that is no module doc.
   Every one there but `README.md` is read as one.
@@ -56,6 +63,30 @@ the adoption.
   `gh api repos/<owner>/<repo>/commits/main/check-runs` gives them.
   The adoption's would be too.
 
+## The project's own checks
+
+Before asking anything, put the kit, the headers and the settings
+over a scratch copy of the project, outside its checkout, and run
+its full check, what its CI runs, as far as it runs without a
+device. Its quick check is not enough: a project's gate on where its
+files sit, or on repeated lines, may run only in the full one. Note
+each check that refuses a file of the nisse's, and why.
+
+- Where the nisse can meet the rule, it does. A width is met by
+  writing the headers and the settings to it, as below.
+- Where it cannot, propose the smallest change to that check that
+  has it leave the nisse's files alone and judge everything else as
+  before: the kit's folders and the shelf added to a list of
+  places, the kit's folder left out of a rule on repeated code.
+  Where the project's rules say such a change is recorded, in a
+  decision or a doc of its own, the record goes with it, in the
+  same commit.
+- Never change a check so that anything but the nisse's files
+  passes it.
+
+Each such change is its own question, with what the check refuses
+and the change, and a no ends the adoption, as a no to the kit does.
+
 ## The header
 
 Above the doc's first line, between two lines of `---`. The values
@@ -64,20 +95,26 @@ What they do not make plain is a guess, and is asked.
 
 ```yaml
 module: alarm            # the file's name, without .md
-state: building          # stub, designed, approved, building, built, parked
+state: building          # stub, designed, approved, building, built
 approved: 2026-12-11     # for approved, building and built
 kind: app                # the project's own word for this kind of part
 phase: 2                 # its phase in the project's plan
 order: 3                 # its place within the phase
-depends: [time, sound]   # the modules it builds on, by their docs' names
-files: [src/alarm/**, tests/alarm/**]
+depends: [time, sound]   # the modules it builds on
+files:
+  - src/alarm/**
+  - tests/alarm/**
 sources: []
 connectors: []
 done_check: make test-alarm
 review: false
 slices:
-  - {id: 1, kind: build, title: "built before the nisse", size: M, state: landed}
-  - {id: 2, kind: build, title: "snooze and the hourly chime", size: S, state: todo}
+  - {id: 1, kind: build, title: "before", size: M, state: landed}
+  - id: 2
+    kind: build
+    title: "snooze and the hourly chime"
+    size: S
+    state: todo
 ```
 
 - **state** is where the part stands by the project's own record:
@@ -103,6 +140,13 @@ slices:
   recommending the project's quick check. `trial:<name>` only where
   nothing a machine runs can prove it. Later only a design slice of
   the module may change it, so ask where it is not plain.
+- **Width.** Where the project's rules or its checks hold a line of
+  its docs to a width, every line the adoption writes keeps to it,
+  comments too. A list may take one `- item` to a line, a slice one
+  field to a line, and `limits` one cap to a line, as `files` and
+  slice 2 above: the kit reads them so, and keeps a slice's shape
+  when it lands. What the kit writes later, the index among it, is
+  wrapped at 72 characters.
 - **slices** are what one helper lands, one pull request each, ids
   counting up from 1. The work done before the adoption is one
   `landed` build slice, as above. The work still to do is the
@@ -154,6 +198,15 @@ Who the owner shows a change worth a coder's look, or "Nobody yet."
   order: a number before the title, as `## 4. Acceptance`, is no
   part of it. **extra_sections** are those only some docs have. Any
   other heading fails.
+- **The old nisse's settings**, where `docs/NISSE.md` holds them:
+  the settings of the skill this one replaces, with no front matter,
+  naming a keeper and its helpers. Take from them what they say of
+  the project, its commands, its checks and where its builds are
+  published. Then `git mv` them whole to
+  `docs/sources/old-nisse-settings.md`, and the new settings take the
+  name. Their rules for keepers and helpers stay on the shelf. A link
+  into one of their sections would lead nowhere: find any, and ask
+  the owner.
 - **limits** set a cap where a doc is over the nisse's own: a module
   doc 24 KB, `CLAUDE.md` 200 lines, the must-read 40 KB, which is
   `CLAUDE.md`, `docs/RULES.md` and the largest module doc together,
@@ -175,7 +228,11 @@ check holds each one's text to these, and no header can meet them:
   one by that name: numbered lines, each naming its check after
   `Proved by`, or ending with the sentence "By hand.";
 - an `Open questions` section: questions in the kit's tap shape, or
-  "None.".
+  "None.". A project in a format of its own, which `sections` makes
+  it, may keep above them its own record of questions as it wrote
+  them, and the check leaves that alone. A question there still open
+  is one no script sees: ask it now, as a design that waits on the
+  owner is asked.
 
 Mend none of it inside the adoption. Put each to the owner: a small
 pull request of its own, before the adoption, which the owner merges
@@ -213,9 +270,16 @@ change above with its reason and how many files it touches; the
 headers as a short table (module, state, phase, done-check, slices
 to do); and each value that was a guess. Then ask, four questions at
 a time: the name; the kit; the headers; `docs/NISSE.md` with its
-caps; the steps in CI; then the guesses. A no to the kit, the
-headers, the settings or the steps ends the adoption, since a keeper
-needs all four: say so, and that everything is left as it was.
+caps, and the old nisse's settings to the shelf where there are
+some; the steps in CI; each change to a check of the project's; then
+the guesses. A no to the kit, the headers, the settings, the steps
+or a change to a check ends the adoption, since a keeper needs them
+all: say so, and that everything is left as it was.
+
+Say too what the project's own instructions, `CLAUDE.md` above all,
+still say of the old nisse. The adoption changes none of it, and
+every helper reads it: it is the owner's to change, by hand or with
+Align.
 
 ## Making the changes
 
@@ -231,14 +295,19 @@ your own; never on one under `nisse/`, which is a slice's.
    project's stays, and the kit's hooks and permissions are added.
    Then `tools/nisse/nisse manifest` writes the kit's checksums again,
    the merged file among them.
-2. The headers, `docs/NISSE.md` and the steps in CI.
+2. The old nisse's settings to the shelf, where there are some; the
+   headers, `docs/NISSE.md`, the steps in CI, and each change to a
+   check of the project's that the owner said yes to.
 3. `tools/nisse/nisse index`, then `tools/nisse/nisse check` until
    it passes. Mend only what is yours: the headers and the settings.
 4. Prove that nothing else changed. With every file added
    (`git add -A`), `git diff --cached --stat origin/main` names only
    the paths above, and `git diff --cached -U0 origin/main` gives
    each module doc one hunk, `@@ -0,0 +1,<n> @@`: lines added above
-   its first, none taken away.
+   its first, none taken away. Where the old nisse's settings moved,
+   `git diff --cached -C --name-status origin/main` gives
+   `C100 docs/NISSE.md docs/sources/old-nisse-settings.md`: the old
+   file whole, on the shelf.
 
 ## Landing
 
@@ -287,6 +356,7 @@ back when the owner says done.
 Tell the owner in a few lines: what changed, that nothing else did,
 and what the adoption leaves for later, each a question for Align
 once runs have given figures: a section the kit needs and the docs
-lack, a cap over the nisse's, the size of the must-read. A run
+lack, a cap over the nisse's, the size of the must-read, and what
+the project's own instructions still say of the old nisse. A run
 begins when the owner says "assign a nisse" in a conversation with
 the project.

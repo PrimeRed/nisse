@@ -1967,6 +1967,20 @@ class Words(unittest.TestCase):
                 "state: approved\r\n", "state: approved\r\napproved: "
                 "2026-12-09\r\n"))
 
+    def test_a_slice_written_a_field_to_a_line_keeps_its_shape(self):
+        doc = DOC.replace(
+            '  - {id: 2, kind: build, title: "ring", size: S, state: todo}'
+            "  # Next.\n", "  - id: 2   # Next.\n    kind: build\n"
+            '    title: "ring: once"\n    state: todo\n    size: S\n')
+        self.assertEqual(finish.landed(doc, 2), doc.replace(
+            "    state: todo\n", "    state: landed\n"))
+        self.assertEqual(finish.landed(doc, 12), doc.replace(
+            "state: todo , size: S }", "state: landed, size: S }"))
+        self.assertEqual(finish.landed(doc, 3), doc)
+        windows = doc.replace("\n", "\r\n")
+        self.assertEqual(finish.landed(windows, 2), windows.replace(
+            "    state: todo\r\n", "    state: landed\r\n"))
+
     def test_a_field_is_set_where_it_stands_or_put_under_the_state(self):
         self.assertEqual(finish.field(DOC, "state", "building"), DOC.replace(
             "state: approved", "state: building"))

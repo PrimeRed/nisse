@@ -13,7 +13,7 @@ again.
 | [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 7 of 8 |
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 2 of 3 |
 | [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 4 of 5 |
-| [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 1 of 5 |
+| [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 2 of 6 |
 | [`start`](modules/start.md) | skill | approved | 4 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 3 |
 
 ## Now
@@ -22,7 +22,8 @@ again.
 
 ## Next
 
-`trials` 5: antikron adopted: the Phase 3 trial (build, S), once that has landed.
+`trials` 5: antikron adopted: the Phase 3 trial (build, S), once that
+has landed.
 
 ## Parked
 

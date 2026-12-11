@@ -8,14 +8,17 @@ written up in `trials/phase-2.md`, met the phase's line, and the
 keeper's skill is on the owner's account.
 
 **The one next step:** Phase 3, its fourth step: `trials` 5,
-antikron adopted, the Phase 3 trial. The owner has uploaded both
-skills again, the keeper's and `nisse-adapt` with its kit, and on
-11 December 2026 they matched this repository byte for byte. Next
-the owner opens a conversation on antikron and says "adopt the
-nisse here", and the skill asks each change first (D5). Then a run
-builds one module, whose cost is set beside the old nisse's rounds.
-When the slice has landed, replace this line with the next slice in
-the order given in §7.
+antikron adopted, the Phase 3 trial. The first try stopped before
+any change on three of antikron's own rules, and `adapt` 6 made the
+nisse fit them, as the owner chose. Two more of its checks need the
+smallest change, asked first (D43). First the owner uploads
+`nisse-adapt` again, packed with the kit as its doc's Interface
+says; the keeper's skill on the account is already this
+repository's. Then the owner opens a new conversation on antikron
+and says "adopt the nisse here", and the skill asks each change
+first (D5). Then a run builds one module, whose cost is set beside
+the old nisse's rounds. When the slice has landed, replace this line
+with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner
@@ -218,7 +221,7 @@ module's doc.
 | 0. Spikes | the platform checks in [`trials`](modules/trials.md), on the throwaway repository the owner created | thirteen have a yes or no and S13 has had its small try; any no has changed the design. S4, S8 and the full S13 are answered later (see trials) |
 | 1. The core | `doc-model`, and the part of `toolkit` that one landing needs (its slices 1 to 4), with unit tests and this repository's CI | every Phase 1 subcommand passes its tests on the fixture, and the walkthrough runs them in sequence, with no model involved |
 | 2. A thin slice end to end | first the helper's skill and the keeper's wake, until one slice lands unattended (D30); then the rest of `toolkit`, the hooks and the rest of the `keeper`; last, a first install of the skills on the owner's account (D31) | first, on the fixture: one slice lands with no owner input after "Go". Then, on the fixture: three slices land unattended; a forced red is fixed; a helper ended from outside is recovered; a second keeper takes over |
-| 3. Antikron, adopted | what the Phase 2 trial asked for first, then `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes; a run builds one module; its cost per module is set beside the old figures |
+| 3. Antikron, adopted | what the Phase 2 trial asked for first, then `adapt` (adopt only), with the owner asked first | antikron gains the kit and nothing else changes but what its own checks need to leave the nisse's files alone (D43); a run builds one module; its cost per module is set beside the old figures |
 | 4. Start | `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
 | 6. Roll-out | the one-skill and three-skill packagings tested against each other; the final packaging and install on the owner's account (the old skill was removed on 8 December 2026) | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
@@ -229,8 +232,9 @@ The first slices, in order. Phase 1: `doc-model` 1, `trials` 2,
 `keeper` 2 and 3, `trials` 4 (the trial). The two guards of D38 are
 in place before Phase 3 begins: the keeper's with `toolkit` 5, the
 rule on main at the Phase 2 trial. Phase 3: `toolkit` 8 and `keeper`
-5, which the Phase 2 trial asked for, then `adapt` 1 and `trials` 5
-(antikron adopted).
+5, which the Phase 2 trial asked for, then `adapt` 1, `adapt` 6
+(what antikron's first adoption asked for) and `trials` 5 (antikron
+adopted).
 
 The nisse's own build follows D21 through its trials: each phase's
 trial uses what that phase built the way a run would, so it is that
@@ -294,6 +298,7 @@ Dated 7 December 2026 unless a row gives another date.
 | D40 | A look over a module may add build slices to its own module, for work another module's design needs of it. Each waits for the owner where it changes what a person types or sees, as any choice does. Built before antikron (10 December 2026) |
 | D41 | The first check-in under a new helper is 15 minutes after it starts, and the later ones 50. A slice takes minutes, and a lost event or a dead helper was waited on for up to 50 (10 December 2026) |
 | D42 | The analyst is shown each ceiling beside the run's medians, so that a ceiling every slice crosses reads as the ceiling's fault. In the Phase 2 trial it named each slice's own reason and missed a ceiling set low on purpose (10 December 2026) |
+| D43 | Where a project's own checks refuse the nisse's files (the kit, the headers, `docs/NISSE.md`, the index and the shelf), adopt makes the smallest change that has them leave those alone and judge everything else as before, each change asked of the owner first. Antikron's checks on where each file sits and on repeated lines refuse the kit, and nothing in the kit can meet them (11 December 2026) |
 
 ## 9. Risks
 
@@ -310,7 +315,7 @@ Dated 7 December 2026 unless a row gives another date.
 | The skills are needed on real projects before packaging | S15 finds how a skill reaches the account; a first install is made at the end of Phase 2 (D31) |
 | The owner does not know a run has ended | one notification at the close of a run (D29) |
 | Review on every slice costs more than it catches | every slice's table shows what its review cost and found, so the owner can revisit D9 on figures |
-| Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, each asked first; the project's own rules stay in force |
+| Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, and what the project's own checks need to leave the nisse's files alone, each asked first; the project's own rules stay in force (D43) |
 | A keeper conversation is more than the job needs | S13 tried a scheduled task in its place. One made by a session cannot push or start sessions, so the keeper stays. A task the owner makes by hand was not tried, and can be if the keeper proves costly |
 | Every session starts at about 83 k tokens, whatever the kit does (F21) | measured on every slice; the owner can switch off connectors and account skills that no project needs, which lightens every session |
 | Every module passes alone and the product still does not work | each phase ends with a walkthrough module (D21), and the return report shows screenshots (D20) |

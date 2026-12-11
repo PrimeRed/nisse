@@ -24,6 +24,7 @@ import test_hooks as helper  # noqa: E402
 import test_keeper as keeper  # noqa: E402
 import test_toolkit as base  # noqa: E402
 import docs_check  # noqa: E402
+import finish  # noqa: E402
 import kit  # noqa: E402
 import land  # noqa: E402
 import repo  # noqa: E402
@@ -244,7 +245,37 @@ class Adopt(unittest.TestCase):
 # A project that exists, in a format of its own: its module docs live
 # in design/, with sections of their own, one larger than the nisse's
 # cap, beside an index of its own. It has CI, a skill and settings of
-# its own under .claude/, and a CLAUDE.md longer than the nisse's.
+# its own under .claude/, and a CLAUDE.md longer than the nisse's. The
+# old nisse ran it, and left its settings in docs/NISSE.md. Its built
+# module keeps a record of the questions the owner answered, in its own
+# words, and every line of its docs is 72 characters at most.
+OLD_SETTINGS = """# The nisse
+
+This project's settings for the night's work while the owner is away
+(the skill `nisse`, saved on the owner's account).
+
+**Nisse:** off.
+
+## Who starts whom
+
+| What | Value |
+|---|---|
+| Keeper | Reckoner |
+| Helper prompt | "You are a nisse helper. Continue." |
+
+## The checks
+
+`python3 -m unittest discover`, then send the keeper one line.
+"""
+RECORD = """## 4. Open questions
+
+One, answered by the owner.
+
+1. Should an entry below zero be kept?
+   a. Yes (recommended): a refund is an entry too.
+   b. No: the book holds only what was spent.
+   Decided: a (the owner, 1 December 2026).
+"""
 LEDGER = {
     "CLAUDE.md": "# Ledger\n\n" + "".join(
         f"- Rule {number}: keep the books balanced.\n"
@@ -255,7 +286,7 @@ LEDGER = {
                          "Keep each entry.\n\n## 2. Design\n\n"
                          + "An entry is a line of the book.\n" * 1000
                          + "\nSee [the code](../ledger/entries.py).\n\n"
-                         "## 3. Status\n\nBuilt.\n",
+                         "## 3. Status\n\nBuilt.\n\n" + RECORD,
     "design/reports.md": "# reports: the month's totals\n\n## 1. Goal\n\n"
                          "Totals by month.\n\n## 2. Design\n\nSum each "
                          "month's entries.\n\n## 3. Budget\n\nA second at "
@@ -274,6 +305,7 @@ LEDGER = {
         "permissions": {"allow": ["Bash(make:*)"]},
         "hooks": {"SessionStart": [{"hooks": [
             {"type": "command", "command": "echo ledger"}]}]}}, indent=2),
+    "docs/NISSE.md": OLD_SETTINGS,
     ".claude/skills/ledger-style/SKILL.md": "---\nname: ledger-style\n"
                                             "description: Ledger's own.\n"
                                             "---\n\nBalance the books.\n",
@@ -294,8 +326,11 @@ screenshot: ""
 sensitive: []
 module_docs: design
 sections: [Goal, Design, Status]
-extra_sections: [Budget]
-limits: {{module: 40 KB, must-read: 50 KB, CLAUDE.md: 260 lines}}
+extra_sections: [Budget, Open questions]
+limits:
+  module: 40 KB
+  must-read: 50 KB
+  CLAUDE.md: 260 lines
 ---
 
 # The nisse's settings
@@ -326,7 +361,11 @@ connectors: []
 done_check: python3 -m unittest tests.test_entries
 review: false
 slices:
-  - {id: 1, kind: build, title: "built before the nisse", size: M, state: landed}
+  - id: 1
+    kind: build
+    title: "built before the nisse"
+    size: M
+    state: landed
 """,
     "reports": f"""module: reports
 state: approved
@@ -341,7 +380,11 @@ connectors: []
 done_check: {QUICK}
 review: false
 slices:
-  - {{id: 1, kind: build, title: "the month's totals", size: S, state: todo}}
+  - id: 1
+    kind: build
+    title: "the month's totals, and a second line for the year"
+    size: S
+    state: todo
 """,
     "export": f"""module: export
 state: stub
@@ -355,8 +398,12 @@ connectors: []
 done_check: {QUICK}
 review: false
 slices:
-  - {{id: 1, kind: design, title: "the export's design", size: S, state: todo}}
-  - {{id: 2, kind: build, title: "the book as a file", size: M, state: todo}}
+  - id: 1
+    kind: design
+    title: "the export's design"
+    size: S
+    state: todo
+  - {{id: 2, kind: build, title: "as a file", size: M, state: todo}}
 """,
 }
 
@@ -418,6 +465,8 @@ class Adoption(base.Installed):
             else:
                 shutil.copy2(path, there)
         self.nisse("manifest")
+        (self.root / "docs" / "sources").mkdir()
+        self.git("mv", "docs/NISSE.md", "docs/sources/old-nisse-settings.md")
         self.write("docs/NISSE.md", SETTINGS)
         for name, header in HEADERS.items():
             file = f"design/{name}.md"
@@ -472,10 +521,14 @@ class Adoption(base.Installed):
         self.assertEqual(
             {file for file in self.changed() if file not in kits},
             {"docs/NISSE.md", "docs/INDEX.md", ".github/workflows/test.yml",
-             "design/entries.md", "design/reports.md", "design/export.md"})
+             "design/entries.md", "design/reports.md", "design/export.md",
+             "docs/sources/old-nisse-settings.md"})
         for file, data in self.before.items():
             now = (self.root / file).read_bytes()
-            if file.startswith("design/") and file != "design/README.md":
+            if file == "docs/NISSE.md":
+                self.assertEqual((self.root / "docs" / "sources" /
+                                  "old-nisse-settings.md").read_bytes(), data)
+            elif file.startswith("design/") and file != "design/README.md":
                 self.assertTrue(now.endswith(data), file)
                 self.assertTrue(now.startswith(b"---\n"), file)
             elif file not in (".claude/settings.json",
@@ -491,17 +544,56 @@ class Adoption(base.Installed):
             lines = len(header.splitlines()) + 3
             self.assertEqual(hunks, [f"@@ -0,0 +1,{lines} @@"], name)
 
+    def test_the_old_settings_go_to_the_shelf_byte_for_byte(self):
+        self.git("add", "-A")
+        self.assertIn("C100\tdocs/NISSE.md\tdocs/sources/old-nisse-"
+                      "settings.md", self.git(
+                          "diff", "--cached", "-C", "--name-status",
+                          "origin/main", "--", "docs/"))
+        self.assertIn("| [`sources/old-nisse-settings.md`]"
+                      "(sources/old-nisse-settings.md) | nothing points to "
+                      "it |", (self.root / "docs" / "INDEX.md").read_text(
+                          encoding="utf-8"))
+
+    def test_every_line_it_writes_keeps_to_the_projects_width(self):
+        # Where a project holds its docs to a width, as antikron holds
+        # its own to 72, the headers, the settings and the index keep
+        # to it, and so does a slice written a field to a line once it
+        # has landed.
+        reports = self.root / "design" / "reports.md"
+        reports.write_text(finish.landed(reports.read_text(
+            encoding="utf-8"), 1), encoding="utf-8")
+        self.assertEqual(docs_check.read(reports.read_text(
+            encoding="utf-8"))[0]["slices"][0]["state"], "landed")
+        for file in ["docs/NISSE.md", "docs/INDEX.md",
+                     *(f"design/{name}.md" for name in HEADERS)]:
+            for line in (self.root / file).read_text(
+                    encoding="utf-8").split("\n"):
+                if not line.startswith("|"):
+                    self.assertLessEqual(len(line), 72, f"{file}: {line}")
+
+    def test_its_own_record_of_questions_is_left_as_it_was(self):
+        self.assertIn(RECORD, (self.root / "design" / "entries.md")
+                      .read_text(encoding="utf-8"))
+        self.edit("docs/NISSE.md", "sections: [Goal, Design, Status]\n", "")
+        found = json.loads(self.nisse("check", "--json", code=1)[0])["docs"]
+        self.assertIn(("design/entries.md", "its Open questions section "
+                       "holds text that is not a question"),
+                      [(one["file"], one["rule"]) for one in found])
+
     def test_its_status_names_what_comes_next(self):
         self.assertIn("design/README.md", LEDGER)
         index = (self.root / "docs" / "INDEX.md").read_text(encoding="utf-8")
         self.assertNotIn("README", index)
-        self.assertIn("Now:  reports 1: the month's totals (build, S)",
+        self.assertIn("Now:  reports 1: the month's totals, and a second "
+                      "line for the year (build, S)",
                       self.nisse("status"))
 
     def test_the_nisses_own_format_would_fail_it(self):
         self.edit("docs/NISSE.md",
                   "module_docs: design\nsections: [Goal, Design, Status]\n"
-                  "extra_sections: [Budget]\n", "module_docs: design\n")
+                  "extra_sections: [Budget, Open questions]\n",
+                  "module_docs: design\n")
         lines = "\n".join(self.nisse("check", code=1))
         self.assertIn("design/entries.md: it has no Purpose section", lines)
         self.assertIn("its section \"Goal\" is not one this project uses",
