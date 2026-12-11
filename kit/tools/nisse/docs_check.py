@@ -597,8 +597,12 @@ class Check:
                      "instead")
 
     def questions(self, fail, state, text):
+        """The open questions, each held to its shape. In a project that
+        names its own sections, what it writes there before the first
+        `### ` is its own, and only the questions the nisse writes are
+        held."""
         lead, *questions = re.split(r"^### +", text, flags=re.M)
-        if not questions and not lead.startswith(
+        if not questions and not self.own_sections and not lead.startswith(
                 ("None", "Not designed yet.")):
             fail("its Open questions section holds text that is not a "
                  "question", QUESTION)

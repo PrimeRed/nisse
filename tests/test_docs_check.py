@@ -886,6 +886,20 @@ class OwnFormat(OnTheFixture):
         self.assert_teaches(self.failures(), "docs/QUEUE.md",
                             "it is 3.0 KB, over the cap of 2 KB", "")
 
+    def test_its_own_questions_are_its_own_and_the_nisses_are_held(self):
+        self.edit("docs/modules/commands.md", "## 7. Open questions\n\nNone.",
+                  "## 7. Open questions\n\n1. Should a count go below "
+                  "zero?\n   a. No (recommended).\n   b. Yes.\n")
+        self.assert_teaches(self.failures(), "docs/modules/commands.md",
+                            "holds text that is not a question", "")
+        self.setting("sections: [Purpose, Behaviour, Interface, Acceptance, "
+                     "Decisions, Map, Open questions, Built]")
+        self.assertEqual(self.failures(), [])
+        self.edit("docs/modules/commands.md", "   b. Yes.\n", "   b. Yes.\n\n"
+                  + QUESTION.replace("- Decides: the owner\n", ""))
+        self.assert_teaches(self.failures(), "docs/modules/commands.md",
+                            "lacks `Decides:` and who answers", "")
+
     def test_nine_tenths_is_exact_whatever_the_cap(self):
         self.setting("limits: {module: 13 KB}")
         self.grow("docs/modules/commands.md", 11699)

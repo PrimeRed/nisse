@@ -230,7 +230,10 @@ report says what is held and by what.
   order, in place of the eight), `limits` (a cap by path, or for
   `module` and `must-read`, as `{module: 40 KB, CLAUDE.md: 300
   lines}`) and `module_docs` (the folder its module docs live in.
-  A `README.md` there is not a module doc).
+  A `README.md` there is not a module doc). With its own
+  `sections`, what a project writes under a section named Open
+  questions is its own: only a question in the shape above, under
+  `### `, is held to it, as `nisse park` writes one.
 - `nisse check` and `nisse index` (see [`toolkit`](toolkit.md)).
 
 ## 4. Acceptance
@@ -328,6 +331,11 @@ right. The build settled what the design had left open:
 - `templates/RULES.md` arrives with the three doc rules that no
   check can enforce, and a defect line in the queue reads
   `- <module>: <what is wrong>`.
+- On 11 December 2026, while `adapt` 1 was built, an adopted
+  project's own open questions failed the question rule, which is
+  the nisse's format and not the project's (acceptance 9). With its
+  own `sections`, the text before a section's first `### ` is now
+  the project's.
 
 Left for others:
 
