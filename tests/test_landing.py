@@ -1980,6 +1980,12 @@ class Words(unittest.TestCase):
         windows = doc.replace("\n", "\r\n")
         self.assertEqual(finish.landed(windows, 2), windows.replace(
             "    state: todo\r\n", "    state: landed\r\n"))
+        # A blank line or a comment inside the slice, as the reader
+        # passes them.
+        spaced = doc.replace("    kind: build\n",
+                             "    kind: build\n\n    # Its name.\n")
+        self.assertEqual(finish.landed(spaced, 2), spaced.replace(
+            "    state: todo\n", "    state: landed\n"))
 
     def test_a_field_is_set_where_it_stands_or_put_under_the_state(self):
         self.assertEqual(finish.field(DOC, "state", "building"), DOC.replace(

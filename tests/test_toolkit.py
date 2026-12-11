@@ -653,6 +653,15 @@ class Index(Installed):
         for line in self.read().split("\n"):
             if not line.startswith("|"):
                 self.assertLessEqual(len(line), 72, line)
+        # No line starts with what Markdown would read as a list.
+        self.edit("docs/modules/commands.md",
+                  '"add, and show what has been counted so far, name by '
+                  'name"', '"add, and show what has been counted so far, '
+                  'name by names - all"')
+        self.nisse("index")
+        self.assertIn("\n## Now\n\n`commands` 1: add, and show what has "
+                      "been counted so far, name by\nnames - all (build, "
+                      "S).\n", self.read())
 
     def test_a_module_to_be_looked_over_says_so(self):
         self.edit("docs/modules/commands.md", "review: false", "review: true")

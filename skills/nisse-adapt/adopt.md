@@ -4,9 +4,9 @@ The smallest step that lets a keeper run a project that already has
 a structure of its own. The project keeps its rules, its gates, its
 reading order and its way of handing work over. A gate changes only
 where it refuses the nisse's own files, and only so far as to leave
-them alone (D43). If its instructions
-say "read these four documents first", its helpers do, and what that
-costs shows in the figures of its runs.
+them alone (D43). If its instructions say "read these four documents
+first", its helpers do, and what that costs shows in the figures of
+its runs.
 
 ## Done
 
@@ -51,7 +51,8 @@ the adoption.
   issue, so no run could open.
 - A path the adoption writes is the project's own already:
   `docs/NISSE.md`, `docs/INDEX.md`, `.claude/skills/nisse-helper/`,
-  `.claude/agents/nisse-reviewer.md`. The old nisse's settings in
+  `.claude/agents/nisse-reviewer.md`, and
+  `docs/sources/old-nisse-settings.md`. The old nisse's settings in
   `docs/NISSE.md` are no such stop: they go to the shelf, as below.
 - A module doc has a header of its own: its first line is `---`.
 - The module docs' folder holds a `.md` file that is no module doc.
@@ -95,7 +96,7 @@ What they do not make plain is a guess, and is asked.
 
 ```yaml
 module: alarm            # the file's name, without .md
-state: building          # stub, designed, approved, building, built
+state: building  # stub, designed, approved, building, built, parked
 approved: 2026-12-11     # for approved, building and built
 kind: app                # the project's own word for this kind of part
 phase: 2                 # its phase in the project's plan
@@ -145,8 +146,12 @@ slices:
   comments too. A list may take one `- item` to a line, a slice one
   field to a line, and `limits` one cap to a line, as `files` and
   slice 2 above: the kit reads them so, and keeps a slice's shape
-  when it lands. What the kit writes later, the index among it, is
-  wrapped at 72 characters.
+  when it lands. A line that holds a state leaves room for the
+  longest the kit may write there, `deferred` for a slice and
+  `designed` for a module, with its comment two spaces after it;
+  where a slice on one line has no such room, write it a field to a
+  line. What the kit writes later, the index among it, is wrapped at
+  72 characters.
 - **slices** are what one helper lands, one pull request each, ids
   counting up from 1. The work done before the adoption is one
   `landed` build slice, as above. The work still to do is the
@@ -203,10 +208,11 @@ Who the owner shows a change worth a coder's look, or "Nobody yet."
   naming a keeper and its helpers. Take from them what they say of
   the project, its commands, its checks and where its builds are
   published. Then `git mv` them whole to
-  `docs/sources/old-nisse-settings.md`, and the new settings take the
-  name. Their rules for keepers and helpers stay on the shelf. A link
-  into one of their sections would lead nowhere: find any, and ask
-  the owner.
+  `docs/sources/old-nisse-settings.md`, making the folder where there
+  is none, and the new settings take the name. Their rules for
+  keepers and helpers stay on the shelf. A link into one of their
+  sections would lead nowhere, and a relative link inside them now
+  starts from the shelf: find any of either, and ask the owner.
 - **limits** set a cap where a doc is over the nisse's own: a module
   doc 24 KB, `CLAUDE.md` 200 lines, the must-read 40 KB, which is
   `CLAUDE.md`, `docs/RULES.md` and the largest module doc together,

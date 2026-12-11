@@ -198,10 +198,11 @@ def read(text):
                     fields[name], dict):
                 inside = item.group(1)
                 one = PAIR.match(inside)
-                if one and inside[:1] not in "[{":
-                    # A map written one pair to a line, as a slice may be.
+                if one and name == "slices" and inside[:1] not in "[{":
+                    # A slice written one field to a line. Each field
+                    # is read as its flow form reads it.
                     held, indent = {}, item.start(1)
-                    held[one.group(1)] = value(one.group(2))
+                    held[one.group(1)] = scalar(one.group(2))
                     items.append(held)
                 else:
                     items.append(value(inside))
@@ -210,10 +211,10 @@ def read(text):
                 # `limits:` with a cap to a line under it.
                 fields[name] = held = {}
                 indent, items = margin, None
-                held[pair.group(1)] = value(pair.group(2))
+                held[pair.group(1)] = scalar(pair.group(2))
             elif pair and held is not None and margin == indent \
                     and pair.group(1) not in held:
-                held[pair.group(1)] = value(pair.group(2))
+                held[pair.group(1)] = scalar(pair.group(2))
             else:
                 raise ValueError(line)
         except ValueError:
@@ -559,7 +560,8 @@ class Check:
                 fail(f"slice {row.get('id', '?')} is wrong in "
                      f"{listed(wrong)}",
                      "A slice is `  - {id: 1, kind: build, title: \"what it "
-                     "lands\", size: S, state: todo}`, with `phase: <n>` "
+                     "lands\", size: S, state: todo}`, or the same one "
+                     "field to a line under `  - id: 1`, with `phase: <n>` "
                      "added when it is not the module's own. "
                      + "; ".join(f"`{key}` is {SLICE[key]}" for key in SLICE))
                 bad = True

@@ -395,6 +395,17 @@ class ModuleDocs(OnTheFixture):
                 (self.root / "docs/modules/commands.md").write_text(
                     text, encoding="utf-8")
 
+    def test_only_a_slice_is_read_as_a_map_a_field_to_a_line(self):
+        # A list item with a colon in it stays a word, and a field of a
+        # slice is read as the one-line form reads it.
+        fields, _, problems = docs_check.read(
+            "---\nsections:\n  - Design: the parts\n  - Map\nslices:\n"
+            "  - id: 1\n    title: [wip] add [x]\n---\n")
+        self.assertEqual(problems, [])
+        self.assertEqual(fields["sections"], ["Design: the parts", "Map"])
+        self.assertEqual(fields["slices"],
+                         [{"id": "1", "title": "[wip] add [x]"}])
+
 
 class Ownership(OnTheFixture):
     """2. A branch may change only the files of approved modules."""

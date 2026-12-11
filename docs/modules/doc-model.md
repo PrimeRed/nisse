@@ -85,9 +85,10 @@ somewhere else, anything too extensive to fit a module doc.
 Front matter, read by the scripts. It is a small fixed subset of
 YAML, so the kit can read it with no library. Any value may stand in
 double quotes, as a slice's title does. Where a project holds its
-lines to a width, a list may be written one `- item` to a line, a
-slice one field to a line under `- id: 1`, and `limits` one cap to
-a line:
+lines to a width, a list may also be written one `- item` to a line,
+a slice one field to a line, its first after the `- `, and `limits`
+one cap to a line, each indented under its field. Here every field
+is on one line:
 
 ```yaml
 module: alarm

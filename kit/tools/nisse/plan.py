@@ -21,6 +21,9 @@ import docs_check
 DESIGNED = ["designed", "approved", "building", "built"]
 SHELF = "docs/sources"
 WIDTH = 72      # The width the index's prose is wrapped to.
+# The space before a word that, at the start of a line, Markdown would
+# read as a list, a quote, a heading, a table or a rule.
+MARKER = re.compile(r"(?<=\S) +(?=(?:[-*+>|=#]+|[0-9]+[.)])(?:\s|$))")
 SETTINGS, QUEUE = "docs/NISSE.md", "docs/QUEUE.md"
 # A defect line of the queue names its module first.
 DEFECT = r"([^\s:]+): \S"
@@ -475,10 +478,13 @@ def shelf(root, plan):
 
 def wrapped(text, first="", rest=""):
     """A line of the index's prose, wrapped as the docs are, so that it
-    holds to a project's own rule on width."""
-    return textwrap.wrap(text, WIDTH, initial_indent=first,
-                         subsequent_indent=rest, break_long_words=False,
-                         break_on_hyphens=False)
+    holds to a project's own rule on width. No line it makes starts
+    with what Markdown reads as a mark: that word stays with the one
+    before it."""
+    return [line.replace("\0", " ") for line in textwrap.wrap(
+        MARKER.sub("\0", text), WIDTH, initial_indent=first,
+        subsequent_indent=rest, break_long_words=False,
+        break_on_hyphens=False)]
 
 
 def index(root):

@@ -75,12 +75,15 @@ def landed(text, number, state="landed"):
         item = docs_check.ITEM.match(bare)
         inside = item.group(1).strip() if item else ""
         if item and inside[:1] != "{" and docs_check.PAIR.match(inside):
-            # Its fields: this line and those indented as its first.
+            # Its fields: this line and those indented as its first,
+            # past blank lines and comments, as the reader goes.
             held, where = {}, None
             for one in range(at, end):
                 line = docs_check.uncomment(lines[one]).rstrip()
-                if one > at and (len(line) - len(line.lstrip())
-                                 != item.start(1) or not line.strip()):
+                if one > at and not line:
+                    continue
+                if one > at and len(line) - len(line.lstrip()) \
+                        != item.start(1):
                     break
                 pair = docs_check.PAIR.match(
                     inside if one == at else line.strip())

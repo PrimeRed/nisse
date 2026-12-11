@@ -31,7 +31,7 @@ a `nisse/` branch, this skill is not for you.
 
 | Level | For | What changes | Built |
 |---|---|---|---|
-| Adopt | a project with a good structure of its own: one doc for each module | the least possible: the kit, a header on each module doc, two steps in CI, `docs/NISSE.md`. The project's own rules stand | yes |
+| Adopt | a project with a good structure of its own: one doc for each module | the least possible: the kit, a header on each module doc, two steps in CI, `docs/NISSE.md`, the old nisse's settings moved to the shelf, and a gate changed only where it refuses the nisse's files (D43). The project's own rules stand | yes |
 | Shelve | a plan too large for the format; an idea written out more fully than a stub | nothing that exists. The material is kept whole and pointed to | not yet |
 | Align | a structured project whose structure costs more than it should | one change at a time, each with its reason and figure, each its own pull request | not yet |
 | Convert | code with weak structure or none | a map checked against the code, then tests that hold what it does today, then the structure | not yet |
