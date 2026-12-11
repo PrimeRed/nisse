@@ -7,12 +7,15 @@ checks these docs. Phase 2 closed on 10 December 2026: its trial,
 written up in `trials/phase-2.md`, met the phase's line, and the
 keeper's skill is on the owner's account.
 
-**The one next step:** Phase 3, its third step: `adapt` 1, adopt:
-the skill that gives a project that exists the kit, a header on each
-module doc and its `docs/NISSE.md`, and changes nothing else.
-Antikron itself is `trials` 5, after it, and each change to antikron
-is asked of the owner first (D5). When the slice has landed, replace
-this line with the next slice in the order given in §7.
+**The one next step:** Phase 3, its fourth step: `trials` 5,
+antikron adopted, the Phase 3 trial. First the owner uploads the
+skills again as this repository has them: the keeper's, which
+`keeper` 5 changed, and `nisse-adapt`, packed with the kit as its
+doc's Interface says. Then the owner adopts antikron with that
+skill, each change asked first (D5), and a run builds one module,
+whose cost is set beside the old nisse's rounds. When the slice has
+landed, replace this line with the next slice in the order given in
+§7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

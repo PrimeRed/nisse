@@ -1,18 +1,18 @@
 ---
 module: adapt
-state: approved
+state: building
 approved: 2026-12-07
 kind: skill
 phase: 3
 order: 1
 depends: [doc-model, toolkit, helper, keeper]
-files: [skills/nisse-adapt/**]
+files: [skills/nisse-adapt/**, tests/test_adapt.py]
 sources: []
 connectors: []
 done_check: trial:phase-3
 review: false
 slices:
-  - {id: 1, kind: build, title: "adopt: the kit and headers, nothing else changed", size: M, state: todo}
+  - {id: 1, kind: build, title: "adopt: the kit and headers, nothing else changed", size: M, state: landed}
   - {id: 2, kind: build, title: "shelve: keep the owner's material whole and point to it", size: S, state: todo, phase: 5}
   - {id: 3, kind: build, title: "align: the rubric as tap questions, one change at a time", size: M, state: todo, phase: 5}
   - {id: 4, kind: build, title: "convert: a verified map, zones and pin tests", size: M, state: todo, phase: 5}
@@ -56,7 +56,8 @@ picks.
 The smallest step that lets a keeper run the project.
 
 1. Read the project's own instructions and follow them.
-2. Install the kit. Write `docs/NISSE.md`: the name the owner picks
+2. Install the kit, merging it into any settings the project keeps
+   under `.claude/`. Write `docs/NISSE.md`: the name the owner picks
    (a folklore name or the project's own, D19), the commands the
    project already uses, its publish steps.
 3. Add front matter to each existing module doc: state, phase,
@@ -66,10 +67,14 @@ The smallest step that lets a keeper run the project.
    its own size limits, where its docs live. The check enforces the
    project's format, not the nisse's.
 5. Add `nisse check` and `nisse done-checks` to the project's CI.
-6. Ask the owner to turn on "Automatically delete head branches",
-   with the steps for a browser, since a session cannot change the
-   setting or delete a merged branch itself (F9, F16).
-7. Land it with `nisse land --setup`. A run can now be assigned.
+6. Ask the owner, with the steps for a browser, to turn on
+   "Automatically delete head branches", since a session cannot
+   change the setting or delete a merged branch itself (F9, F16),
+   and to set the rule on main that refuses a merge without green
+   checks (D38). Each is read back once the owner says it is done.
+7. Land it with `nisse land --setup`, which makes a merge commit, so
+   "Allow merge commits" is asked for first where it is off. A run
+   can now be assigned.
 
 The project keeps its reading rule, its gates and its hand-over
 format. If its instructions say "read these four documents first",
@@ -171,7 +176,15 @@ The skill `nisse-adapt` on the owner's account: `SKILL.md` under 200
 lines, with one file per level beside it and the kit's files to
 install. It is triggered by "adapt this project", "adopt the nisse
 here", "shelve this", "check this project up", "re-plan" and
-"upgrade the kit".
+"upgrade the kit". The source is
+[`skills/nisse-adapt/`](../../skills/nisse-adapt/); Adopt is
+[`adopt.md`](../../skills/nisse-adapt/adopt.md).
+
+The kit's files go into the skill when it is packed for upload, as
+one archive beside `SKILL.md`, `kit.tar`: this repository's `kit/`
+folder whole, without Python's `__pycache__`. It is made at packing
+and never kept here, so there is one kit. Read from this repository
+before it is packed, the skill takes the kit from `kit/`.
 
 ## 4. Acceptance
 
@@ -201,6 +214,8 @@ here", "shelve this", "check this project up", "re-plan" and
 | Material is shelved whole, and distilled only when its module is designed | Distilling everything at once is the up-front design work D15 set aside. A pointer costs nothing until it is followed (D18) | Breaking a long plan into module docs on arrival |
 | Pin before change, for existing code | Tests that capture today's behaviour are the only safe ground for changing code nobody has mapped (R24) | Trusting a generated summary of the codebase |
 | Every change asked first, with its reason | The owner's rule for antikron (D5), and right for any project that already works | A list of changes approved as a batch |
+| The kit travels inside the skill as one archive | A single file keeps the kit's `.claude/` folder and the launcher's leave to run, whatever an upload does with folders whose names start with a dot. It also keeps the helper's `SKILL.md` from reading as a second skill of the upload | The kit's folder copied into the skill as it is; the kit taken from this repository at each adoption, which would change the Interface |
+| A fault the docs check finds in the project's own text is the owner's, mended in a pull request of its own before the adoption | Adopt changes nothing but what it names (acceptance 1), and every change is the owner's to allow (D5) | Mending it inside the adoption; a setting that switches the rule off |
 
 ## 6. Map
 
@@ -217,4 +232,34 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Slice 1, 11 December 2026.** The skill, with Adopt its one
+  level built: [`SKILL.md`](../../skills/nisse-adapt/SKILL.md) says
+  what the owner can ask for, which levels are built, how to look
+  before touching and what is never done; the rest say they are not
+  built yet and change nothing. The build settled:
+  - Adopt stops and asks before anything where the default branch
+    is not `main`, which is the only one the kit works on; where a
+    path it writes is the project's own already; where a module doc
+    has a header of its own; and where main's checks are red.
+  - The project's format is `sections`, the headings every module
+    doc has, and `extra_sections`, those only some have. A cap is set
+    where the largest doc sits under nine tenths of it, so that the
+    check does not warn on every run.
+  - A module's `files` never hold its doc: a branch that changes a
+    file of a module not yet approved fails the check, and the
+    adoption changes every module doc. So at adoption every doc's
+    text is held to the check too: no placeholder, no broken link,
+    a `built` module's `Acceptance` lines each naming a check, and
+    questions in the tap shape. A fault there is put to the owner.
+  - The kit needs a section `Open questions` to park a module.
+    Without one a helper can only report itself blocked, which closes
+    the run. The owner is told, and it waits for Align.
+  - The project's own `.claude/settings.json` is merged with the
+    kit's, and `nisse manifest` lists the merged file. The project's
+    other files under `.claude/` are not the kit's.
+  - [`test_adapt.py`](../../tests/test_adapt.py) holds the skill's
+    shape, and adopts a project in a format of its own with no
+    model: the kit's check passes, the kit arrives whole from its
+    archive, and each module doc gains one hunk above its first line.
+
+  Sized M: about 360 lines of skill and 510 of tests.
