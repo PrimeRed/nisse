@@ -65,8 +65,9 @@ Nothing is written until the owner has said yes to it. First:
    - The plan and its phases; the commands that set up, check and
      test the project; its CI; how it is published.
    - GitHub: `gh api repos/<owner>/<repo>` gives `default_branch`,
-     `allow_merge_commit` and `delete_branch_on_merge`. `gh pr` and
-     `gh issue` do not work in a cloud session; `gh api` does.
+     `has_issues`, `private`, `allow_merge_commit` and
+     `delete_branch_on_merge`. `gh pr` and `gh issue` do not work in
+     a cloud session; `gh api` does.
 4. **Recommend a level** in one tap question, with what you saw in
    two or three lines: one doc for each module means Adopt; code
    with no such docs means Convert; a plan or an idea with no code
@@ -81,9 +82,10 @@ Nothing is written until the owner has said yes to it. First:
   its reason in front of them. Where one yes covers many files, the
   owner has seen what they are.
 - Change what the chosen level does not: at Adopt, the body of any
-  doc, the code, the tests, `CLAUDE.md`, the project's own rules,
-  gates and CI steps. Where the kit's check finds fault with the
-  project's own text, that is the owner's to decide, as
+  doc, the code, the tests, `CLAUDE.md`, the project's own rules and
+  gates. Of its CI, Adopt adds two steps and has the checkout fetch
+  the whole history, and no more. Where the kit's check finds fault
+  with the project's own text, that is the owner's to decide, as
   [`adopt.md`](adopt.md) says.
 - Work around a check: when `tools/nisse/nisse check` fails, mend
   what is yours, or ask the owner.

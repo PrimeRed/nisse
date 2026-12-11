@@ -36,16 +36,22 @@ change to main that its keeper did not land closes the run.
 ## Stop and ask first
 
 Before anything, when you find one of these. What it calls for is no
-change of the adoption's: it is a pull request of its own, which the
-owner merges on GitHub, or the end of the adoption.
+change of the adoption's: a setting the owner changes on GitHub, a
+pull request of its own that the owner merges there, or the end of
+the adoption.
 
 - The default branch is not `main`. The kit works on `main` alone.
+- Issues are switched off (`has_issues` is false). A run's log is an
+  issue, so no run could open.
 - A path the adoption writes is the project's own already:
   `docs/NISSE.md`, `docs/INDEX.md`, `.claude/skills/nisse-helper/`,
   `.claude/agents/nisse-reviewer.md`.
 - A module doc has a header of its own: its first line is `---`.
 - The module docs' folder holds a `.md` file that is no module doc.
   Every one there but `README.md` is read as one.
+- The module docs share no headings in one order. The check needs
+  them as `sections`, below; without them it holds every doc to the
+  nisse's own eight.
 - Main's checks are red, as
   `gh api repos/<owner>/<repo>/commits/main/check-runs` gives them.
   The adoption's would be too.
@@ -77,8 +83,12 @@ slices:
 - **state** is where the part stands by the project's own record:
   `stub` not designed; `designed` written, with a question that
   still blocks building; `approved` ready to build; `building` built
-  in part; `built` done, its checks passing. **approved** is the
-  day the project's record gives, or else the day of the adoption.
+  in part; `built` done, its checks passing. Never `designed` at
+  adoption: it waits for `nisse answer`, which reads a question in
+  the kit's own shape. A design that waits on the owner is asked
+  now, and is `approved` once answered, or stays a `stub` whose
+  design slice writes its questions. **approved** is the day the
+  project's record gives, or else the day of the adoption.
 - **phase** and **order** follow the project's plan. A project with
   no phases is phase 1. A keeper takes slices by phase, then order,
   then name.
@@ -147,7 +157,9 @@ Who the owner shows a change worth a coder's look, or "Nobody yet."
 - **limits** set a cap where a doc is over the nisse's own: a module
   doc 24 KB, `CLAUDE.md` 200 lines, the must-read 40 KB, which is
   `CLAUDE.md`, `docs/RULES.md` and the largest module doc together,
-  read before every slice. A KB is 1000 bytes. Take the project's
+  read before every slice; and where the project has them,
+  `docs/PLAN.md` 12 KB, `docs/ARCHITECTURE.md` 16 KB and
+  `docs/RULES.md` 8 KB. A KB is 1000 bytes. Take the project's
   own budget where it has one, or else a cap the largest now sits
   under nine tenths of, where the check begins to warn. Tell the
   owner what each costs.
@@ -169,12 +181,16 @@ Mend none of it inside the adoption. Put each to the owner: a small
 pull request of its own, before the adoption, which the owner merges
 on GitHub (recommended for a slip such as a broken link), or stop.
 
-The kit needs three sections by their names: `Open questions`, where
-a helper parks a question for the owner (without it a helper can
-only report itself blocked, which closes the run); `Built`, where it
-writes what landed; `Acceptance`, which is shown to it as what to
-meet. Where the docs lack one, tell the owner what that costs, and
-leave it for Align.
+The kit uses three sections by their names: `Built`, where each
+helper writes what its slice landed; `Open questions`, where a
+helper parks a question for the owner; `Acceptance`, which it is
+shown as what to meet. Where the docs lack `Built` or `Open
+questions`, list it under `extra_sections`, so that a helper may
+add it: a heading the settings do not name fails the check, and a
+helper cannot change the settings. A module whose doc on main has
+no `Open questions` still cannot be parked: its helper can only
+report itself blocked, which closes the run. Tell the owner what
+that costs, and leave the sections themselves to Align.
 
 ## CI
 
@@ -185,7 +201,8 @@ that runs on every pull request and every push to main, after a
 checkout of the whole history (`fetch-depth: 0`): both read the diff
 against main. They come after whatever setup the project's checks
 need, and want Python 3, which GitHub's own runners have. The rest
-of the project's CI stays as it is. Where it has none, add one
+of the project's CI stays as it is, but for the history its checkout
+fetches. Where it has none, add one
 workflow, with those two steps and then the full check. Note the
 job's name: it is the check the rule on main asks for.
 
@@ -217,8 +234,9 @@ your own; never on one under `nisse/`, which is a slice's.
 2. The headers, `docs/NISSE.md` and the steps in CI.
 3. `tools/nisse/nisse index`, then `tools/nisse/nisse check` until
    it passes. Mend only what is yours: the headers and the settings.
-4. Prove that nothing else changed. `git diff --stat origin/main`
-   names only the paths above, and `git diff -U0 origin/main` gives
+4. Prove that nothing else changed. With every file added
+   (`git add -A`), `git diff --cached --stat origin/main` names only
+   the paths above, and `git diff --cached -U0 origin/main` gives
    each module doc one hunk, `@@ -0,0 +1,<n> @@`: lines added above
    its first, none taken away.
 
@@ -230,8 +248,12 @@ your own; never on one under `nisse/`, which is a slice's.
 2. The landing makes a merge commit. Where `allow_merge_commit` is
    false, ask the owner to tick "Allow merge commits" in the
    repository's Settings, under General, and read it back.
-3. `subscribe_pr_activity` for it, and end your turn: CI's result
-   arrives as an event. Red on what is yours: mend it and push.
+3. `subscribe_pr_activity` for it, and set a check-in with
+   `send_later` 15 minutes ahead, since an event can be lost or come
+   late. Tell the owner the checks are running, and end your turn.
+   At the event or the check-in, read the checks with
+   `gh api repos/<owner>/<repo>/commits/<head>/check-runs`. Red on
+   what is yours: mend it and push.
 4. Green: `tools/nisse/nisse land <pr> --setup`. When it stops, do
    what its Fix says.
 
@@ -253,7 +275,12 @@ back when the owner says done.
    asks: it stands between a helper and a merge of its own work.
    Read back `gh api repos/<owner>/<repo>/rules/branches/main`: a
    rule of type `required_status_checks` that names the check. It
-   belongs in place before the first run.
+   belongs in place before the first run, and nothing checks for it
+   later: say so at "Later". On a private repository GitHub keeps a
+   rule only on a paid plan. Where the read-back finds none once the
+   owner has made it, say so: the keeper's own check that main
+   changed only by its landings then stands alone, which is the
+   owner's to accept or not, as a tap question.
 
 ## At the end
 

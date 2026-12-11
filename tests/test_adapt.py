@@ -220,7 +220,10 @@ class Adopt(unittest.TestCase):
         # owner of the setting that deletes a merged branch.
         source = (base.TOOLS / "pulls.py").read_text(encoding="utf-8")
         self.assertIn('"merge_method": "merge"', source)
-        for setting in ("allow_merge_commit", "delete_branch_on_merge"):
+        self.assertIn('about.get("has_issues")', (
+            base.TOOLS / "cli.py").read_text(encoding="utf-8"))
+        for setting in ("allow_merge_commit", "delete_branch_on_merge",
+                        "has_issues"):
             self.assertIn(f"`{setting}`", self.text + SKILL.read_text(
                 encoding="utf-8"))
         self.assertIn("rules/branches/main", self.text)
@@ -434,33 +437,37 @@ class Adoption(base.Installed):
 
     def test_the_kit_arrives_whole_from_its_archive(self):
         # One archive keeps the folder whose name starts with a dot,
-        # and the launcher's leave to run.
-        listed = kit.entries(self.root)[0]
-        for file in listed:
-            self.assertTrue((self.unpacked / file).is_file(), file)
+        # and the launcher's leave to run. Every file the kit's own
+        # list names arrives as it is, and only the settings the
+        # project had already are merged.
+        listed, _, there = kit.entries(base.KIT)
+        self.assertTrue(there)
+        self.assertEqual(
+            sorted(kit.files(self.unpacked, kit.OURS)
+                   + kit.files(self.unpacked, kit.SHARED)), sorted(listed))
+        self.assertTrue((self.unpacked / kit.MANIFEST).is_file())
+        for file, checksum in listed.items():
+            with self.subTest(file):
+                self.assertEqual(kit.checksum(self.unpacked / file),
+                                 checksum)
+                if file != ".claude/settings.json":
+                    self.assertEqual(kit.checksum(self.root / file),
+                                     checksum)
         self.assertTrue((self.root / "tools" / "nisse" / "nisse").stat()
                         .st_mode & 0o111)
         self.assertEqual(kit.verify(self.root), [])
 
-    def test_the_projects_own_settings_stay_and_the_kits_join_them(self):
-        settings = json.loads((self.root / ".claude" / "settings.json")
-                              .read_text(encoding="utf-8"))
-        ours = json.loads((base.KIT / ".claude" / "settings.json")
-                          .read_text(encoding="utf-8"))
-        self.assertEqual(settings["permissions"]["allow"],
-                         ["Bash(make:*)", *ours["permissions"]["allow"]])
-        self.assertEqual(settings["hooks"]["SessionStart"][0]["hooks"][0]
-                         ["command"], "echo ledger")
-        for event, entries in ours["hooks"].items():
-            for entry in entries:
-                self.assertIn(entry, settings["hooks"][event])
-        # The list holds the merged file, and none of the project's own.
+    def test_manifest_lists_the_merged_settings_and_no_file_of_the_projects(
+            self):
+        # Written again inside the project, the kit's list holds the
+        # settings as merged, and none of the project's own files under
+        # .claude/, which the check then leaves alone.
         listed = kit.entries(self.root)[0]
         self.assertEqual(listed[".claude/settings.json"], kit.checksum(
             self.root / ".claude" / "settings.json"))
         self.assertNotIn(".claude/skills/ledger-style/SKILL.md", listed)
 
-    def test_nothing_changes_but_what_an_adoption_changes(self):
+    def test_adopts_steps_change_only_the_paths_it_names(self):
         kits = set(kit.entries(self.root)[0]) | {kit.MANIFEST}
         self.assertEqual(
             {file for file in self.changed() if file not in kits},

@@ -189,8 +189,8 @@ before it is packed, the skill takes the kit from `kit/`.
 ## 4. Acceptance
 
 1. On a copy of antikron, Adopt SHALL change only the kit's paths,
-   module-doc front matter, CI and `docs/NISSE.md`, and a run SHALL
-   then build one module.
+   module-doc front matter, CI, `docs/NISSE.md` and the index the kit
+   writes, and a run SHALL then build one module.
 2. On a copy of antikron, Align SHALL list the issues above with
    figures and SHALL change no file before a yes.
 3. WHEN material is shelved, the file in `docs/sources/` SHALL be
@@ -222,6 +222,8 @@ before it is packed, the skill takes the kit from `kit/`.
 - Antikron's structure and its costs:
   [`../RESEARCH.md`](../RESEARCH.md) R15.
 - Existing codebases: [`../RESEARCH.md`](../RESEARCH.md) R24.
+- What GitHub's plans let a rule on main do, for adopting a private
+  repository: [`../RESEARCH.md`](../RESEARCH.md) R12.
 - The rubric Align scores against: [`start`](start.md), "The
   rubric".
 - The shelf's rules: [`doc-model`](doc-model.md), "The shelf".
@@ -238,22 +240,33 @@ None.
   before touching and what is never done; the rest say they are not
   built yet and change nothing. The build settled:
   - Adopt stops and asks before anything where the default branch
-    is not `main`, which is the only one the kit works on; where a
-    path it writes is the project's own already; where a module doc
-    has a header of its own; and where main's checks are red.
+    is not `main`, which is the only one the kit works on; where
+    Issues are off, since a run's log is one; where a path it writes
+    is the project's own already; where a module doc has a header
+    of its own, or the docs' folder holds a file that is no module
+    doc; where the docs share no headings in one order; and where
+    main's checks are red.
   - The project's format is `sections`, the headings every module
-    doc has, and `extra_sections`, those only some have. A cap is set
-    where the largest doc sits under nine tenths of it, so that the
-    check does not warn on every run.
+    doc has, and `extra_sections`, those only some have, with
+    `Built` and `Open questions` added where the docs lack them, so
+    that a helper may write them. A cap is set where the largest doc
+    sits under nine tenths of it, so that the check does not warn on
+    every run.
+  - No module is `designed` at adoption: `nisse answer` reads a
+    question only in the kit's shape. A design that waits on the
+    owner is asked then, or stays a stub.
   - A module's `files` never hold its doc: a branch that changes a
     file of a module not yet approved fails the check, and the
     adoption changes every module doc. So at adoption every doc's
     text is held to the check too: no placeholder, no broken link,
     a `built` module's `Acceptance` lines each naming a check, and
     questions in the tap shape. A fault there is put to the owner.
-  - The kit needs a section `Open questions` to park a module.
-    Without one a helper can only report itself blocked, which closes
-    the run. The owner is told, and it waits for Align.
+  - The kit needs a section `Open questions` on main to park a
+    module. Without one a helper can only report itself blocked,
+    which closes the run. The owner is told, and it waits for Align.
+  - The rule on main is read back. On a private repository GitHub
+    keeps one only on a paid plan (R12), and then the keeper's own
+    check stands alone, if the owner accepts it.
   - The project's own `.claude/settings.json` is merged with the
     kit's, and `nisse manifest` lists the merged file. The project's
     other files under `.claude/` are not the kit's.
@@ -262,4 +275,4 @@ None.
     model: the kit's check passes, the kit arrives whole from its
     archive, and each module doc gains one hunk above its first line.
 
-  Sized M: about 360 lines of skill and 510 of tests.
+  Sized M: about 390 lines of skill and 520 of tests.
