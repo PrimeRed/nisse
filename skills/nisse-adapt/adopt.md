@@ -70,12 +70,14 @@ the adoption.
 
 ## The project's own checks
 
-Before asking anything, put the kit, the headers and the settings
-over a scratch copy of the project, outside its checkout, and run
-its full check, what its CI runs, as far as it runs without a
-device. Its quick check is not enough: a project's gate on where its
-files sit, or on repeated lines, may run only in the full one. Note
-each check that refuses a file of the nisse's, and why.
+Before asking anything, put the whole adoption over a scratch copy
+of the project, outside its checkout: the kit, the headers, the
+settings, the shelf, and the index that `tools/nisse/nisse index`
+writes there. Run its full check, what its CI runs, as far as it
+runs without a device. Its quick check is not enough: a project's
+gate on where its files sit, or on repeated lines, may run only in
+the full one. Note each check that refuses a file of the nisse's,
+and why.
 
 - Where the nisse can meet the rule, it does. A width is met by
   writing the headers and the settings to it, as below.
@@ -94,27 +96,34 @@ and the change, and a no ends the adoption, as a no to the kit does.
 
 ## What the project builds from its docs
 
-A header that only shows fails no check. So, on the same scratch
-copy, build what the project makes from its docs: a site or a page,
-a PDF, a help text, a list of contents. Its CI, its publish steps
-and its build files say what there is. Build it twice, each time
-into a folder of its own outside the checkout: from main as it is,
-and with the adoption over it. Build only: never publish, deploy or
-upload, and leave out what needs a device or a secret.
+A header that only shows fails no check. So build what the project
+makes from its docs: a site or a page, a PDF, a help text, a list of
+contents. Its CI, its publish steps and its build files say what
+there is. Build it twice: in the scratch copy, and in a second copy
+of main as it is, never in the checkout, since a build may write
+into the folder it reads. Build only: never publish, deploy or
+upload, and leave out what needs a device or a secret. A build that
+fails with the adoption, where main's passes, is a check that
+refuses the nisse's files, as above.
 
-Compare the two. Where they differ, but for a date or the like, the
+Compare the two. Leave aside what differs between any two builds: a
+date, a commit id, the copy's own path. Where they still differ, the
 adoption shows there: a header printed as text, or read as something
 of the build's own, or a page for a file the adoption adds or moves.
-Open the output and see which. Each output where it shows is its own
+Open the output and see which. Each build where it shows is one
 question, with what shows and where:
 
 - the smallest change to the build that has it leave the headers and
   the nisse's files out (recommended). Built again, it shows nothing
-  of the nisse's, and the rest as main builds it. A test and a
-  record go with it where the project's rules ask for them, as with
-  a check;
+  of the nisse's, and the rest as main builds it, but for the page
+  of a file the adoption moves. A test and a record go with it where
+  the project's rules ask for them, as with a check;
 - leave it showing: the kit works the same;
 - stop the adoption.
+
+What could not be built here is a question too, since a project
+that publishes on each push to main would publish it at the
+landing: land, and look at it once it is out (recommended), or stop.
 
 ## The header
 
@@ -293,9 +302,10 @@ checkout of the whole history (`fetch-depth: 0`): both read the diff
 against main. They come after whatever setup the project's checks
 need, and want Python 3, which GitHub's own runners have. The rest
 of the project's CI stays as it is, but for the history its checkout
-fetches. Where it has none, add one
-workflow, with those two steps and then the full check. Note the
-job's name: it is the check the rule on main asks for.
+fetches, and a change to a check or a build that the owner said yes
+to. Where it has none, add one workflow, with those two steps and
+then the full check. Note the job's name: it is the check the rule
+on main asks for.
 
 ## Asking
 
@@ -306,7 +316,8 @@ to do); and each value that was a guess. Then ask, four questions at
 a time: the name; the kit; the headers; `docs/NISSE.md` with its
 caps, and the old nisse's settings to the shelf where there are
 some; the steps in CI; each change to a check of the project's; each
-output the adoption shows in; then the guesses. A no to the kit,
+build the adoption shows in, and what could not be built; then the
+guesses. A no to the kit,
 the headers, the settings, the steps or a change to a check ends the
 adoption, since a keeper needs them all: say so, and that everything
 is left as it was. A no to a build's change leaves what shows there
@@ -336,6 +347,8 @@ your own; never on one under `nisse/`, which is a slice's.
    check or a build of the project's that the owner said yes to.
 3. `tools/nisse/nisse index`, then `tools/nisse/nisse check` until
    it passes. Mend only what is yours: the headers and the settings.
+   Where it refuses a change to a check or a build, since a module
+   not yet approved owns that file, ask the owner.
 4. Prove that nothing else changed. With every file added
    (`git add -A`), `git diff --cached --stat origin/main` names only
    the paths above, and `git diff --cached -U0 origin/main` gives
@@ -343,9 +356,8 @@ your own; never on one under `nisse/`, which is a slice's.
    its first, none taken away. Where the old nisse's settings moved,
    `git diff --cached -C --name-status origin/main` gives
    `C100 docs/NISSE.md docs/sources/old-nisse-settings.md`: the old
-   file whole, on the shelf. A build changed for the nisse's files,
-   built again, shows nothing of them, and the rest as main builds
-   it.
+   file whole, on the shelf. A build changed for the nisse's files
+   is built again, and shows nothing of them.
 
 ## Landing
 
@@ -395,8 +407,8 @@ Tell the owner in a few lines: what changed, that nothing else did,
 and what the adoption leaves for later, each a question for Align
 once runs have given figures: a section the kit needs and the docs
 lack, a cap over the nisse's, the size of the must-read, and what
-the project's own instructions still say of the old nisse. Name what
-the project makes from its docs that could not be built here, for
-the owner to look at once the adoption has landed. A run
+the project's own instructions still say of the old nisse. Remind
+the owner of what could not be built here, to look at once it is
+out. A run
 begins when the owner says "assign a nisse" in a conversation with
 the project.

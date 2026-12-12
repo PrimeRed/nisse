@@ -312,7 +312,7 @@ Dated 7 December 2026 unless a row gives another date.
 | The skills are needed on real projects before packaging | S15 finds how a skill reaches the account; a first install is made at the end of Phase 2 (D31) |
 | The owner does not know a run has ended | one notification at the close of a run (D29) |
 | Review on every slice costs more than it catches | every slice's table shows what its review cost and found, so the owner can revisit D9 on figures |
-| Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, and what the project's own checks need to leave the nisse's files alone, each asked first; the project's own rules stay in force (D43) |
+| Adopting antikron disturbs a working project | adopt changes only the kit, headers and CI, and what the project's own checks, or what it builds from its docs, need to leave the nisse's files alone, each asked first; the project's own rules stay in force (D43) |
 | A keeper conversation is more than the job needs | S13 tried a scheduled task in its place. One made by a session cannot push or start sessions, so the keeper stays. A task the owner makes by hand was not tried, and can be if the keeper proves costly |
 | Every session starts at about 83 k tokens, whatever the kit does (F21) | measured on every slice; the owner can switch off connectors and account skills that no project needs, which lightens every session |
 | Every module passes alone and the product still does not work | each phase ends with a walkthrough module (D21), and the return report shows screenshots (D20) |

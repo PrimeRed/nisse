@@ -86,8 +86,8 @@ Nothing is written until the owner has said yes to it. First:
   gates, but for the smallest change a gate needs to leave the
   nisse's files alone (D43), or a build of the docs needs to leave
   the headers and the nisse's files out, each asked first. Of its
-  CI, Adopt adds two steps and has the checkout fetch the whole
-  history, and no more.
+  CI, Adopt adds two steps, has the checkout fetch the whole
+  history, and changes a check or a build there only so.
   Where the kit's check finds fault with the project's own text,
   that is the owner's to decide, as [`adopt.md`](adopt.md) says.
 - Work around a check: when `tools/nisse/nisse check` fails, mend

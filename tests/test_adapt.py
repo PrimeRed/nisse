@@ -240,13 +240,15 @@ class Adopt(unittest.TestCase):
         self.assertLess(heads.index(built), heads.index("Asking"))
         part = " ".join(self.text.split(f"## {built}\n")[1]
                         .split("\n## ")[0].split())
-        for words in ("Build it twice", "from main as it is",
-                      "never publish", "Compare the two", "(recommended)",
-                      "leave it showing", "stop the adoption"):
+        for words in ("Build it twice", "a second copy of main as it is",
+                      "never in the checkout", "never publish",
+                      "Compare the two", "(recommended)", "leave it showing",
+                      "stop the adoption",
+                      "What could not be built here is a question too"):
             self.assertIn(words, part)
         asking = " ".join(self.text.split("## Asking\n")[1]
                           .split("\n## ")[0].split())
-        self.assertLess(asking.index("each output the adoption shows in"),
+        self.assertLess(asking.index("each build the adoption shows in"),
                         asking.index("then the guesses"))
         self.assertIn("A no to a build's change leaves", asking)
         self.assertIn("or a build of the docs needs to leave the headers",
@@ -639,8 +641,9 @@ class Adoption(base.Installed):
     def main(self):
         """Main as it is, in a folder of its own outside the checkout."""
         there = self.scratch / "main"
-        self.git("worktree", "add", "-q", "--detach", str(there),
-                 "origin/main")
+        if not there.exists():
+            self.git("worktree", "add", "-q", "--detach", str(there),
+                     "origin/main")
         return there
 
     def test_what_it_builds_from_its_docs_shows_the_headers_unrefused(self):
@@ -660,6 +663,7 @@ class Adoption(base.Installed):
     def test_the_smallest_change_builds_what_main_builds(self):
         # With the header left out, the page is main's again, byte for
         # byte: nothing else of the build changed.
+        self.assertNotEqual(self.page(self.root), self.page(self.main()))
         self.edit("pages.py",
                   '    text = doc.read_text(encoding="utf-8")\n', UNHEADED)
         self.assertEqual(self.page(self.root), self.page(self.main()))
