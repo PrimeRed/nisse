@@ -58,12 +58,12 @@ ends when a run could begin.
    slice list, and a `sources:` pointer to its part of the owner's
    material.
 6. **Checks first.** The commands in `CLAUDE.md` must run: setup,
-   quick check, one test, full check. CI runs exactly the full
-   check, which includes `nisse check` and `nisse done-checks`. A
-   pull request that changes only docs takes a quick path. Fast,
-   clear checks are what let a helper correct itself cheaply (R20).
-   Every check is quiet when it passes: failures and one summary
-   line, nothing else.
+   quick check, one test, full check. CI runs the setup, the kit's
+   `nisse check` and `nisse done-checks`, then exactly the full
+   check. A pull request that changes only docs takes a quick
+   path. Fast, clear checks are what let a helper correct itself
+   cheaply (R20). Every check is quiet when it passes: failures and
+   a short summary, nothing else.
    The full check also gets two standard free scans, chosen for the
    stack: one for secrets committed by mistake and one for
    dependencies with known flaws (D23).
@@ -137,8 +137,9 @@ A structure passes when:
 7. each decision has one home;
 8. every open question is ready to tap;
 9. the checks are fast, quiet when they pass and clear when they
-   fail, and include the secret
-   scan and the dependency scan;
+   fail, and include the secret scan and the dependency scan, or
+   where the rules allow no dependency, the check that holds that
+   rule;
 10. the kit is installed, its checksums hold and its hooks pass
     their tests;
 11. everything the owner supplied is on the shelf, and every shelf
@@ -203,6 +204,7 @@ Proved by the Phase 4 trial.
 | New projects only | Existing code and existing structures need a different first move: looking before touching. Keeping that in its own skill keeps both under 200 lines (D17) | One skill with four modes |
 | Each interview question offers answers drafted from what the owner gave, and "Other" takes the owner's own words | Every question is a tap question (acceptance 3), and the owner is on a phone. What only the owner can say is still theirs to type | Open questions for what it is and who it is for |
 | The templates travel inside the skill as one archive | The template `CLAUDE.md`, as a file inside the skill's folder, could be read as instructions for that folder. One archive keeps them all out of sight, and it is the same road as adapt's kit | The templates' folder copied into the skill as it is |
+| Where the rules allow no dependency at all, the check that holds that rule stands in for the dependency scan | Such a project has no lock file for a scan to read, and the check refuses every dependency, flawed or not. Lifting the rule brings the scan in with the first dependency | A scan run over nothing |
 | Until its landing is built, start stops at an open pull request that holds its work, and nothing is merged | A landing is `nisse land --setup`, which comes with the rubric, and a merge by any other road skips the gate. The pull request keeps the owner's answers and is where a later version goes on | Merging the docs by hand; keeping them only on a branch |
 
 ## 6. Map
@@ -271,44 +273,49 @@ None.
   [`checks.md`](../../skills/nisse-start/checks.md): the commands,
   the checks of the rules, the two scans, the quick path, the
   screenshot, the publishing, CI and the kit. The build settled:
-  - Each command is one line, written word for word in `CLAUDE.md`,
-    in `docs/NISSE.md` and in CI. CI is one job, `checks`: the
-    setup, the gate's two steps, then the full check. A check is
-    quiet when it passes, clear when it fails, and leaves no file
-    that git sees in the checkout (F19).
+  - Each command is one line that `sh` runs, as the kit runs it,
+    written word for word in `CLAUDE.md`, in `docs/NISSE.md` and in
+    CI. CI is one job, `checks`: the setup, the gate's two steps,
+    then the full check. The two steps run beside the full check and
+    not inside it: the gate finds them by name. A check is quiet when
+    it passes, its runner's own short summary aside, and leaves no
+    file that git sees in the checkout (F19).
   - Every line of "What the build refuses" and every rule that names
     a check gets that check now, tried once against a file that
     breaks it. The one test names one of them, since no module is
     built yet.
   - The full check ends with the scans: Gitleaks for secrets, and
     the stack's own audit or OSV-Scanner for dependencies, each
-    pinned and installed by the setup. Where the rules allow no
-    dependency at all, the check that holds that rule stands in for
-    the dependency scan.
-  - A pull request whose every change lies under `docs/` skips the
-    full check, and `nisse check` still runs the docs check and the
-    quick check. A push to main always runs it. A diff that cannot be
-    read stops the step, rather than skip the check. A product built
-    from `docs/` has no quick path.
-  - The screenshot command takes a module's name as its last word
-    and saves that module's screens in `docs/shots/<module>/`.
+    pinned and installed by the setup. The secret scan ends the quick
+    check too. A secret in the owner's material is the owner's to
+    settle. A host a scan cannot reach from a session is asked.
+  - A pull request whose every change lies under `docs/`, renamed
+    files counted at both ends, skips the full check, and
+    `nisse check` still runs the docs check and the quick check. A
+    push to main always runs it. A diff that cannot be read stops
+    the step, rather than skip the check. A product built from
+    `docs/` has no quick path.
+  - The screenshot command keeps the contract in
+    [`helper`](helper.md), under "Showing the work".
   - The publishing steps are each a command a session can run, and
     are asked of the owner. "Not yet" leaves "None.".
   - The kit travels in the skill as `kit.tar`, as adapt's does. A new
     project holds none of its paths, so nothing is merged.
-  - Start still stops at an open pull request, now with no slot left
-    and its checks passing: the landing comes with the rubric. CI
-    runs on that pull request from now on.
+  - Start still stops at an open pull request, now with no slot left:
+    it watches CI there, mends what is red, and the landing comes with
+    the rubric.
   - [`test_start.py`](../../tests/test_start.py) runs CI's rule for a
-    pull request of docs alone as GitHub would, and carries the small
-    project of slice 1 through steps 6 and 7 with no model: the kit
-    from its archive, `nisse check` and `nisse done-checks` passing,
-    the status naming the first design, and the commands passing
-    quietly on a fresh clone that they leave clean.
+    pull request of docs alone, on a merge commit as GitHub checks
+    one out, a rename among the cases. It carries the small project
+    of slice 1 through steps 6 and 7 with no model: the kit from its
+    archive, `nisse check` and `nisse done-checks` passing, the
+    status naming the first design, and the commands passing quietly
+    with `sh` on a fresh clone that they leave clean.
 
-  Left for others: the screenshot step of [`toolkit`](toolkit.md)
-  slice 7 calls the command as above. Whether the scans catch what
-  they are for is the Phase 4 trial's to prove, on GitHub's runners,
-  since the tests here stand in for them.
+  Left for others: the screenshot step, which [`helper`](helper.md)
+  slice 3 and [`toolkit`](toolkit.md) slice 7 build on that
+  contract. Whether the scans catch what they are for, and reach what
+  they need from a session, is the Phase 4 trial's to prove: the
+  tests here stand in for them.
 
-  Sized M: about 210 lines of skill and 350 of tests.
+  Sized M: about 230 lines of skill and 380 of tests.

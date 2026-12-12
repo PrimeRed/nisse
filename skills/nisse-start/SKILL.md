@@ -100,23 +100,31 @@ now" says. Never do its work some other way.
 
 ## Where it stops for now
 
-After the kit, the branch holds the structure, the checks, CI and the
-kit: `CLAUDE.md`, `docs/NISSE.md`, `docs/PLAN.md`,
-`docs/ARCHITECTURE.md`, `docs/RULES.md`, `docs/QUEUE.md`,
-`docs/INDEX.md`, a stub for every module, the shelf, and what
-[`checks.md`](checks.md) writes. It has no slot left, and its checks
-pass here.
+After step 7 the branch holds `CLAUDE.md`, `docs/NISSE.md`,
+`docs/PLAN.md`, `docs/ARCHITECTURE.md`, `docs/RULES.md`,
+`docs/QUEUE.md`, `docs/INDEX.md`, a stub for every module, the
+shelf, and what [`checks.md`](checks.md) writes. It has no slot
+left, and its checks pass here.
 
 Push, and open its pull request where none is open yet, with
 `gh api repos/<owner>/<repo>/pulls -f title=... -f head=<branch> -f base=main -f body=...`,
-its body what it holds and what waits. CI runs on it from now on.
+its body what it holds and what waits. CI runs on it from now on,
+and a red check is yours to mend before the owner leaves it:
+`subscribe_pr_activity` for it, set a check-in with `send_later` 15
+minutes ahead, since an event can be lost or come late, tell the
+owner the checks are running, and end your turn. At the event or the
+check-in, read the checks with
+`gh api repos/<owner>/<repo>/commits/<head>/check-runs`. Red on what
+is yours: mend it and push. Green: `unsubscribe_pr_activity`, and
+`delete_trigger` for a check-in still to come.
+
 Then tell the owner in a few lines: the modules by phase, the pull
 request, and that the first phase's designs, the rubric and the
 landing come in a later version of this skill, which goes on from
 that pull request. Nothing is merged before then. Ask the owner to
-leave it unmerged: GitHub would let them merge it once its checks
-are green, and the structure would reach `main` unscored, by a road
-that skips the gate.
+leave it unmerged: GitHub would let them merge it at any time, since
+main has no rule yet, and the structure would reach `main` unscored,
+by a road that skips the gate.
 
 ## What you never do
 

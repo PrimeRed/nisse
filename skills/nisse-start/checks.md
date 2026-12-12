@@ -27,14 +27,15 @@ of it.
 | Command | Runs | In `docs/NISSE.md` |
 |---|---|---|
 | Setup | what readies a fresh clone: the stack's tools and the scans', at the versions it pins. Empty where nothing is needed | `setup` |
-| Quick check | the tests and the checks that are fast, in well under a minute, since a helper runs it after each change | `quick_check` |
+| Quick check | the tests and the checks that are fast, then the secret scan, in well under a minute, since a helper runs it after each change | `quick_check` |
 | One test | one test, named in full, as a helper runs the one it is mending: a check of a rule, below, since no module is built yet | none |
 | Full check | every test, every check of a rule, then the two scans. CI runs exactly this | `full_check` |
 
-- **Each is one line** that the shell runs from the project's
-  folder. One that needs more is a script in the build file's
-  place, such as a target of a `Makefile` or a script of
-  `package.json`.
+- **Each is one line** that `sh` runs from the project's folder,
+  its parts joined by `&&`: the kit runs them with `sh`, and CI with
+  `bash`, so nothing in them is `bash`'s alone. One that needs more
+  is a script in the build file's place, such as a target of a
+  `Makefile` or a script of `package.json`.
 - **Quiet when it passes:** its failures and a short summary, and
   nothing else. No progress dots, no names of what passed, no
   banner. A helper reads every line a check prints, and pays for it
@@ -74,13 +75,28 @@ the stack:
 
 Each is pinned to a version that the setup installs, and is quiet
 when it passes. A scan that needs an account, a key or a paid plan
-is not one of these.
+is not one of these. The secret scan, which is fast, ends the quick
+check too, so that a pull request of docs alone, where a pasted key
+is likeliest, runs it.
+
+A helper runs the full check before every push, so the scans run in
+cloud sessions as well as in CI, and a session's network may be
+narrower than GitHub's. The proof below shows whether each reaches
+what it needs from here. A host it cannot reach is a question for
+the owner: allow the host, with the steps for a browser, or a scan
+that needs none.
+
+A secret found in the owner's material is the owner's to settle,
+since the shelf never changes: a real key is revoked, as it is in the
+history already, and a sample is listed in the scan's own file of
+exceptions.
 
 ## The quick path
 
 A pull request whose every change lies under `docs/` takes the
 quick path: `tools/nisse/nisse check` runs the docs check and the
-quick check, and the full check is skipped. A push to main always
+quick check, the secret scan with it, and the full check is
+skipped. A push to main always
 runs it. Where the product is built from what lies under `docs/`, a
 site or a help text, there is no quick path: CI has no `docs only`
 step, and its full check no condition.
@@ -88,7 +104,8 @@ step, and its full check no condition.
 ## The screenshot
 
 Where the product has a screen, `screenshot` in `docs/NISSE.md`
-names the one command that shows it, written now with the harness.
+names the one command that shows it, written now with the test
+runner. A helper runs it when a module's last slice lands.
 Given a module's name as its last word, it starts the product and
 saves a picture of each of that module's screens as a PNG file in
 `docs/shots/<module>/`, in place of what was there. While the module
@@ -131,7 +148,8 @@ jobs:
         with:
           fetch-depth: 0
       - name: setup
-        run: <setup>
+        run: |
+          <setup>
       - name: nisse check
         run: tools/nisse/nisse check
       - name: nisse done-checks
@@ -140,20 +158,22 @@ jobs:
         id: docs
         if: github.event_name == 'pull_request'
         run: |
-          changed=$(git diff --name-only origin/main...HEAD)
+          changed=$(git diff --name-only --no-renames origin/main...HEAD)
           if echo "$changed" | grep -qv '^docs/'
           then echo only=false >> "$GITHUB_OUTPUT"
           else echo only=true >> "$GITHUB_OUTPUT"
           fi
       - name: full check
         if: steps.docs.outputs.only != 'true'
-        run: <full check>
+        run: |
+          <full check>
 ```
 
 - `<setup>` and `<full check>` are the commands of `docs/NISSE.md`,
-  word for word. Where the setup is empty, its step goes. Where the
-  stack needs a runtime GitHub's runner lacks, or a version of one,
-  its setup action comes before the setup.
+  word for word, each on a line of its own below `run: |`, where
+  YAML takes it as it is. Where the setup is empty, its step goes.
+  Where the stack needs a runtime GitHub's runner lacks, or a version
+  of one, its setup action comes before the setup.
 - The two steps keep their names: the gate finds them by name in a
   green run. Both read the diff against main, which
   `fetch-depth: 0` gives.
@@ -172,13 +192,14 @@ Then `tools/nisse/nisse index`, which writes `docs/INDEX.md`, and
 Where it finds a file of this step's owned by a module, move the
 file or narrow the module's `files`, as the contract allows.
 
-Last, the proof. In a fresh clone of the branch, outside the
-checkout, run the four commands as `CLAUDE.md` gives them, then
-`git status --porcelain`, which prints nothing. Then
+Commit. Last, the proof: in a fresh clone of that commit, outside
+the checkout, run the four commands as `CLAUDE.md` gives them, each
+with `sh -c`, then `git status --porcelain`, which prints nothing.
 `tools/nisse/nisse status` in the checkout names the first module's
-design. Commit and push.
+design. Mend what fails, commit, and push.
 
-Tell the owner in a line what the kit changes for every
+Tell the owner in a few lines what the kit changes for every
 conversation in the project: each begins with the nisse's status and
-runs the setup once, and `tools/nisse/nisse`, `git` and `gh api` run
-there without a prompt.
+runs the setup once; `tools/nisse/nisse`, `git` and `gh api` run
+there without a prompt; and while a run is open, a change to main
+that its keeper did not land closes the run.

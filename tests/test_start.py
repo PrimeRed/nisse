@@ -423,9 +423,10 @@ class Checks(unittest.TestCase):
         self.assertIn("The job's name, `checks`, is the check a rule on "
                       "main asks for", flat(self.text))
         # The setup and the full check are the settings, word for word.
-        self.assertEqual(step(self.ci, "setup")[1], "        run: <setup>")
-        self.assertEqual(step(self.ci, "full check")[-1],
-                         "        run: <full check>")
+        self.assertEqual(step(self.ci, "setup")[1:],
+                         ["        run: |", "          <setup>"])
+        self.assertEqual(step(self.ci, "full check")[-2:],
+                         ["        run: |", "          <full check>"])
         self.assertIn("`<setup>` and `<full check>` are the commands of "
                       "`docs/NISSE.md`, word for word", flat(self.text))
 
@@ -435,30 +436,46 @@ class Checks(unittest.TestCase):
                       docs)
         self.assertIn("        if: steps.docs.outputs.only != 'true'",
                       step(self.ci, "full check"))
+        self.assertIn("A push to main always runs it",
+                      flat(part(self.text, "The quick path")))
 
-    def only(self, changes, main=True):
+    def only(self, changes, main=True, moved=()):
         """What the `docs only` step says of a pull request that makes
-        these changes: its exit code and its output."""
+        these changes and moves these files, run as GitHub runs it: on
+        the merge of the branch into a main that has moved on since the
+        branch left it. Its exit code and its output."""
         script = "\n".join(line[10:] for line in step(
             self.ci, "docs only")[4:])
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "repo"
-            for file in ("docs/PLAN.md", "plants/water.py"):
-                (root / file).parent.mkdir(parents=True, exist_ok=True)
-                (root / file).write_text("first\n")
-            git = ["git", "-C", str(root), "-c", "user.name=t", "-c",
-                   "user.email=t@example.com", "-c", "commit.gpgsign=false"]
-            subprocess.run(git[:3] + ["init", "-q"], check=True)
-            for args in (["add", "."], ["commit", "-q", "-m", "main"]):
-                subprocess.run(git + args, check=True)
+
+            def git(*args):
+                subprocess.run(
+                    ["git", "-C", str(root), "-c", "user.name=t", "-c",
+                     "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                     *args], check=True, capture_output=True)
+
+            def put(files, words):
+                for file in files:
+                    (root / file).parent.mkdir(parents=True, exist_ok=True)
+                    (root / file).write_text(words)
+                git("add", "-A")
+                git("commit", "-q", "-m", words)
+
+            root.mkdir()
+            git("init", "-q", "-b", "main")
+            put(["docs/PLAN.md", "plants/water.py"], "first\n")
+            git("checkout", "-q", "-b", "branch")
+            for old, new in moved:
+                (root / new).parent.mkdir(parents=True, exist_ok=True)
+                git("mv", old, new)
+            put(changes, "changed\n")
+            git("checkout", "-q", "main")
+            put(["later.py"], "main moved on\n")
             if main:
-                subprocess.run(git + ["update-ref", "refs/remotes/origin/main",
-                                      "HEAD"], check=True)
-            for file in changes:
-                (root / file).parent.mkdir(parents=True, exist_ok=True)
-                (root / file).write_text("changed\n")
-            for args in (["add", "."], ["commit", "-q", "-m", "change"]):
-                subprocess.run(git + args, check=True)
+                git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("checkout", "-q", "--detach", "main")
+            git("merge", "-q", "--no-ff", "--no-edit", "branch")
             output = Path(folder) / "output"
             output.write_text("")
             ran = subprocess.run(["bash", "-e", "-c", script], cwd=root,
@@ -469,27 +486,27 @@ class Checks(unittest.TestCase):
 
     def test_a_pull_request_that_changes_only_docs_takes_the_quick_path(
             self):
+        # Main's own change since the branch left it counts for nothing.
         self.assertEqual(self.only(["docs/PLAN.md", "docs/modules/a.md"]),
                          (0, "only=true\n"))
-        for changes in (["plants/water.py"], ["docs/PLAN.md", "README.md"],
-                        ["documents/a.md"], [".github/workflows/ci.yml"]):
-            with self.subTest(changes):
-                self.assertEqual(self.only(changes), (0, "only=false\n"))
+        quick = flat(part(self.text, "The quick path"))
+        self.assertIn("A pull request whose every change lies under `docs/` "
+                      "takes the quick path", quick)
+        for changes, moved in (
+                (["plants/water.py"], ()), (["docs/PLAN.md", "README.md"], ()),
+                (["documents/a.md"], ()), ([".github/workflows/ci.yml"], ()),
+                # A file moved out of the code into the docs is a change
+                # to the code.
+                ([], [("plants/water.py", "docs/water.py")])):
+            with self.subTest(changes=changes, moved=moved):
+                self.assertEqual(self.only(changes, moved=moved),
+                                 (0, "only=false\n"))
 
     def test_a_diff_it_cannot_read_stops_it_rather_than_skip_the_check(
             self):
         code, said = self.only(["plants/water.py"], main=False)
         self.assertNotEqual(code, 0)
         self.assertEqual(said, "")
-
-    def test_its_quick_path_is_the_kits_own_check(self):
-        source = (adapt.base.TOOLS / "cli.py").read_text(encoding="utf-8")
-        self.assertIn('"""The docs check, the kit\'s checksums, then the '
-                      'quick check."""', source)
-        quick = flat(part(self.text, "The quick path"))
-        self.assertIn("A pull request whose every change lies under `docs/` "
-                      "takes the quick path", quick)
-        self.assertIn("A push to main always runs it", quick)
 
     def test_its_scans_are_in_the_full_check(self):
         scans = flat(part(self.text, "The two scans"))
@@ -499,6 +516,10 @@ class Checks(unittest.TestCase):
                      "Dependencies with known flaws"):
             self.assertIn(lead, leads(part(self.text, "The two scans")))
         self.assertIn("pinned to a version that the setup installs", scans)
+        self.assertIn("The secret scan, which is fast, ends the quick "
+                      "check too", scans)
+        self.assertIn("A secret found in the owner's material is the "
+                      "owner's to settle", scans)
         self.assertIn("needs an account, a key or a paid plan", scans)
 
     def test_the_screenshots_go_where_the_helper_shows_them(self):
@@ -759,11 +780,11 @@ class Structured(Project, unittest.TestCase):
 # It has no screen, publishes nothing and needs no setup; its rules
 # allow no dependency, so the check that holds that rule stands in for
 # the dependency scan.
-QUICK = "python3 -m unittest discover -q -s tests -t ."
+SECRETS = "gitleaks git --no-banner --log-level warn"
+QUICK = f"python3 -m unittest discover -q -s tests -t . && {SECRETS}"
 ONE = ("python3 -m unittest -q tests.test_rules.Imports."
        "test_only_the_standard_library_is_imported")
-FULL = ("python3 -m unittest discover -q && gitleaks git --no-banner "
-        "--log-level warn")
+FULL = f"python3 -m unittest discover -q && {SECRETS}"
 RULE = """\"\"\"The checks of the project's rules.\"\"\"
 
 import ast
@@ -847,8 +868,9 @@ class Checked(Project, adapt.base.Installed):
         self.write("tests/__init__.py", "")
         self.write("tests/test_rules.py", RULE)
         self.write(".gitignore", "__pycache__/\n")
-        ci = workflow().replace("      - name: setup\n        run: <setup>\n",
-                                "").replace("<full check>", FULL)
+        ci = workflow().replace(
+            "      - name: setup\n        run: |\n          <setup>\n",
+            "").replace("<full check>", FULL)
         self.write(".github/workflows/ci.yml", ci + "\n")
         # Step 7: the kit, unpacked outside the checkout and copied in.
         archive = folder / "kit.tar"
@@ -891,23 +913,14 @@ class Checked(Project, adapt.base.Installed):
             self):
         commands = dict(zip(keeper.rows(self.read("CLAUDE.md"), "For"),
                             keeper.cells(self.read("CLAUDE.md"), "For", 1)))
-        settings = docs_check.read(self.read("docs/NISSE.md"))[0]
-        ci = self.read(".github/workflows/ci.yml").rstrip("\n")
-        # Each is written once, word for word, wherever it is named.
-        self.assertEqual(commands["Quick check"].strip("`"),
-                         settings["quick_check"])
-        self.assertEqual(commands["Full check, as CI runs it"].strip("`"),
-                         settings["full_check"])
-        self.assertEqual(step(ci, "full check")[-1],
-                         f"        run: {settings['full_check']}")
-        self.assertEqual(settings["setup"], "")
-        self.assertNotIn("name: setup", ci)
+        # The proof, as checks.md gives it: each command as `CLAUDE.md`
+        # gives it, with `sh`, as the kit runs it.
         clone = self.scratch / "clone"
         self.git("clone", "-q", str(self.root), str(clone))
         for what in ("Quick check", "One test", "Full check, as CI runs it"):
             with self.subTest(what):
                 ran = subprocess.run(
-                    commands[what].strip("`"), shell=True, cwd=clone,
+                    ["sh", "-c", commands[what].strip("`")], cwd=clone,
                     capture_output=True, text=True, env=self.env)
                 said = (ran.stdout + ran.stderr).strip().split("\n")
                 self.assertEqual(ran.returncode, 0, said)

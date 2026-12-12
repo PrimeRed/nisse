@@ -156,12 +156,14 @@ context (R17, R21).
 
 For a module with anything to look at, `nisse finish` runs the
 project's screenshot command from `docs/NISSE.md` when the module's
-last slice lands. The command is written once, at setup, and the
-helper does not improvise screenshots itself: done by hand, they
-would cost several steps at the point where a helper holds the most
-context. The pictures are saved under `docs/shots/<module>/`,
-replacing the last set, and the module doc's Built entry links them.
-A module with nothing to see skips this.
+last slice lands. The command is written once, at setup. Given a
+module's name as its last word, it saves that module's screens as
+PNG files in `docs/shots/<module>/`, replacing the last set, and
+passes with nothing saved while the module has no screen. The helper
+does not improvise screenshots itself: done by hand, they would cost
+several steps at the point where a helper holds the most context.
+The module doc's Built entry links the pictures. A module with
+nothing to see skips this.
 
 ### After the push
 
