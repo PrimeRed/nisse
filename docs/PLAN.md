@@ -10,11 +10,9 @@ December 2026: antikron was adopted and a run built `power` there,
 as its trial in `trials/phase-3.md` records.
 
 **The one next step:** Phase 4, its fifth step: `start` 2, checks
-first, the kit, and CI: the skill's steps 6 and 7, which give a new
-project the commands in its `CLAUDE.md`, a CI that runs exactly the
-full check with the two scans, and the kit with its check green.
-`start` 1 stops at an open pull request that holds the structure;
-this slice goes on from there. When the slice has landed, replace
+first, the kit, and CI: the skill's steps 6 and 7. It goes on from
+the open pull request where `start` 1 stops, and fills the slots it
+leaves, the publishing among them. When the slice has landed, replace
 this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8

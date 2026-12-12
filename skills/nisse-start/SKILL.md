@@ -18,8 +18,8 @@ reason, and at most four at a time.
 
 If your first message calls you a helper or a keeper, or you work on
 a `nisse/` branch, this skill is not for you. A project with code or
-docs of its own is not this skill's either: say so in one line, and
-that the skill `nisse-adapt` brings what exists into line.
+module docs of its own is not this skill's either: say so in one
+line, and that the skill `nisse-adapt` brings what exists into line.
 
 ## What the owner says
 
@@ -40,7 +40,7 @@ that the skill `nisse-adapt` brings what exists into line.
 | Checks | the commands in `CLAUDE.md`, CI, and the two scans | | not yet |
 | The kit | installed, with its check green | | not yet |
 | The first phase's designs | one design slice for each of its modules, built by helpers | | not yet |
-| The rubric | scored, what fails mended, and the landing | | not yet |
+| The rubric | scored, what fails mended, the landing, and the settings on GitHub | | not yet |
 
 A step that is not built yet: stop before it, as "Where it stops for
 now" says. Never do its work some other way.
@@ -51,28 +51,37 @@ now" says. Never do its work some other way.
    holds none, or several and the owner named none, ask which. One
    that is not here: `add_repo` with push access, then clone it.
    Work in its folder.
-2. **None yet.** A session cannot create a repository. Give the
-   owner the steps for a browser: on github.com, the + at the top,
-   New repository; its name; Private; tick "Add a README file";
-   Create repository. Ask "Done" (recommended) or "Later", and on
-   done, attach it as above. The README gives it a `main`, which a
-   pull request needs. A repository with no commit at all needs the
-   same: the owner adds a README on its page.
+2. **None yet.** Whether a session can create a repository has not
+   been tried, so the owner creates it. Give the steps for a
+   browser: on github.com, the + at the top, New repository; its
+   name; Private; tick "Add a README file"; Create repository. Ask
+   "Done" (recommended) or "Later", and on done, attach it as above.
+   The README gives it a `main`, which a pull request needs. A
+   repository with no commit at all needs the same: the owner adds
+   a README on its page.
 3. **See what is there.** `gh api repos/<owner>/<repo>` gives
    `default_branch` and `has_issues`. A new project holds at most a
-   README, a licence, a `.gitignore` and the owner's own material.
-   Code, docs of its own or `tools/nisse/` there: it is
-   `nisse-adapt`'s, as above, and you stop. A default branch that is
-   not `main`, or Issues switched off, is asked first, with the
-   steps for a browser: the kit works on `main` alone, and a run's
-   log is an issue.
+   README, a licence, a `.gitignore` and the owner's own material,
+   a plan or notes among it. Code, module docs or `tools/nisse/`
+   there: it is `nisse-adapt`'s, as above, and you stop. A default
+   branch that is not `main`, or Issues switched off, is asked
+   first, with the steps for a browser: the kit works on `main`
+   alone, and a run's log is an issue.
+4. **Work begun already.** An open pull request whose branch holds
+   `docs/sources/` or `docs/PLAN.md`
+   (`gh api repos/<owner>/<repo>/pulls`) is an earlier start's. Go
+   on from it, on its branch, at the first step whose work it lacks.
+   So too a `main` where such a pull request was merged early: its
+   module docs all stubs, with no code and no `tools/nisse/`. Go on
+   from `main` then, on a branch of your own.
 
 ## How you work
 
 - **On a branch.** The one the session's instructions name, or one
-  of your own; never one under `nisse/`, which is a slice's. Commit
-  at the end of each step and push, so that nothing the owner said
-  is lost if this conversation ends.
+  of your own; never one under `nisse/`, which is a slice's. Copy
+  the templates in first, write each answer into its place as it is
+  given, and commit and push at the end of each step, so that
+  nothing the owner said is lost if this conversation ends.
 - **Hold little.** Every step pays again for all this conversation
   holds. Read the owner's material once, as
   [`interview.md`](interview.md) says, and have a subagent read
@@ -85,7 +94,8 @@ now" says. Never do its work some other way.
   [`structure.md`](structure.md) says. A slot in a template reads
   `TODO:` and what goes there.
 - **The name.** Once the owner has picked it, name this conversation
-  `<Name>-start` (`set_session_title`).
+  `<Name>-start` (`set_session_title`, with your own session id,
+  which `get_session` with no id gives).
 
 ## Where it stops for now
 
@@ -93,8 +103,8 @@ After the modules, the structure is on the branch: `CLAUDE.md`,
 `docs/NISSE.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`,
 `docs/RULES.md`, `docs/QUEUE.md`, a stub for every module, and the
 shelf. Its only slots left are those the checks fill: the commands
-in `CLAUDE.md`, and in `docs/NISSE.md` the commands and the
-publishing steps.
+in `CLAUDE.md`, and in `docs/NISSE.md` the commands, with the
+publishing steps where something is published.
 
 Push, and open its pull request with
 `gh api repos/<owner>/<repo>/pulls -f title=... -f head=<branch> -f base=main -f body=...`,
@@ -102,7 +112,9 @@ its body what it holds and what waits. Then tell the owner in a few
 lines: the modules by phase, the pull request, and that the checks,
 the kit, the first phase's designs and the landing come in a later
 version of this skill, which goes on from that pull request. Nothing
-is merged before then.
+is merged before then. Ask the owner to leave it unmerged: GitHub
+would let them merge it, since it has no checks yet, and the docs
+would reach `main` with no kit to run them.
 
 ## What you never do
 

@@ -225,32 +225,44 @@ None.
   never done; the steps after the modules say they are not built
   yet. The build settled:
   - Start needs a repository with a `main`, which a pull request
-    needs, and a session cannot create one: the owner does, with
-    the steps for a browser and "Add a README file" ticked. A
-    repository with code, docs of its own or the kit is adapt's.
+    needs. Whether a session can create one is untried (F15), so the
+    owner does, with the steps for a browser and "Add a README file"
+    ticked. A repository with code, module docs or the kit is
+    adapt's; a plan or notes there are the owner's material.
   - The owner's material goes on the shelf as soon as it is given,
-    and the interview drafts its answers from it. Research comes
-    before the stack is asked. A shelf file over about 30 KB is read
-    by a subagent, so that this conversation holds its parts and not
-    its text.
-  - Each answer of the interview has one home: what it is and who
-    it is for open `docs/PLAN.md` and `CLAUDE.md`, what matters most,
-    the constraints and the stack are decisions in `docs/PLAN.md`,
-    whether the owner codes shapes "Who decides", and the name is
-    `name` in `docs/NISSE.md`.
+    and anything long comes as a file added on GitHub, since words
+    copied out of a conversation cannot be checked byte for byte. A
+    shelf file over about 30 KB is read by a subagent, so that the
+    conversation holds its parts and not its text. A part is a
+    section at the top level below the file's title.
+  - The interview runs in three rounds, its answers drafted from the
+    material: what it is, who it is for, what done looks like and
+    what matters most; then the constraints and whether the owner
+    codes; then, after research where it is needed, the stack and
+    the name. Each answer is written into its place as it is given,
+    and each step ends with a commit, so a later conversation goes
+    on from an open pull request that holds the work.
   - Steps 4 and 5 fill every slot of the templates but those the
     checks fill: the four commands in `CLAUDE.md`, and in
-    `docs/NISSE.md` the setup, the checks, the screenshot and the
-    publishing. The docs check fails while any is left, so none can
-    be forgotten. "Risky changes" starts as "Nobody yet.".
-  - A stub opens with a design slice, and a part of the shelf that
-    belongs to no module yet is a line in `docs/QUEUE.md`. The
-    index lists only what modules point to.
+    `docs/NISSE.md` the setup, the checks, the screenshot, and the
+    publishing where something is published. The docs check fails
+    while any is left, so none can be forgotten. "Risky changes"
+    starts as "Nobody yet.".
+  - A stub opens with a design slice, and owns neither its doc nor
+    what the checks step writes for the whole project: no branch may
+    change a file that a stub owns. A part of the shelf that belongs
+    to no module yet is a line in `docs/QUEUE.md`.
   - [`test_start.py`](../../tests/test_start.py) holds the skill's
     shape, and sets a small project up from the templates as the
-    first five steps say, with no model: the docs check finds only
-    the slots the checks fill, passes once they are filled, every
-    shelf file is pointed to, each phase closes with its
-    walkthrough, and a keeper would design the first module first.
+    first five steps say, with no model: the docs check finds the
+    slots the checks fill and no others, and passes once they are
+    filled; every part of the shelf is pointed to, by a heading with
+    a number in it among them; and a keeper would design the first
+    module first.
 
-  Sized M: about 330 lines of skill and 510 of tests.
+  Left for others: the index names a shelf file that only a queue
+  line points to as one that nothing points to, where the rubric
+  takes a queue line as enough. The settings on GitHub are asked at
+  the landing, with the rubric.
+
+  Sized M: about 370 lines of skill and 590 of tests.

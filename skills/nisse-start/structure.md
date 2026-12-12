@@ -3,7 +3,7 @@
 Steps 4 and 5. They write the project's first docs from the
 templates, out of what the interview settled and what the shelf
 holds. The owner agrees the architecture and the list of modules,
-each as one picture, before a stub is written.
+each shown whole in one message, before a stub is written.
 
 ## What is written
 
@@ -11,12 +11,14 @@ each as one picture, before a stub is written.
 |---|---|---|---|
 | `docs/PLAN.md` | `PLAN.md` | what it is for and what done looks like; the phases, each with what ends it; the decisions, each once | none |
 | `docs/ARCHITECTURE.md` | `ARCHITECTURE.md` | the components and how they talk; the contract every module meets; what the build refuses | none |
-| `docs/RULES.md` | `RULES.md` | the template's rules, then the project's own, each with its check or "prose only" | none |
+| `docs/RULES.md` | `RULES.md` | the template's rules, then the project's own, each with its check or "prose only". The slot's row is taken out where it has none | none |
 | `docs/QUEUE.md` | `QUEUE.md` | a line for each part of the shelf that belongs to no module yet | none |
 | `CLAUDE.md` | `CLAUDE.md` | what it is and who it is for, who decides, where things are, the boundaries | the four commands, which the checks fill |
-| `docs/NISSE.md` | `NISSE.md` | the name, `sensitive`, `extra_sections`, and under "Risky changes", "Nobody yet." | `setup`, `quick_check`, `full_check`, `screenshot` and the publishing, which the checks fill |
+| `docs/NISSE.md` | `NISSE.md` | the name, `sensitive`, `extra_sections`; under "Risky changes", "Nobody yet."; under "Publishing", "None." where nothing is published | `setup`, `quick_check`, `full_check`, `screenshot`, and the publishing where something is published, which the checks fill |
 | `docs/modules/<module>.md` | `module.md` | a stub, as below | none |
 
+- **The heading** of `CLAUDE.md` is the project's own plain name,
+  which the name question offered.
 - **Who decides,** in `CLAUDE.md`: the owner decides what the
   product does. An owner who does not read code is asked in plain
   words, as a question with two to four answers to tap, the
@@ -25,8 +27,8 @@ each as one picture, before a stub is written.
 - **Where things are,** in `CLAUDE.md`: the template's lines, and
   one line for each source folder of the contract.
 - **The boundaries,** in `CLAUDE.md`: the constraints the interview
-  settled, and that a change to what a person types or sees waits
-  for the owner.
+  settled, each named by its decision's tag in `docs/PLAN.md`, and
+  that a change to what a person types or sees waits for the owner.
 
 ## The architecture
 
@@ -82,7 +84,8 @@ questions. "Is this the breakdown?", with "Yes" (recommended),
 "Change something", and a smaller first phase where one would let
 the owner try it sooner. And for the first phase's walkthrough,
 "What would you do first, to try it?", with answers drafted from
-what done looks like: its Purpose is written in the owner's words.
+what done looks like: its Purpose is written in the words the owner
+chose.
 
 ## A stub for each
 
@@ -99,11 +102,16 @@ From `module.md`, as `docs/modules/<module>.md`:
 - **depends:** the modules it builds on. A walkthrough depends on
   every other module of its phase.
 - **files:** globs for its code and its tests, where the contract
-  puts them, and never its doc. Where two modules' globs match one
-  file, the glob with the longer fixed part owns it.
+  puts them. Never its doc, and never what the checks step writes
+  for the whole project, the build file, the test runner and CI:
+  those belong to no module, since no branch may change a file that
+  a stub owns. Where two modules' globs match one file, the glob
+  with the longer fixed part owns it.
 - **sources:** its parts of the shelf, each as
-  `docs/sources/<file>#<heading>`, the heading in small letters with
-  a hyphen for each space, or `[]` where it has none.
+  `docs/sources/<file>#<heading>`, or `[]` where it has none. The
+  heading is written as GitHub makes its link: in small letters,
+  punctuation dropped, a hyphen for each space, and `-1` after a
+  heading used a second time. `## 2. Reminders` is `#2-reminders`.
 - **connectors:** `[]`. A connected account is the owner's leave,
   given with a design.
 - **done_check:** the one command CI runs to prove it, as the
@@ -118,7 +126,9 @@ The body is the template's. Write its heading,
 owner's words where they gave them, with what it does not do; and
 two to four draft lines of Acceptance, each something the module can
 be seen to do. Leave the other sections as the template has them:
-each says what its design will write there.
+each says what its design will write there. Where the owner's words
+hold `TODO`, `TBD`, `FIXME` or `XXX`, that word goes in backticks:
+the docs check reads it bare as a slot left open.
 
 Then, in `docs/NISSE.md`: `sensitive` takes the `files` of each
 module that handles sign-in, payments, stored personal data or

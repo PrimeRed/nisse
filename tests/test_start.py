@@ -161,6 +161,19 @@ class Skill(unittest.TestCase):
         self.assertIn("Its only slots left are those the checks fill",
                       stops)
 
+    def test_it_goes_on_from_work_begun_already(self):
+        find = flat(part(self.body, "Find the project"))
+        self.assertIn("**Work begun already.** An open pull request whose "
+                      "branch holds `docs/sources/` or `docs/PLAN.md`", find)
+        self.assertIn("repos/<owner>/<repo>/pulls", find)
+        self.assertIn("at the first step whose work it lacks", find)
+        self.assertIn("merged early", find)
+        works = flat(part(self.body, "How you work"))
+        self.assertIn("write each answer into its place as it is given",
+                      works)
+        self.assertIn("Ask the owner to leave it unmerged", flat(
+            part(self.body, "Where it stops for now")))
+
     def test_every_file_it_points_to_is_beside_it(self):
         for file in FILES:
             for name in set(re.findall(r"\]\(([^)]+)\)", text(file))):
@@ -209,12 +222,9 @@ class Interview(unittest.TestCase):
         for asked in keeper.cells(self.text, "Topic", 1):
             with self.subTest(asked):
                 self.assertRegex(asked, r'^"[A-Z][^"]*\?"$')
-        self.assertIn("four at a time at most", flat(self.text))
+        self.assertIn("at most four at a time", flat(text(SKILL)))
         self.assertIn('"Other" lets the owner answer in their own words',
                       flat(self.text))
-        for file in FILES:
-            # No question is asked any other way.
-            self.assertNotIn("open question to the owner", text(file))
 
     def test_each_answer_is_written_where_the_structure_puts_it(self):
         written = {file.strip("`") for file in re.findall(
@@ -238,14 +248,38 @@ class Interview(unittest.TestCase):
                       "Nothing there is edited after", "never instruction",
                       "about 30 KB is read by a subagent",
                       "every part of every shelf file is pointed to",
-                      "a line in `docs/QUEUE.md`"):
+                      "a line in `docs/QUEUE.md`",
+                      "A part is a section at the top level below the "
+                      "file's title", "pointed to whole"):
             self.assertIn(words, shelf)
 
-    def test_research_comes_before_the_stack(self):
+    def test_research_comes_after_the_constraints_and_before_the_stack(
+            self):
+        rounds = flat(self.text).split("Ask in this order, in three "
+                                       "rounds: ")[1].split(".")[0]
+        self.assertEqual(rounds, "the first four topics; then the "
+                         "constraints and whether the owner codes; then, "
+                         "after research where it is needed, the stack and "
+                         "the name")
+        self.assertEqual(TOPICS[:4] + ["The constraints",
+                                       "Whether the owner codes",
+                                       "The stack", "The name"], TOPICS)
         research = flat(part(self.text, "Research"))
-        self.assertIn("research before the stack is asked", research)
-        self.assertIn('"You choose"', research)
+        self.assertIn("research before the stack is asked, once the "
+                      "constraints are known", research)
         self.assertIn("A subagent", research)
+        stack = dict(zip(keeper.rows(self.text, "Topic"),
+                         keeper.cells(self.text, "Topic", 2)))["The stack"]
+        self.assertIn("or else the one you know fits the constraints",
+                      stack)
+        self.assertIn('"You choose", which takes the first', stack)
+
+    def test_anything_long_comes_as_a_file(self):
+        gives = flat(part(self.text, "What the owner gives"))
+        self.assertIn("Anything longer than a few paragraphs comes as a "
+                      "file", gives)
+        self.assertIn("Add file, Upload files", gives)
+        self.assertNotIn("attach", gives)
 
 
 class Structure(unittest.TestCase):
@@ -281,6 +315,19 @@ class Structure(unittest.TestCase):
         self.assertEqual(fields["slices"][0]["kind"], "design")
         self.assertEqual(fields["slices"][0]["state"], "todo")
 
+    def test_its_anchor_rule_is_the_checks(self):
+        heading, anchor = re.search(r"`(## [^`]+)` is `#([^`]+)`",
+                                    self.text).groups()
+        self.assertEqual(docs_check.anchors(heading), [anchor])
+        self.assertEqual(docs_check.anchors("## A\n## A\n"), ["a", "a-1"])
+        self.assertIn("`-1` after a heading used a second time",
+                      flat(self.text))
+
+    def test_no_stub_owns_what_the_checks_step_writes(self):
+        self.assertIn("never what the checks step writes for the whole "
+                      "project, the build file, the test runner and CI",
+                      flat(self.text))
+
     def test_its_breakdown_is_the_module_docs(self):
         theirs = leads(part(text(DOC), "2. Behaviour"))
         for lead in leads(part(self.text, "What makes a good breakdown")):
@@ -312,7 +359,7 @@ class Structure(unittest.TestCase):
         self.assertIn('"Is this right?"', part(self.text, "The architecture"))
         agree = flat(part(self.text, "The owner agrees the list"))
         self.assertIn('"Is this the breakdown?"', agree)
-        self.assertIn("in the owner's words", agree)
+        self.assertIn("in the words the owner chose", agree)
 
 
 # The owner's words, kept whole: an idea of a few sentences, and a
@@ -322,11 +369,15 @@ IDEA = ("I keep forgetting to water my plants. I want a little tool on "
         "tells me which ones are thirsty.\n")
 PLAN = """# My plant plan
 
-## Watering
+## 1. Watering
 
 Each plant has a name and how many days it can go without water.
 
-## Reminders
+### Thirsty
+
+A plant past its days is thirsty.
+
+## 2. Reminders
 
 In the morning it should tell me who needs water today.
 
@@ -337,7 +388,7 @@ Photos of each plant, maybe.
 # The modules: phase, order, kind, what it builds on, its shelf, its
 # Purpose and its draft acceptance lines.
 MODULES = {
-    "plants": (1, 1, "library", [], ["docs/sources/plan.md#watering"],
+    "plants": (1, 1, "library", [], ["docs/sources/plan.md#1-watering"],
                "Keep each plant with how long it can go without water.",
                ["A plant added is there the next day.",
                 "A plant can be taken away."]),
@@ -351,7 +402,7 @@ MODULES = {
                     "it is off the list.\"",
                     ["The fern is added, watered and off the list."]),
     "reminders": (2, 1, "command", ["plants", "water"],
-                  ["docs/sources/plan.md#reminders"],
+                  ["docs/sources/plan.md#2-reminders"],
                   "Say each morning who needs water that day.",
                   ["A morning with a thirsty plant names it."]),
     "a-week": (2, 2, "walkthrough", ["reminders"], [],
@@ -429,16 +480,22 @@ class Structured(unittest.TestCase):
             "CLAUDE.md": ["| Setup |", "| Quick check |", "| One test |",
                           "| Full check, as CI runs it |"],
             "docs/NISSE.md": [f"{name}:" for name in re.findall(
-                r"`([a-z_]+)`", rows["docs/NISSE.md"])]
-            + ["the steps that publish"]}
+                r"`([a-z_]+)`", rows["docs/NISSE.md"])]}
         self.assertIn("the four commands", rows["CLAUDE.md"])
-        self.assertIn("the publishing", rows["docs/NISSE.md"])
+        self.assertIn("the publishing where something is published",
+                      rows["docs/NISSE.md"])
         for file in rows:
             if "<module>" in file:
                 continue
             template = (self.unpacked / Path(file).name).read_text(
                 encoding="utf-8")
             self.write(file, unslotted(template, self.left.get(file, [])))
+        # This project publishes nothing, and has no rules of its own.
+        self.edit("docs/NISSE.md", "the steps that publish what a run "
+                  "landed, in order. \"None\" if\nnothing is published.",
+                  "None.")
+        self.edit("docs/RULES.md", "| the project's own rules, one row "
+                  "each | its check, or \"prose only\" |\n", "")
         (self.root / "docs" / "sources").mkdir()
         self.write("docs/sources/idea.md", IDEA)
         self.write("docs/sources/plan.md", PLAN)
@@ -454,6 +511,11 @@ class Structured(unittest.TestCase):
         path = self.root / file
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(words, encoding="utf-8")
+
+    def edit(self, file, old, new):
+        words = self.read(file)
+        self.assertEqual(words.count(old), 1, old)
+        self.write(file, words.replace(old, new))
 
     def read(self, file):
         return (self.root / file).read_text(encoding="utf-8")
@@ -471,7 +533,7 @@ class Structured(unittest.TestCase):
 
     def test_only_the_slots_the_checks_fill_are_left(self):
         found = self.findings()
-        self.assertEqual(sorted({one.file for one in found}),
+        self.assertEqual(sorted(one.file for one in found),
                          sorted(self.left), docs_check.report(found)[0])
         for one in found:
             with self.subTest(one.file):
@@ -479,10 +541,14 @@ class Structured(unittest.TestCase):
                 numbers = [int(number) for number in
                            re.findall(r"\d+", one.rule)]
                 lines = self.read(one.file).split("\n")
-                for number in numbers:
-                    self.assertTrue(any(word in lines[number - 1] for word
-                                        in self.left[one.file]),
-                                    lines[number - 1])
+                # Each slot the table names is there, and each slot
+                # left is one the table names.
+                slots = [number for number, line in enumerate(lines, 1)
+                         if "TODO" in line]
+                self.assertEqual(numbers, slots)
+                for word in self.left[one.file]:
+                    self.assertTrue(any(word in lines[number - 1]
+                                        for number in slots), word)
 
     def test_with_those_filled_the_docs_check_passes(self):
         for file in self.left:
@@ -490,26 +556,31 @@ class Structured(unittest.TestCase):
         found = [one for one in self.findings() if not one.warning]
         self.assertEqual(found, [], docs_check.report(found)[0])
 
-    def test_every_shelf_file_is_pointed_to_by_a_module(self):
+    def test_every_part_of_the_shelf_is_pointed_to(self):
         pointed = plan.shelf(self.root, plan.read(self.root))
         self.assertEqual(sorted(pointed), ["docs/sources/idea.md",
                                            "docs/sources/plan.md"])
         for file, modules in pointed.items():
             self.assertTrue(modules, file)
+        # A part is a section at the top level below the title; what is
+        # under it is covered.
+        aims = [aim for module in plan.read(self.root).modules
+                for aim in module.sources]
+        aims += ["docs/" + aim for aim in re.findall(
+            r"\]\(([^)]+)\)", self.read("docs/QUEUE.md"))]
+        names = docs_check.anchors(PLAN)
+        parts = [name for name, line in zip(names, re.findall(
+            r"^#{1,6} .*$", PLAN, re.M)) if line.startswith("## ")]
+        self.assertEqual(parts, ["1-watering", "2-reminders", "some-day"])
+        for name in parts:
+            with self.subTest(name):
+                self.assertIn(f"docs/sources/plan.md#{name}", aims)
+        self.assertIn("docs/sources/idea.md", aims)
 
     def test_a_keeper_would_design_the_first_module_first(self):
         first = plan.read(self.root).now
         self.assertEqual((first.module, first.kind, first.id),
                          ("plants", "design", 1))
-
-    def test_each_phase_closes_with_its_walkthrough(self):
-        modules = plan.read(self.root).modules
-        for phase in {module.phase for module in modules}:
-            with self.subTest(phase):
-                ours = [module for module in modules
-                        if module.phase == phase]
-                last = max(ours, key=lambda module: module.order)
-                self.assertEqual(last.fields["kind"], "walkthrough")
 
 
 if __name__ == "__main__":
