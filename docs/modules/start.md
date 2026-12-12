@@ -1,6 +1,6 @@
 ---
 module: start
-state: built
+state: building
 approved: 2026-12-07
 kind: skill
 phase: 4
@@ -15,6 +15,8 @@ slices:
   - {id: 1, kind: build, title: "interview, architecture, modules and stubs", size: M, state: landed}
   - {id: 2, kind: build, title: "checks first, the kit, and CI", size: M, state: landed}
   - {id: 3, kind: build, title: "the first phase's designs, and the rubric", size: M, state: landed}
+  - {id: 4, kind: build, title: "the kind of thing it is, asked, and researched", size: S, state: todo}
+  - {id: 5, kind: build, title: "a rough sketch to try before the plan is agreed", size: M, state: todo}
 ---
 
 # start: the skill that sets a new project up
@@ -38,20 +40,25 @@ ends when a run could begin.
 
 ### The steps
 
-1. **Interview.** What it is, who it is for, what done looks like,
-   what matters most, the constraints, the stack (or "you choose"),
-   whether the owner codes. And the name its nisse will carry: a
+1. **Interview.** What it is, who it is for, what kind of thing it
+   is (D44), what done looks like, what matters most, the
+   constraints, the stack (or "you choose"), whether the owner codes. And the name its nisse will carry: a
    folklore name that fits (three are offered) or the project's own
    plain name (D19).
 2. **The owner's material goes on the shelf, whole** (D18). A rough
    plan, however long, is saved to `docs/sources/` as given and read
    once. Nothing in it is lost if it does not fit a module doc.
-3. **Research**, when the stack or domain is unfamiliar. A subagent
-   returns a short summary. Shallow research is the commonest cause
-   of a bad plan (R7).
+3. **Research**, when the stack or domain is unfamiliar, and always
+   for the kind of thing it is: its usual parts, and what those who
+   built one learned the hard way (D44). A subagent returns a short
+   summary. Shallow research is the commonest cause of a bad plan
+   (R7).
 4. **Architecture.** The components, the contract every module
    meets, what the build refuses. Project-wide decisions go to
-   `docs/PLAN.md`, each once.
+   `docs/PLAN.md`, each once. Before the owner agrees it, a rough
+   version of the main thing is made for the owner to try, and
+   thrown away whatever the answer: a wrong shape is found and
+   scrapped here, before anything is designed (D45).
 5. **Modules.** The list, each with its kind, phase, order, what it
    depends on, the files it owns, its slices and its done-check.
    **Every module gets a stub**: purpose, draft acceptance lines, a

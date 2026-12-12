@@ -9,12 +9,12 @@ keeper's skill is on the owner's account. Phase 3 closed on 11
 December 2026: antikron was adopted and a run built `power` there,
 as its trial in `trials/phase-3.md` records.
 
-**The one next step:** Phase 4, its seventh step: `trials` 6, the
-idea and rough-plan fixtures and the Phase 4 trial. The skills go up
-to the owner's account again first, since `start` is new there and
-the keeper's skill has changed for its designs' run. When the slice
-has landed, replace this line with the next slice in the order given
-in §7.
+**The one next step:** Phase 4, its seventh step: `start` 4, the
+kind of thing a project is, asked and researched (D44). Then `start`
+5, the rough sketch (D45), and then `trials` 6, the Phase 4 trial,
+for which the skills go up to the owner's account again. When the
+slice has landed, replace this line with the next slice in the order
+given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner
@@ -231,7 +231,8 @@ rule on main at the Phase 2 trial. Phase 3: `toolkit` 8 and `keeper`
 5, which the Phase 2 trial asked for, then `adapt` 1, `adapt` 6
 (what antikron's first adoption asked for) and `trials` 5 (antikron
 adopted). Phase 4: `toolkit` 9, `helper` 4 and `adapt` 7, which the
-Phase 3 trial asked for, then `start` 1 to 3 and `trials` 6.
+Phase 3 trial asked for, then `start` 1 to 5 and `trials` 6.
+`start` 4 and 5 were added on 12 December 2026 (D44, D45).
 
 The nisse's own build follows D21 through its trials: each phase's
 trial uses what that phase built the way a run would, so it is that
@@ -296,6 +297,8 @@ Dated 7 December 2026 unless a row gives another date.
 | D41 | The first check-in under a new helper is 15 minutes after it starts, and the later ones 50. A slice takes minutes, and a lost event or a dead helper was waited on for up to 50 (10 December 2026) |
 | D42 | The analyst is shown each ceiling beside the run's medians, so that a ceiling every slice crosses reads as the ceiling's fault. In the Phase 2 trial it named each slice's own reason and missed a ceiling set low on purpose (10 December 2026) |
 | D43 | Where a project's own checks refuse the nisse's files (the kit, the headers, `docs/NISSE.md`, the index and the shelf), adopt makes the smallest change that has them leave those alone and judge everything else as before, each change asked of the owner first. Antikron's checks on where each file sits and on repeated lines refuse the kit, and nothing in the kit can meet them (11 December 2026) |
+| D44 | Start asks what kind of thing a project is (a website, a phone app, a tool a person runs, a job that runs on its own), offering two to four kinds that fit, each with its trade-off in a line, and its research then looks up that kind's usual parts and pitfalls. Builders that work are said to hold to known shapes, and the kind was only implied before (12 December 2026) |
+| D45 | Before the owner agrees the plan, start has a rough, throwaway version of the main thing made for the owner to try, so that a wrong shape is found and scrapped before anything is designed. It costs more on every new project, which the owner accepted over trying the shape only after the first phase (12 December 2026) |
 
 ## 9. Risks
 
