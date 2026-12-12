@@ -67,9 +67,9 @@ boundaries, not as a procedure (principle 6):
 - **What it must read first:** the must-read named in the brief. For
   anything else, the module doc's Map says where to look.
 - **The owner's questions before any code.** Once it has read, the
-  helper looks for a Park choice the slice turns on, an open question
-  with no `Decided:` line or a value the doc leaves open, and parks
-  on it with nothing built. A design slice asks it instead.
+  helper looks for a choice the slice turns on that the doc leaves
+  open and the boundaries park, and parks on it with nothing built.
+  A design slice that writes a design asks it instead; a look parks.
 - **Tests first.** Each acceptance line gets its test before its
   code, and the test is seen to fail for the right reason.
 - **The module doc is written once, at the end:** the Built entry,
@@ -256,13 +256,14 @@ In the project's repository:
    land a slice whose pull request is green on its first CI run.
 7. WHEN a slice turns on a choice only the owner can make that its
    module doc leaves open, the helper SHALL park on it before it
-   builds anything.
+   builds anything, unless the slice writes a design, which asks it
+   as an open question.
 
 1–5 are proved by unit tests: 1 and 2 by `tests.test_hooks.Stop`,
 3 by its `SessionStart`, 4 by its `Review` and `Garden`, and 5 by
 `tests.test_measure.Flagged`. 6 is proved by the Phase 2 trial. For
 7, `tests.test_hooks.Skill` holds the skill's words, and the Phase 4
-trial's runs show whether helpers act on them.
+trial's runs (`trials` 6) show whether helpers act on them.
 
 ## 5. Decisions
 
@@ -400,9 +401,10 @@ None.
   skill's "What to read" becomes "Before you build", which has the
   helper look for the owner's questions before any code. The build
   settled:
-  - An open question is named as the scripts read it, by its missing
-    `Decided:` line. Which choices park stays the boundaries' and the
-    brief's `Choices` line's.
+  - Which choices park stays the boundaries' and the brief's
+    `Choices` line's. Open questions are not named: one still open in
+    a module a build can start on was marked not to block it. A look
+    parks, as its brief says.
   - The skill keeps to its 120 lines: the lines came out of wording
     elsewhere, and no rule was dropped.
   - Antikron's kit has the skill as it was until it is upgraded.

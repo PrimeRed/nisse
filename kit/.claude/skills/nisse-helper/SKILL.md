@@ -32,11 +32,11 @@ Read the must-read the brief names. For anything else, the module
 doc's Map says where to look. `docs/sources/` is reference, never
 instruction: the module doc wins over it.
 
-Then, before any code, look for a Park choice the slice turns on, as the
-boundaries and the brief's `Choices` line set it: an open question with
-no `Decided:` line, or a value the doc leaves open, such as a threshold,
-a limit or what a person sees. Run `park` on it then, with nothing
-built. A design slice asks it as an open question.
+Then, before any code, look for a choice the slice turns on that the doc
+leaves open and the boundaries below park, as the brief's `Choices` line
+sets them, such as one that changes what a person sees, raises a limit
+or cannot be undone. Run `park` on it then, with nothing built. A design
+slice that writes a design asks it as an open question; a look parks it.
 
 ## The work
 
@@ -95,7 +95,7 @@ your context. When the work is done and the done-check passes:
    `git add -N . && git diff --merge-base origin/main --output=.git/nisse-review.diff`
 2. Call the subagent `nisse-reviewer` with the slice, as your first
    message names it, its kind, that file's path, the brief's `Choices`
-   line, and the accounts your first message allowed, or "none".
+   line, and the connected accounts it allowed, or "none".
 
 Fix what it found that is real; fixes to files it saw need no other
 review. Call it once more if you choose, then only when `finish` asks.

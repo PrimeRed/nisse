@@ -30,7 +30,6 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(REPO / "tests"))
 import cli  # noqa: E402
 import decide  # noqa: E402
-import questions  # noqa: E402
 import test_landing as landing  # noqa: E402
 import test_toolkit as base  # noqa: E402
 from test_measure import Record  # noqa: E402
@@ -195,13 +194,15 @@ class Skill(unittest.TestCase):
                         heads.index("The work"))
         part = self.body.split("## Before you build\n")[1].split("\n## ")[0]
         said = " ".join(part.split())
-        for words in ("before any code", "`park`", "with nothing built",
-                      "the brief's `Choices` line", "A design slice"):
+        for words in ("before any code", "the boundaries below park",
+                      "the brief's `Choices` line", "`park`",
+                      "with nothing built", "a look parks it"):
             self.assertIn(words, said)
-        # An open question waits while it lacks the line that the kit's
-        # scripts read as its answer.
-        mark = re.search(r"no `(\w+:)` line", said)[1]
-        self.assertTrue(questions.DECIDED.search(f"{mark} yes, by the owner"))
+        # A design slice that writes a design asks the owner instead.
+        self.assertIn("asks it as an open question", said)
+        # A look's brief says the same of a look.
+        self.assertIn("A question for the owner parks the module",
+                      cli.LOOK_MAY)
 
     def test_every_project_file_it_names_is_one_a_project_has(self):
         named = set(re.findall(r"`((?:docs/)?[A-Z]+\.md)`", self.body))
