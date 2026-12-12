@@ -18,7 +18,7 @@ slices:
   - {id: 4, kind: build, title: "convert: a verified map, zones and pin tests", size: M, state: todo, phase: 5}
   - {id: 5, kind: build, title: "re-plan, and upgrading the kit", size: S, state: todo, phase: 5}
   - {id: 6, kind: build, title: "adopt as antikron is: its width, its record of questions, the old nisse's settings", size: M, state: landed}
-  - {id: 7, kind: build, title: "the dry run also builds what the project makes from its docs", size: S, state: todo, phase: 4}
+  - {id: 7, kind: build, title: "the dry run also builds what the project makes from its docs", size: S, state: landed, phase: 4}
 ---
 
 # adapt: the skill that brings what exists into line
@@ -82,6 +82,13 @@ The project keeps its reading rule, its gates and its hand-over
 format. If its instructions say "read these four documents first",
 its helpers do. What that costs shows up in the measured tables, and
 becomes a question for Align later, on figures.
+
+Before it asks, Adopt tries itself on a scratch copy. It runs the
+project's full check, and proposes the smallest change to a check
+that refuses the nisse's files (D43). It builds what the project
+makes from its docs, from main and from the adoption, and asks of
+each output where the two differ, since a header that only shows
+fails no check.
 
 ### Shelve (D18)
 
@@ -204,8 +211,17 @@ before it is packed, the skill takes the kit from `kit/`.
    pin tests before any module doc proposes a change.
 5. Every question to the owner SHALL be a tap question, and every
    proposed change SHALL state its reason.
+6. WHEN a project builds anything from its docs, Adopt SHALL build
+   it from main and from the adoption before it asks, and SHALL ask
+   the owner of each output the adoption shows in before it changes
+   the build.
 
-1 is proved by the Phase 3 trial; 2–5 by the Phase 5 trial.
+1 is proved by the Phase 3 trial; 2–5 by the Phase 5 trial. For 6,
+`tests.test_adapt.Adoption` builds a page from a project's docs with
+no model: the headers show in it while every check passes, and the
+smallest change builds main's page again. The next adoption of a
+project that builds from its docs shows whether a conversation acts
+on it.
 
 ## 5. Decisions
 
@@ -221,6 +237,8 @@ before it is packed, the skill takes the kit from `kit/`.
 | The kit travels inside the skill as one archive | A single file keeps the kit's `.claude/` folder and the launcher's leave to run, whatever an upload does with folders whose names start with a dot. It also keeps the helper's `SKILL.md` from reading as a second skill of the upload | The kit's folder copied into the skill as it is; the kit taken from this repository at each adoption, which would change the Interface |
 | A fault the docs check finds in the project's own text is the owner's, mended in a pull request of its own before the adoption | Adopt changes nothing but what it names (acceptance 1), and every change is the owner's to allow (D5) | Mending it inside the adoption; a setting that switches the rule off |
 | The kit fits a project's own rules, where they are sound, rather than the project fitting the kit's | Antikron's first adoption stopped on three: its width of 72 characters, its own record of answered questions, and the old nisse's settings in the kit's file. Changing its rules would have cost a day by hand and every later design. The owner chose that the nisse fit antikron (11 December 2026) | Changing antikron's rules first; leaving antikron for Align |
+| What the project builds from its docs is built from main and from the adoption, and each output where they differ is asked of the owner | A header that only shows fails no check: antikron's docs page printed each one as text, and was mended after the adoption at the owner's word (Phase 3 trial, finding 1). The difference finds whatever shows, in any build | Searching what is built for a header's fields; leaving it for the owner to notice |
+| A no to a build's change leaves the adoption going on | What only shows stops no landing, where a check that refuses the kit stops every one | Ending the adoption, as a no to a check's change does |
 | Where nothing in the kit can meet a check of the project's, the check is changed as little as will leave the nisse's files alone, asked first | Antikron's gate on where each file sits is a list of places, and its gate on repeated lines reads its tools folder: the kit's files fail both wherever they are. The owner decided D43 | Adopt stopping there; the kit rewritten to suit one project |
 
 ## 6. Map
@@ -326,3 +344,20 @@ None.
     with all three, and holds every line the adoption writes to 72.
 
   affects: doc-model, toolkit
+- **Slice 7, 12 December 2026.** What the Phase 3 trial asked of
+  adapt (finding 1): antikron's docs page printed each header as
+  text, and no check refused it. The build settled:
+  - The dry run builds what the project makes from its docs, as its
+    CI, publish steps and build files say, from main and from the
+    adoption, outside the checkout, and never publishes. Where the
+    two differ, but for a date, the adoption shows: a header, or a
+    page for a file it adds or moves.
+  - Each such output is one question: the smallest change to the
+    build that leaves the nisse's out (recommended), leave it
+    showing, or stop. What cannot be built here is named at the end.
+  - [`test_adapt.py`](../../tests/test_adapt.py) holds the step's
+    words, and builds a page from its project's docs: the headers
+    show while the kit's check passes, and the smallest change
+    builds main's page again, byte for byte.
+
+  Sized S: about 45 lines of skill and 95 of tests.

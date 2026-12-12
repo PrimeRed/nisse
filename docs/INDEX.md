@@ -13,7 +13,7 @@ again.
 | [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 8 of 9 |
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 3 of 4 |
 | [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 4 of 5 |
-| [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 2 of 7 |
+| [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 3 of 7 |
 | [`start`](modules/start.md) | skill | approved | 4 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 3 |
 
 ## Now

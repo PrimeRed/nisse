@@ -31,7 +31,7 @@ a `nisse/` branch, this skill is not for you.
 
 | Level | For | What changes | Built |
 |---|---|---|---|
-| Adopt | a project with a good structure of its own: one doc for each module | the least possible: the kit, a header on each module doc, two steps in CI, `docs/NISSE.md`, the old nisse's settings moved to the shelf, and a gate changed only where it refuses the nisse's files (D43). The project's own rules stand | yes |
+| Adopt | a project with a good structure of its own: one doc for each module | the least possible: the kit, a header on each module doc, two steps in CI, `docs/NISSE.md`, the old nisse's settings moved to the shelf, a gate changed only where it refuses the nisse's files (D43), and a build of the docs only where the headers or the nisse's files show in it. The project's own rules stand | yes |
 | Shelve | a plan too large for the format; an idea written out more fully than a stub | nothing that exists. The material is kept whole and pointed to | not yet |
 | Align | a structured project whose structure costs more than it should | one change at a time, each with its reason and figure, each its own pull request | not yet |
 | Convert | code with weak structure or none | a map checked against the code, then tests that hold what it does today, then the structure | not yet |
@@ -84,8 +84,10 @@ Nothing is written until the owner has said yes to it. First:
 - Change what the chosen level does not: at Adopt, the body of any
   doc, the code, the tests, `CLAUDE.md`, the project's own rules and
   gates, but for the smallest change a gate needs to leave the
-  nisse's files alone, asked first (D43). Of its CI, Adopt adds two
-  steps and has the checkout fetch the whole history, and no more.
+  nisse's files alone (D43), or a build of the docs needs to leave
+  the headers and the nisse's files out, each asked first. Of its
+  CI, Adopt adds two steps and has the checkout fetch the whole
+  history, and no more.
   Where the kit's check finds fault with the project's own text,
   that is the owner's to decide, as [`adopt.md`](adopt.md) says.
 - Work around a check: when `tools/nisse/nisse check` fails, mend

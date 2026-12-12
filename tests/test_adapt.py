@@ -230,6 +230,28 @@ class Adopt(unittest.TestCase):
         self.assertIn("rules/branches/main", self.text)
         self.assertIn("`required_status_checks`", self.text)
 
+    def test_its_dry_run_builds_what_the_project_makes_from_its_docs(self):
+        # Antikron's docs page printed each header as text, and no check
+        # refused it (trials/phase-3.md, finding 1).
+        heads = re.findall(r"^## (.+)$", self.text, re.M)
+        built = "What the project builds from its docs"
+        self.assertEqual(heads[heads.index(built) - 1],
+                         "The project's own checks")
+        self.assertLess(heads.index(built), heads.index("Asking"))
+        part = " ".join(self.text.split(f"## {built}\n")[1]
+                        .split("\n## ")[0].split())
+        for words in ("Build it twice", "from main as it is",
+                      "never publish", "Compare the two", "(recommended)",
+                      "leave it showing", "stop the adoption"):
+            self.assertIn(words, part)
+        asking = " ".join(self.text.split("## Asking\n")[1]
+                          .split("\n## ")[0].split())
+        self.assertLess(asking.index("each output the adoption shows in"),
+                        asking.index("then the guesses"))
+        self.assertIn("A no to a build's change leaves", asking)
+        self.assertIn("or a build of the docs needs to leave the headers",
+                      " ".join(SKILL.read_text(encoding="utf-8").split()))
+
     def test_it_names_what_the_kit_writes_and_the_project_may_hold(self):
         # A path of the kit's own that the project has already is asked
         # about before anything.
@@ -244,8 +266,9 @@ class Adopt(unittest.TestCase):
 
 # A project that exists, in a format of its own: its module docs live
 # in design/, with sections of their own, one larger than the nisse's
-# cap, beside an index of its own. It has CI, a skill and settings of
-# its own under .claude/, and a CLAUDE.md longer than the nisse's. The
+# cap, beside an index of its own. It builds a page from them, as
+# antikron does. It has CI, a skill and settings of its own under
+# .claude/, and a CLAUDE.md longer than the nisse's. The
 # old nisse ran it, and left its settings in docs/NISSE.md. Its built
 # module keeps a record of the questions the owner answered, in its own
 # words, and every line of its docs is 72 characters at most.
@@ -276,6 +299,30 @@ One, answered by the owner.
    b. No: the book holds only what was spent.
    Decided: a (the owner, 1 December 2026).
 """
+# What the ledger makes from its docs: a page, each part's design under
+# a list of contents that takes each doc's first line as its title.
+PAGES = """import html
+import sys
+from pathlib import Path
+
+contents, parts = [], []
+for doc in sorted(Path("design").glob("*.md")):
+    if doc.name == "README.md":
+        continue
+    text = doc.read_text(encoding="utf-8")
+    title = html.escape(text.split("\\n")[0].lstrip("# "))
+    contents.append(f'<li><a href="#{doc.stem}">{title}</a></li>')
+    parts.append(f'<pre id="{doc.stem}">{html.escape(text)}</pre>')
+out = Path(sys.argv[1])
+out.mkdir(parents=True, exist_ok=True)
+(out / "index.html").write_text(
+    "<ul>" + "".join(contents) + "</ul>" + "".join(parts), encoding="utf-8")
+"""
+# The smallest change that has the page leave a header out.
+UNHEADED = """    text = doc.read_text(encoding="utf-8")
+    if text.startswith("---\\n"):
+        text = text.split("\\n---\\n", 1)[1].lstrip("\\n")
+"""
 LEDGER = {
     "CLAUDE.md": "# Ledger\n\n" + "".join(
         f"- Rule {number}: keep the books balanced.\n"
@@ -294,6 +341,7 @@ LEDGER = {
     "design/export.md": "# export: the book as a file\n\n## 1. Goal\n\n"
                         "Write the book out.\n\n## 2. Design\n\nTo come."
                         "\n\n## 3. Status\n\nAn idea.\n",
+    "pages.py": PAGES,
     "ledger/__init__.py": "",
     "ledger/entries.py": "def total(entries):\n    return sum(entries)\n",
     "tests/__init__.py": "",
@@ -580,6 +628,41 @@ class Adoption(base.Installed):
         self.assertIn(("design/entries.md", "its Open questions section "
                        "holds text that is not a question"),
                       [(one["file"], one["rule"]) for one in found])
+
+    def page(self, at):
+        """The page the project builds from its docs, built from `at`."""
+        out = self.scratch / f"page-{at.name}"
+        subprocess.run([sys.executable, "pages.py", str(out)], cwd=at,
+                       check=True)
+        return (out / "index.html").read_text(encoding="utf-8")
+
+    def main(self):
+        """Main as it is, in a folder of its own outside the checkout."""
+        there = self.scratch / "main"
+        self.git("worktree", "add", "-q", "--detach", str(there),
+                 "origin/main")
+        return there
+
+    def test_what_it_builds_from_its_docs_shows_the_headers_unrefused(self):
+        # Antikron's docs page printed each header as text, and its
+        # checks all passed (trials/phase-3.md, finding 1). Built twice
+        # and compared, the page shows it.
+        self.assertIn("docs check: ok", self.nisse("check"))
+        before, after = self.page(self.main()), self.page(self.root)
+        self.assertNotEqual(before, after)
+        for name in HEADERS:
+            self.assertIn(f"module: {name}\n", after)
+            self.assertNotIn(f"module: {name}\n", before)
+        self.assertIn('<a href="#entries">---</a>', after)
+        self.assertIn('<a href="#entries">entries: what was spent</a>',
+                      before)
+
+    def test_the_smallest_change_builds_what_main_builds(self):
+        # With the header left out, the page is main's again, byte for
+        # byte: nothing else of the build changed.
+        self.edit("pages.py",
+                  '    text = doc.read_text(encoding="utf-8")\n', UNHEADED)
+        self.assertEqual(self.page(self.root), self.page(self.main()))
 
     def test_its_status_names_what_comes_next(self):
         self.assertIn("design/README.md", LEDGER)
