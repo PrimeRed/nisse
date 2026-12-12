@@ -518,27 +518,35 @@ class ParkingLanded(slices.OnASlice):
         self.land()
         self.close_the_run()
 
+    def taken_up(self, asked, helper):
+        """The owner answers between runs, and the next run opens the
+        slice again from main, for a helper in a clone of its own.
+        Gives the brief that helper's `begin` prints."""
+        self.answer("commands", asked, "1")
+        pr = self.held("pulls")[-1]["number"]
+        self.checks(self.at("refs/heads/nisse/answers"), base.GREEN)
+        self.nisse("land", str(pr), "--setup")
+        self.github(issues=[dict(one, state="open", closed_at=None)
+                            for one in self.held("issues")],
+                    comments={"7": [base.OPENED]}, calls=[], sent=[])
+        self.number = json.loads(self.nisse("open", "commands-1",
+                                            "--json")[0])["pr"]
+        self.work = self.clone(helper)
+        self.started(self.work, f"session_{helper}")
+        return self.helper("begin", "commands-1", me=f"session_{helper}")
+
+    def told(self, landing, kept, left):
+        return (f"Parked before: a parking of this slice landed in "
+                f"{landing[:7]}, with none of the work in hand. That work "
+                f"is kept as {kept[:7]}, 3 files changed since it left "
+                f"main: `git diff {left[:7]} {kept[:7]}` shows it.")
+
     def test_the_next_helpers_brief_names_the_work_it_kept(self):
         landing = self.main()
         parking = self.at(f"{landing}^2")
         kept, left = self.at(f"{parking}^1"), self.at(f"{landing}^1")
-        self.answer("commands", "Should `add` print", "1")
-        pr = self.held("pulls")[-1]["number"]
-        self.checks(self.at("refs/heads/nisse/answers"), base.GREEN)
-        self.nisse("land", str(pr), "--setup")
-        # The next run opens the slice again, from main.
-        self.github(issues=[dict(one, state="open", closed_at=None)
-                            for one in self.held("issues")],
-                    comments={"7": [base.OPENED]}, calls=[], sent=[])
-        self.nisse("open", "commands-1")
-        self.work = self.clone("later")
-        self.started(self.work, "session_h2")
-        lines = self.helper("begin", "commands-1", me="session_h2")
-        self.assertIn(
-            f"Parked before: a parking of this slice landed in "
-            f"{landing[:7]}, with none of the work in hand. That work is "
-            f"kept as {kept[:7]}, 3 files changed since it left main: "
-            f"`git diff {left[:7]} {kept[:7]}` shows it.", lines)
+        lines = self.taken_up("Should `add` print", "h2")
+        self.assertIn(self.told(landing, kept, left), lines)
         self.assertFalse((self.work / "tally/commands.py").exists())
         self.assertEqual(self.git("show", f"{kept}:tally/commands.py",
                                   at=self.work), slices.CODE)
@@ -555,6 +563,27 @@ class ParkingLanded(slices.OnASlice):
                          said["parked"])
         self.assertEqual(cli.parked_before(self.work, one, answered), {})
         self.assertEqual(cli.parked_before(self.work, one, ""), {})
+        # A branch with work of its own goes on from that.
+        self.commit(self.work, "tally/commands.py", slices.CODE)
+        self.assertNotIn(self.told(landing, kept, left), self.helper(
+            "begin", "commands-1", me="session_h2"))
+
+    def test_a_parking_that_kept_nothing_names_the_one_before(self):
+        """A helper that parks before it builds keeps no work: the
+        work an earlier parking kept is still the one to take up."""
+        landing = self.main()
+        kept = self.at(f"{landing}^2^1")
+        left = self.at(f"{landing}^1")
+        self.taken_up("Should `add` print", "h2")
+        self.helper("park", "Should `add` take a count?",
+                    "Yes, as `add apples 3` (recommended): one step",
+                    "No: one at a time", "undo=yes", me="session_h2")
+        self.checks(self.head(), base.GREEN)
+        self.land()
+        self.close_the_run()
+        self.assertNotEqual(self.main(), landing)
+        lines = self.taken_up("Should `add` take a count", "h3")
+        self.assertIn(self.told(landing, kept, left), lines)
 
 
 class AnswerWhatWaits(Answer):

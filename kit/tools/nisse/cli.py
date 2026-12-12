@@ -1050,40 +1050,44 @@ def said_touched(name, commit, found):
 
 
 def parked_before(root, one, since=None):
-    """The newest parking of a slice that landed on main, with the work
-    in hand it kept out of main, as {"parking", "landed", "kept",
-    "from", "files"}: the parking's commit, the commit of main's own
-    line that landed it, the commit of the work, where that work left
-    main, and how many files it changed. Nothing where none landed, or
-    it kept no work, or the clone is too short to reach it. Where
-    `since` is given, as for a look, only a parking that landed at or
-    after that commit counts: one before it was an earlier look's."""
+    """The newest parking of a slice that landed on main and kept work
+    in hand out of main, as {"parking", "landed", "kept", "from",
+    "files"}: the parking's commit, the commit of main's own line that
+    landed it, the commit of the work, where that work left main, and
+    how many files it changed. A parking that kept no work, as one made
+    before anything was built, is passed over for an older one that
+    did. Nothing where none did, or the clone is too short to reach it.
+    Where `since` is given, as for a look, only a parking that landed
+    at or after that commit counts: one before it was an earlier
+    look's."""
     main = f"origin/{repo.MAIN}"
     start = plan.clean(f"{one.module} {one.id}: ")
     listed = repo.git(root, "log", "-z", "--fixed-strings",
                       f"--grep={PARKED_BY}", "--format=%H%x1f%B", main,
                       ok=(0, 128))
-    parking = next((commit for commit, _, message in (
-        record.partition("\x1f") for record in listed.split("\0"))
-        if message.startswith(start) and f"\n\n{PARKED_BY}:" in message), "")
-    if not parking:
-        return {}
-    try:
-        landed = repo.git(root, "rev-list", "--first-parent",
-                          "--ancestry-path", f"{parking}..{main}").split()
-        landed = landed[-1] if landed else ""
-        if not landed or since is not None and (
-                not since or repo.lacks(root, landed, since)):
+    for parking, _, message in (record.partition("\x1f")
+                                for record in listed.split("\0")):
+        if not message.startswith(start) \
+                or f"\n\n{PARKED_BY}:" not in message:
+            continue
+        try:
+            landed = repo.git(root, "rev-list", "--first-parent",
+                              "--ancestry-path", f"{parking}..{main}").split()
+            landed = landed[-1] if landed else ""
+            if since is not None and landed and (
+                    not since or repo.lacks(root, landed, since)):
+                return {}       # Older ones landed before it too.
+            kept = (repo.parents(root, parking) or [""])[0]
+            left = repo.git(root, "merge-base", kept, f"{landed}^1",
+                            ok=(0, 1)).strip() if kept and landed else ""
+            files = repo.git(root, "diff", "--name-only", "-z", left,
+                             kept).split("\0")[:-1] if left else []
+        except repo.Failed:
             return {}
-        kept = (repo.parents(root, parking) or [""])[0]
-        left = repo.git(root, "merge-base", kept, f"{landed}^1",
-                        ok=(0, 1)).strip() if kept else ""
-        files = repo.git(root, "diff", "--name-only", "-z", left,
-                         kept).split("\0")[:-1] if left else []
-    except repo.Failed:
-        return {}
-    return {"parking": parking, "landed": landed, "kept": kept,
-            "from": left, "files": len(files)} if files else {}
+        if files:
+            return {"parking": parking, "landed": landed, "kept": kept,
+                    "from": left, "files": len(files)}
+    return {}
 
 
 def not_todo(one):
@@ -1372,7 +1376,9 @@ def begin(root, args):
     changed = [dict(slice=name, commit=marks.landed[name], **found)
                for name in set_by for found in [touched(
                    root, one.module, marks.landed[name])] if found]
-    kept = parked_before(root, one, marks.since)
+    # A branch with work of its own goes on from that: its helper was
+    # told of the work kept, and took it up or left it.
+    kept = {} if built else parked_before(root, one, marks.since)
     short = "" if whole else (
         f", and perhaps earlier ones, past the newest {MARKS_BACK} changes "
         "to main's docs" if set_by else
@@ -1868,7 +1874,18 @@ def figured(root, one, run, path):
     found = measure.figures(path, full, measure.changed_lines(root))
     return found, measure.over(found, one.size if one else "",
                                run.per_line if run else {},
-                               plan.read(root).largest)
+                               largest(root))
+
+
+def largest(root):
+    """A whole read of the largest module doc, as this checkout or
+    main has it, the larger: a slice that splits the largest doc was
+    still to read it whole."""
+    try:
+        main = plan.read(repo.At(root, f"origin/{repo.MAIN}")).largest
+    except repo.Failed:         # No main to read here.
+        main = 0
+    return max(plan.read(root).largest, main)
 
 
 def flags(over):
@@ -1925,7 +1942,8 @@ def report_(root, args):
     kept = measure.carried(runs.Run(newest).per_line, report.landings(
         [one for one in found if one["run"] == newest["number"]])) \
         if newest else {}
-    # The ceilings are as the newest run held its helpers to them.
+    # The ceilings are as the newest run held its helpers to them, and
+    # the one on one output as main's docs set it now.
     ceilings = measure.beside(helpers, runs.Run(newest).per_line,
                               now.largest) if newest else []
     said = dict({"runs": [issue["number"] for issue in chosen]},

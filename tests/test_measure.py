@@ -505,6 +505,15 @@ class Flagged(landing.OnASlice):
         self.assertEqual(plan.read(self.work).largest, largest)
         self.assertEqual(json.loads(self.helper("measure", "--json")[0])[
             "flagged"], [])
+        # A slice that cuts the doc down had main's whole to read.
+        self.on_main(("docs/modules/store.md", "## 1. Purpose",
+                      "## 1. Purpose\n\n" + "A line of the design.\n" * 3000))
+        self.git("checkout", "-q", "--", "docs/modules/store.md",
+                 at=self.work)
+        self.git("fetch", "-q", "origin", at=self.work)
+        self.assertLess(plan.read(self.work).largest, 60000)
+        self.assertEqual(json.loads(self.helper("measure", "--json")[0])[
+            "flagged"], [])
 
     def test_measure_writes_into_the_pull_request_until_finish_does(self):
         self.record.request().write()

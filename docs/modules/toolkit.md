@@ -165,7 +165,7 @@ detail to a task the first message gave. It cannot give the task
 2. Confirms the hooks are installed and ran in this session, and
    that the checks start. Otherwise: `nisse blocked`.
 3. Prints the brief, copied and never composed: the slice (module,
-   title, kind), the acceptance lines it covers and the done-check,
+   title, kind), the module's acceptance lines and the done-check,
    the must-read by path, and, for a design slice, the module's
    `sources`. A look's brief names the landings that set its mark,
    what each changed of the module's files, and what a look may
@@ -208,10 +208,10 @@ cannot change the gate it passes through. It lands only the commit
 The gate judges what a helper pushed. It cannot stop a helper that
 runs `land`, or GitHub's own merge, itself: every session has the
 same GitHub access. A helper's first message and the platform's
-check on it stand in the way (F18), and so do D38's two guards: the
-owner's rule on main that refuses a merge without green checks, and
-`next` closing the run when main has changed by anything but a
-landing of its own.
+check on it stand in the way (F18), tried for a push and never for
+a merge. D38's two guards back them: the owner's rule on main
+refuses a merge without green checks, and `next` closes the run when
+main has changed by anything but a landing of its own.
 
 1. Finds the check runs on the pull request's head commit. Not all
    green: it prints the failures, one line each, and stops.
@@ -221,7 +221,8 @@ landing of its own.
    `.claude/`, `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json`,
    `.github/workflows/`, `docs/sources/` or `docs/NISSE.md`.
    `.claude/` and the three files named after it count in every
-   folder. Those change only with the owner present, through start
+   folder: what a session loads from one further down is untried
+   (F1). Those change only with the owner present, through start
    or adapt, which land with `nisse land --setup`. That form refuses
    to work while a run is open.
 4. **The proof is the design's, and the plan is the owner's** (D28,
@@ -580,13 +581,12 @@ None.
   findings 3 to 5. `SCHEMA.md` holds the forms. The build settled:
   - A parking is found by its commit's message in main's history,
     and its landing as the first commit of main's own line after
-    it. A clone too short to reach it names none.
-  - A look counts only a parking that landed while its mark was on.
-    One before is an earlier look's, whose mark came off.
-  - A landing's change is the one from its first parent on main's
-    own line. A file counts for the module that owned it then.
-  - `finish` sets the ceiling on one output from the branch's docs,
-    `review` and `report` from main's.
+    it. The newest that kept work is named, and none on a branch
+    with work of its own.
+  - A look counts only a parking that landed while its mark was on:
+    one before was an earlier look's.
+  - `finish` sets the ceiling on one output from the larger of the
+    branch's docs and main's, `review` and `report` from main's.
 
   Sized M: about 200 lines of code, 130 of tests.
 

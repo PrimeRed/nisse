@@ -1190,11 +1190,15 @@ class ALookMarkedByLandings(ALook):
         was = cli.MARKS_BACK
         self.addCleanup(setattr, cli, "MARKS_BACK", was)
         cli.MARKS_BACK = 1
-        self.assertEqual(cli.marked_by(self.root, "store"),
-                         (["commands-2"], False))
+        marks = cli.marked_by(self.root, "store")
+        self.assertEqual(marks, (["commands-2"], False))
+        # The oldest commit read that carries the mark.
+        self.assertEqual(marks.since, self.main())
         cli.MARKS_BACK = 2
-        self.assertEqual(cli.marked_by(self.root, "store"),
-                         (["commands-1", "commands-2"], True))
+        marks = cli.marked_by(self.root, "store")
+        self.assertEqual(marks, (["commands-1", "commands-2"], True))
+        # Where the mark was set.
+        self.assertEqual(marks.since, self.at("refs/heads/main^"))
 
 
 class Land(OnASlice):

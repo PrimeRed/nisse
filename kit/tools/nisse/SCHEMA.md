@@ -488,8 +488,11 @@ changed, and `added` and `removed` are null for a file that is not
 text. The lines for a person name five files of each at the most,
 and say "none of them" for a landing that changed none.
 
-`parked` is the newest parking of the slice that landed on main,
-where it kept work in hand out of main, and empty otherwise:
+`parked` is the newest parking of the slice that landed on main and
+kept work in hand out of main, and empty where none did. A parking
+made before anything was built keeps none, and is passed over for
+an older one. It is empty too on a branch with work of its own: that
+work goes on from what an earlier helper was told.
 
 ```json
 {"parking": "89abcde89abcde89abcde89abcde89abcde89abc",
@@ -502,8 +505,8 @@ where it kept work in hand out of main, and empty otherwise:
 main's own line that landed it, `kept` the work in hand, its first
 parent, `from` where that work left main, and `files` how many files
 it changed since. For a look only a parking that landed while its
-mark was on counts. A clone too short to reach the parking finds
-none.
+mark was on counts, as far back as `set_by`'s commits are read. A
+clone too short to reach the parking finds none.
 
 ## `nisse finish --json`
 
@@ -675,6 +678,10 @@ carries (see "The run issue"), and to the kit's ceiling until then.
 project's largest module doc gives: its characters, and seven for
 each line, a read's number and tab before it. A project whose rules
 have a module doc read whole would otherwise pass it on every slice.
+`finish`, `measure` and the Stop hook take the larger of the
+branch's docs and main's, so a slice that cuts the largest doc down
+is held to the read it began with; `review` and `report` take
+main's.
 
 The figures are kept in the session's scratch folder as
 `measure.json`. `slice` is empty off a slice's branch, and `pr` is
