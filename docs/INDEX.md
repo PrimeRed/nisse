@@ -8,7 +8,7 @@ again.
 
 | Module | Kind | State | Phase | Depends on | Slices landed |
 |---|---|---|---|---|---|
-| [`trials`](modules/trials.md) | test | building | 0 |  | 4 of 9 |
+| [`trials`](modules/trials.md) | test | building | 0 |  | 4 of 10 |
 | [`doc-model`](modules/doc-model.md) | format | built | 1 |  | 2 of 2 |
 | [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 8 of 9 |
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 3 of 4 |

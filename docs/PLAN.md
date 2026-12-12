@@ -28,7 +28,7 @@ so the plan is also the first test of that format.
 
 Companions:
 
-- `IDEAS.md`: the owner's ideas, I1–I61, and where each landed.
+- `IDEAS.md`: the owner's ideas, I1–I65, and where each landed.
 - `RESEARCH.md`: what others do, and what is borrowed (R and B tags).
 - `PLATFORM.md`: what Claude Code's cloud sessions can and cannot do
   (F tags). The design rests on these facts.
@@ -48,7 +48,8 @@ The owner cares about three things:
 - **Quality.** Efficiency never buys a drop in it (I4).
 - **Any project.** A rough plan can become a structure as good as
   antikron's, or better, and a project that already has a structure
-  can be run as it is (I2, I12).
+  can be run as it is (I2, I12). In time that takes in enterprise
+  software (D46).
 
 ## 2. Goals and measures
 
@@ -221,6 +222,7 @@ module's doc.
 | 4. Start | what the Phase 3 trial asked for first, then `start` | the idea and rough-plan fixtures become structures that pass the rubric; a first real small project runs |
 | 5. The rest of adapt, and the extras | shelve, align, convert, re-plan, upgrade; then screenshots, undoing a run and the coder's-look mark (D20, D22, D24) | antikron's issues are put to the owner one by one; the messy fixture is mapped and pinned; a run is undone on the fixture |
 | 6. Roll-out | the one-skill and three-skill packagings tested against each other; the final packaging and install on the owner's account (the old skill was removed on 8 December 2026) | three real runs on two projects beat the baseline on cost per built module, with first-attempt passes no lower |
+| 7. Enterprise | once, after roll-out: start plans a large, business-sized system, and a run builds its first phase (D46) | a coder the owner names has reviewed the plan and the code, and what they found has been put to the owner |
 
 The first slices, in order. Phase 1: `doc-model` 1, `trials` 2,
 `doc-model` 2, `toolkit` 1 to 4. Phase 2: `helper` 1, `keeper` 1,
@@ -297,8 +299,10 @@ Dated 7 December 2026 unless a row gives another date.
 | D41 | The first check-in under a new helper is 15 minutes after it starts, and the later ones 50. A slice takes minutes, and a lost event or a dead helper was waited on for up to 50 (10 December 2026) |
 | D42 | The analyst is shown each ceiling beside the run's medians, so that a ceiling every slice crosses reads as the ceiling's fault. In the Phase 2 trial it named each slice's own reason and missed a ceiling set low on purpose (10 December 2026) |
 | D43 | Where a project's own checks refuse the nisse's files (the kit, the headers, `docs/NISSE.md`, the index and the shelf), adopt makes the smallest change that has them leave those alone and judge everything else as before, each change asked of the owner first. Antikron's checks on where each file sits and on repeated lines refuse the kit, and nothing in the kit can meet them (11 December 2026) |
-| D44 | Start asks what kind of thing a project is (a website, a phone app, a tool a person runs, a job that runs on its own), offering two to four kinds that fit, each with its trade-off in a line, and its research then looks up that kind's usual parts and pitfalls. Builders that work are said to hold to known shapes, and the kind was only implied before (12 December 2026) |
+| D44 | Start asks what kind of thing a project is (a website, a phone app, a tool a person runs, a job that runs on its own). Research looks at several kinds in depth first, at least one of them a less obvious idea, each with its usual parts, real examples and what those who built one learned the hard way. Two to four are offered, each with its trade-off in a line. Where none fits well, or the owner asks, start works the shape out with the owner over a few rounds, mixing kinds or building on the owner's words. Builders that work are said to hold to known shapes, and the kind was only implied before (12 December 2026) |
 | D45 | Before the owner agrees the plan, start has a rough, throwaway version of the main thing made for the owner to try, so that a wrong shape is found and scrapped before anything is designed. It costs more on every new project, which the owner accepted over trying the shape only after the first phase (12 December 2026) |
+| D46 | The nisse aims, in time, at enterprise software. It is proved once, after roll-out: start plans a large, business-sized system, a run builds its first phase, and a coder the owner names reviews the plan and the code. Nothing is built into the nisse for that trial. Until then, a design that would close the door on large systems says so among its decisions (12 December 2026) |
+| D47 | At the end of start, before anything is built, the owner is told that any last checks by hand on the design, such as showing it to a coder, are best made now (12 December 2026) |
 
 ## 9. Risks
 

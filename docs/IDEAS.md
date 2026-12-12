@@ -140,3 +140,12 @@ approved plan.
 A usage brake per slice was also suggested and not taken up. The
 analyst's pass on two flagged slices in a row is the nearest thing
 (D14).
+
+## From doubts a reader raised, chosen by the owner, 12 December 2026
+
+| # | Idea | Status | Where |
+|---|---|---|---|
+| I62 | Ask what kind of thing a project is, from thorough research, with creative thinking, and worked out with the owner where none fits. | kept (D44) | PLAN, start |
+| I63 | Let the owner try the shape before the plan is agreed, and scrap it if it is wrong. | kept (D45): a rough, throwaway version first | PLAN, start |
+| I64 | Prove that the nisse can build enterprise software, judged by a coder. | kept (D46): once, after roll-out, and nothing built in for it | PLAN, trials |
+| I65 | Tell the owner, before anything is built, that any last checks by hand on the design are best made now. | kept (D47) | start |

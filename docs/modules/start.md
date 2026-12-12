@@ -15,7 +15,7 @@ slices:
   - {id: 1, kind: build, title: "interview, architecture, modules and stubs", size: M, state: landed}
   - {id: 2, kind: build, title: "checks first, the kit, and CI", size: M, state: landed}
   - {id: 3, kind: build, title: "the first phase's designs, and the rubric", size: M, state: landed}
-  - {id: 4, kind: build, title: "the kind of thing it is, asked, and researched", size: S, state: todo}
+  - {id: 4, kind: build, title: "the kind of thing it is, researched and shaped with the owner", size: M, state: todo}
   - {id: 5, kind: build, title: "a rough sketch to try before the plan is agreed", size: M, state: todo}
 ---
 
@@ -49,9 +49,10 @@ ends when a run could begin.
    plan, however long, is saved to `docs/sources/` as given and read
    once. Nothing in it is lost if it does not fit a module doc.
 3. **Research**, when the stack or domain is unfamiliar, and always
-   for the kind of thing it is: its usual parts, and what those who
-   built one learned the hard way (D44). A subagent returns a short
-   summary. Shallow research is the commonest cause of a bad plan
+   for the kinds of thing it could be: several, in depth, one of them
+   a less obvious idea. Where none fits well, or the owner asks, the
+   shape is worked out with the owner (D44). Subagents return short
+   summaries. Shallow research is the commonest cause of a bad plan
    (R7).
 4. **Architecture.** The components, the contract every module
    meets, what the build refuses. Project-wide decisions go to
@@ -81,7 +82,9 @@ ends when a run could begin.
    answer. See below.
 9. **The rubric** is scored and what fails is fixed. Everything
    lands in pull requests through the gate: what start writes with
-   `nisse land --setup`, the designs with the keeper's landing.
+   `nisse land --setup`, the designs with the keeper's landing. Last,
+   the owner is told that any checks by hand on the design are best
+   made now, before anything is built (D47).
 
 ### What makes a good breakdown
 

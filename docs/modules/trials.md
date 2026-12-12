@@ -21,6 +21,7 @@ slices:
   - {id: 7, kind: build, title: "the messy fixture; the Phase 5 trial", size: S, state: todo, phase: 5}
   - {id: 8, kind: build, title: "the packaging test and the three real runs", size: M, state: todo, phase: 6}
   - {id: 9, kind: build, title: "removal tests, after roll-out", size: S, state: todo, phase: 6}
+  - {id: 10, kind: build, title: "the enterprise trial, once, judged by a coder", size: M, state: todo, phase: 7}
 ---
 
 # trials: how the nisse is proved
@@ -137,6 +138,7 @@ real runs will show how many slices fit in a limit window.
 | 5 | shelve and align on a copy of antikron; convert on the messy fixture | antikron's issues are listed and nothing is changed; a verified map and pin tests exist before any change |
 | 6 | packaging: the parts installed as one skill, then as three, each given the same twenty owner phrases and the same five helper conversations | the owner is shown, for each: how often the right part answered, whether anything triggered inside a helper, and the tokens loaded; the owner picks (D27) |
 | 6 | three real runs on two projects | cost per built module is below the baseline, and first-attempt passes of the full check are no lower |
+| 7 | enterprise, once (D46): start plans a large, business-sized system, and a run builds its first phase | a coder the owner names reviews the plan and the code, and what they found is put to the owner |
 
 ### How a change is judged
 
