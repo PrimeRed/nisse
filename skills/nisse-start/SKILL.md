@@ -14,7 +14,8 @@ the plan costs every slice that follows it.
 The owner is here, on a phone, and does not read code. Every
 question is a tap question (AskUserQuestion), in plain words, with
 two to four answers and the one you recommend first, with its
-reason, and at most four at a time.
+reason, and at most four at a time. Where the answer is the owner's
+alone to choose, as a model is, none is recommended.
 
 If your first message calls you a helper or a keeper, or you work on
 a `nisse/` branch, this skill is not for you. A project with code or
@@ -68,18 +69,19 @@ says.
    branch that is not `main`, or Issues switched off, is asked
    first, with the steps for a browser: the kit works on `main`
    alone, and a run's log is an issue.
-4. **Work begun already.** An open pull request whose branch holds
-   `docs/sources/` or `docs/PLAN.md`
-   (`gh api repos/<owner>/<repo>/pulls`) is an earlier start's. Go
+4. **Work begun already.** Look at `main` first. Where it has no
+   `docs/PLAN.md`, an open pull request whose branch holds
+   `docs/sources/` or `docs/PLAN.md`, a branch not under `nisse/`
+   (`gh api repos/<owner>/<repo>/pulls`), is an earlier start's. Go
    on from it, on its branch, at the first step whose work it lacks.
-   So too a `main` that holds what these steps write and nothing
-   more: go on from it, on a branch of your own. Its modules all
-   stubs: the designs come next, and the rubric's first pass
-   before them. The first phase designed, and no run open: the
-   rubric's second pass. A run open there is an earlier start's
-   designs' run: on the owner's word, take it over as the skill
-   `nisse` takes over a run, and keep it as
-   [`designs.md`](designs.md) says.
+   Where `main` holds what these steps write and nothing more, go on
+   from `main`, on a branch of your own, as
+   `tools/nisse/nisse status --json` says. No run open, and none
+   closed: the rubric's first pass, on `main`, then the designs. A
+   run open: an earlier start's designs' run. On the owner's word,
+   take it over as the skill `nisse` takes over a run, and keep it
+   as [`designs.md`](designs.md) says. One closed: what the designs
+   leave, in [`designs.md`](designs.md), then the second pass.
 
 ## How you work
 

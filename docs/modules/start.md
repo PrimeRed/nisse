@@ -73,7 +73,8 @@ ends when a run could begin.
 8. **The first phase is designed** (D15), with the owner there to
    answer. See below.
 9. **The rubric** is scored and what fails is fixed. Everything
-   lands in pull requests through `nisse land --setup`.
+   lands in pull requests through the gate: what start writes with
+   `nisse land --setup`, the designs with the keeper's landing.
 
 ### What makes a good breakdown
 
@@ -104,10 +105,8 @@ stay as stubs until the run before they are needed (D15).
   build order, so each design can see the ones it depends on. The
   start conversation acts as their keeper and stays small: it opens
   a run that may only design, and the keeper's skill keeps it.
-- The structure lands before the first design starts, since a
-  helper's branch is cut from main. So the rubric is scored twice:
-  on the structure before it lands, and on the whole after the
-  designs.
+- The structure lands before the first design starts, and the
+  rubric is scored on either side of the designs (see Decisions).
 - A design holds what and why: purpose, behaviour, interface,
   acceptance, decisions, the map, the open questions. It holds no
   build steps (principle 4). The design helper reads the module's
@@ -163,8 +162,9 @@ the owner creates it. Where a setting would help,
 start gives the owner the steps for a browser and asks, as a tap
 question, whether it is done. One is always asked for: "Automatically
 delete head branches", since the nisse cannot delete a merged branch
-itself (F16). Protecting `main` is offered too. None is required, and
-the keeper reminds the owner at each run until the first is on.
+itself (F16). Protecting `main` is offered too. Neither is required,
+and the keeper reminds the owner at each run until the first is on.
+"Allow merge commits" is, where it is off: the landing makes one.
 
 ## 3. Interface
 
@@ -284,29 +284,23 @@ design had left open:
   ends the quick check too. A pull request of docs alone skips the
   full check, but a push to main never does, and a product built
   from `docs/` has no quick path.
-- The structure lands before the designs, since a helper's branch is
-  cut from main: the rubric's first pass on the branch, then
-  `nisse land --setup`, with merge commits allowed. "Automatically
-  delete head branches" and a rule on main are asked and read back
-  before the designs' run. The rubric's second pass is on main,
-  once the designs' answers have landed.
-- The designs are a run that start opens with `may_do=design` and
-  every later module left alone, and that the keeper's skill keeps:
-  its wakes, its close and the questions the designs raise. The
-  owner chooses how far, the models and the effort; the rest are the
-  keeper's recommended answers. Its close says that nothing is
-  ready, which here means the designs are done.
-- "Design everything now" reaches two phases at most: the kit writes
-  no design more than one phase ahead of the phase being built.
-- Two sentences of the keeper's skill serve this run: after a run
-  that could only design, "may do" and "leave alone" go back to
-  their recommended answers, so the first run builds with one tap;
-  and a run that landed designs alone publishes nothing.
-- The second pass sends a design that fails a line to a look, on the
-  owner's word, by `review: true`. A question left open is asked
-  again with `nisse answer`. The fresh-conversation test is a
-  subagent on the scored commit, told only that the owner said
-  "continue", which answers in a line and changes nothing.
+- The rubric's first pass is scored on the branch, its second on
+  main once the designs' answers have landed. "Automatically delete
+  head branches" and a rule on main are asked and read back before
+  the designs' run.
+- The designs' run is opened with `may_do=design`; its close says
+  that nothing is ready, which here means the designs are done. The
+  owner chooses how far, the models and the effort, the models in
+  two calls, since the lighter one is offered against the first.
+- A run that landed designs alone publishes nothing: the keeper's
+  close says so, for any run.
+- The second pass sends a design that fails a line to a look, on
+  the owner's word, by `review: true`. A question left open is asked
+  again with `nisse answer`, and a deferred design is tried again on
+  the owner's word: its slice back to `todo`, landed, and the run
+  opened again. The fresh-conversation test is a subagent on the
+  scored commit, told only that the owner said "continue", which
+  answers in a line and changes nothing.
 - [`test_start.py`](../../tests/test_start.py) holds the skill's
   shape: its steps, its files, the commands it names, the rubric
   word for word, and the keeper's words where it borrows them. With
@@ -325,9 +319,9 @@ Left for others:
 - The screenshot step, which [`helper`](helper.md) slice 3 and
   [`toolkit`](toolkit.md) slice 7 build on the contract in
   [`checks.md`](../../skills/nisse-start/checks.md).
-- Nothing brings a deferred slice back to `todo`, so a design the
-  designs' run deferred holds its module until the owner puts it
-  right by hand.
+- Nothing in the kit brings a deferred slice back to `todo`: start
+  does it by hand for a design of its own run. A way for any run is
+  [`toolkit`](toolkit.md)'s to give.
 - Whether the scans catch what they are for, and reach what they
   need from a session, and every acceptance line above, are the
   Phase 4 trial's to prove.

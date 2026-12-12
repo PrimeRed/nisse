@@ -37,8 +37,8 @@ prompt, and nothing else:
     and where you read it. Change nothing.
 
 It passes when its line names the slice that
-`tools/nisse/nisse status` gives as now, and `git status
---porcelain` prints nothing after it. A wrong answer is mended
+`tools/nisse/nisse status` gives as now, and
+`git status --porcelain` prints nothing after it. A wrong answer is mended
 where the project says what comes next, in `CLAUDE.md` above all,
 and the test is run again.
 
@@ -48,7 +48,9 @@ On the branch, while step 7's checks run. Line 3 asks then only
 what stubs can show: a walkthrough that closes each phase, a stub
 for every module, and each module of the first phase with its
 design slice first and a done-check. Line 12's right step is the
-first module's design.
+first module's design. Where the structure is on `main` already, an
+earlier start's, score it there, land what you mend as the second
+pass does, and go on with the settings on GitHub.
 
 Mend what is yours, commit and push, and the checks run again. A
 mend that changes what the product does, or what a person types or
@@ -57,7 +59,10 @@ sees, is the owner's: ask it. Then:
 1. **Merge commits.** The landing makes one.
    `gh api repos/<owner>/<repo> --jq .allow_merge_commit`: where it
    is false, ask the owner to tick "Allow merge commits" in the
-   repository's Settings, under General, and read it back.
+   repository's Settings, under General, with "Done" (recommended)
+   or "Later", and read it back at done. At "Later", or where it is
+   still false, nothing can land: say that this skill goes on from
+   the open pull request when asked again, and stop.
 2. **The landing.** With every check of the pull request's head
    ended, none failed and one at least passed:
    `tools/nisse/nisse land <pr> --setup`. When it stops, do what
@@ -90,14 +95,19 @@ back when the owner says done.
    it later: say so at "Later". On a private repository GitHub
    keeps a rule only on a paid plan. Where the read-back finds none
    once the owner has made it, say so: the keeper's own check that
-   main changed only by its landings then stands alone, which is
-   the owner's to accept or not, as a tap question.
+   main changed only by its landings then stands alone. Ask "Go on
+   without the rule?", with "Go on" (recommended: that check closes
+   a run on any change to main it did not land) and "Stop here". At
+   "Stop here", say that this skill goes on from here when asked
+   again, and stop.
 
 ## The second pass
 
 Once the designs' run has closed and what the designs leave has
 been told: on `main`, brought up to date, score every line again,
-line 3 whole. Line 12's right step is now the first build slice.
+line 3 whole. Line 12's right step is now what
+`tools/nisse/nisse status` gives as now: a build slice of the first
+phase, as a rule.
 
 - What is yours, mend on a branch of your own, never one under
   `nisse/`. Open its pull request as step 7 opened the first, watch

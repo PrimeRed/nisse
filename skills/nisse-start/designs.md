@@ -31,8 +31,10 @@ Still running: look again in five minutes, with `send_later`.
 
 ## The run's settings
 
-Four are the owner's, asked in one call, the last three as a keeper
-asks them:
+Four are the owner's, the last three as a keeper asks them, in two
+calls: how far and the model for building first, then the model for
+tidy-up and the effort, since the lighter model is offered against
+the first. Where the project has one phase, how far is not asked.
 
 | Setting | Answers, the recommended first | Give |
 |---|---|---|
@@ -78,9 +80,15 @@ conversation keeps its name, `<Name>-start`.
 
 The run closes once nothing it may do is left: the designs it may
 write have landed, or one could not. Its reason then says that
-nothing is ready, with why for each module. The close tells the
-owner what landed, asks the designs' questions four at a time, and
-lands the answers. Then come back here.
+nothing is ready, and why for the first modules it names. The close
+tells the owner what landed, asks the designs' questions four at a
+time, and lands the answers.
+
+Then come back here, in the same turn. Where the close says to end
+your turn once the answers' pull request has landed or been left
+open, or to say nothing more, or where it has no step 10 and its
+return report is the last of it: go on with "What the designs
+leave" instead. Delete a check-in still to come first.
 
 ## What the designs leave
 
@@ -93,8 +101,18 @@ each module's state. A module of the first phase that is not
   the close asked the others, and land the answer as it landed
   theirs. Left open again, it waits: say that the first run builds
   nothing that waits on it.
-- a design `deferred`, or a module `parked`: the return report said
-  why. Say it again in a line, and that the first run cannot build
-  it, nor what depends on it, until that is put right.
+- `stub`: its design never began. `tools/nisse/nisse status` says
+  why: what it builds on was deferred or parked. It waits on that.
+- `parked`: the return report said why. Say it again in a line, and
+  that the first run builds neither it nor what depends on it until
+  the owner has answered.
+- a design `deferred`: the return report gave the diagnosis. Say it
+  in a line and ask "Try it again?", with "Yes" (recommended) and
+  "Leave it". At yes, set that slice's state back to `todo` in its
+  module doc, on a branch of your own, and land it as the rubric's
+  second pass lands its mends. Then take the designs' run again from
+  "The run's settings", with the owner's answers as before, and the
+  "Go" asked again: each run is its own word. At "Leave it", the
+  first run builds neither it nor what depends on it.
 
 Then the rubric's second pass, as [`rubric.md`](rubric.md) says.
