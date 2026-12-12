@@ -9,12 +9,13 @@ keeper's skill is on the owner's account. Phase 3 closed on 11
 December 2026: antikron was adopted and a run built `power` there,
 as its trial in `trials/phase-3.md` records.
 
-**The one next step:** Phase 4, its fourth step: `start` 1, the
-first part of the skill that sets a new project up: the interview,
-the architecture, and the modules, each with a stub. What the Phase
-3 trial asked for before `start` is done, `adapt` 7 the last of it.
-When the slice has landed, replace this line with the next slice in
-the order given in §7.
+**The one next step:** Phase 4, its fifth step: `start` 2, checks
+first, the kit, and CI: the skill's steps 6 and 7, which give a new
+project the commands in its `CLAUDE.md`, a CI that runs exactly the
+full check with the two scans, and the kit with its check green.
+`start` 1 stops at an open pull request that holds the structure;
+this slice goes on from there. When the slice has landed, replace
+this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

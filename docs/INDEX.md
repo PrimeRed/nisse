@@ -14,7 +14,7 @@ again.
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 3 of 4 |
 | [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 4 of 5 |
 | [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 3 of 7 |
-| [`start`](modules/start.md) | skill | approved | 4 | `doc-model`, `toolkit`, `helper`, `keeper` | 0 of 3 |
+| [`start`](modules/start.md) | skill | building | 4 | `doc-model`, `toolkit`, `helper`, `keeper` | 1 of 3 |
 
 ## Now
 

@@ -1,18 +1,18 @@
 ---
 module: start
-state: approved
+state: building
 approved: 2026-12-07
 kind: skill
 phase: 4
 order: 1
 depends: [doc-model, toolkit, helper, keeper]
-files: [skills/nisse-start/**]
+files: [skills/nisse-start/**, tests/test_start.py]
 sources: []
 connectors: []
 done_check: trial:phase-4
 review: false
 slices:
-  - {id: 1, kind: build, title: "interview, architecture, modules and stubs", size: M, state: todo}
+  - {id: 1, kind: build, title: "interview, architecture, modules and stubs", size: M, state: landed}
   - {id: 2, kind: build, title: "checks first, the kit, and CI", size: M, state: todo}
   - {id: 3, kind: build, title: "the first phase's designs, and the rubric", size: M, state: todo}
 ---
@@ -161,7 +161,21 @@ the keeper reminds the owner at each run until the first is on.
 
 The skill `nisse-start` on the owner's account: `SKILL.md` under 200
 lines, with the interview questions and the rubric as separate
-files, and the kit's files to install.
+files, and the kit's files to install. It is triggered by "start a
+project", "set up a new project", "plan this idea" and "turn this
+plan into a project". The source is
+[`skills/nisse-start/`](../../skills/nisse-start/): the interview,
+the shelf and research are
+[`interview.md`](../../skills/nisse-start/interview.md), the
+architecture and the modules
+[`structure.md`](../../skills/nisse-start/structure.md).
+
+The templates it copies go into the skill when it is packed for
+upload, as one archive beside `SKILL.md`, `templates.tar`: this
+repository's `templates/` folder whole. It is made at packing and
+never kept here, as adapt's `kit.tar` is. Read from this repository
+before it is packed, the skill takes the templates from
+`templates/`.
 
 ## 4. Acceptance
 
@@ -186,6 +200,9 @@ Proved by the Phase 4 trial.
 | Design slices run through the same helper machinery | One mechanism to build and test. The start conversation does not fill with designs | Writing every design in the start conversation |
 | Checks before designs | Verification is the largest single lever on quality, and a module without a done-check cannot be gated (R20) | Designs first |
 | New projects only | Existing code and existing structures need a different first move: looking before touching. Keeping that in its own skill keeps both under 200 lines (D17) | One skill with four modes |
+| Each interview question offers answers drafted from what the owner gave, and "Other" takes the owner's own words | Every question is a tap question (acceptance 3), and the owner is on a phone. What only the owner can say is still theirs to type | Open questions for what it is and who it is for |
+| The templates travel inside the skill as one archive | The template `CLAUDE.md`, as a file inside the skill's folder, could be read as instructions for that folder. One archive keeps them all out of sight, and it is the same road as adapt's kit | The templates' folder copied into the skill as it is |
+| Until the checks are built, start stops at an open pull request that holds the structure, and nothing is merged | A landing is `nisse land --setup`, which needs the kit and CI, and a merge by any other road skips the gate. The pull request keeps the owner's answers and is where a later version goes on | Merging the docs by hand; keeping them only on a branch |
 
 ## 6. Map
 
@@ -201,4 +218,39 @@ None.
 
 ## 8. Built
 
-Nothing yet.
+- **Slice 1, 12 December 2026.** The skill, with its first five
+  steps built: [`SKILL.md`](../../skills/nisse-start/SKILL.md) says
+  what the owner can ask for, which steps are built, how to find
+  the project, how it works, where it stops for now and what is
+  never done; the steps after the modules say they are not built
+  yet. The build settled:
+  - Start needs a repository with a `main`, which a pull request
+    needs, and a session cannot create one: the owner does, with
+    the steps for a browser and "Add a README file" ticked. A
+    repository with code, docs of its own or the kit is adapt's.
+  - The owner's material goes on the shelf as soon as it is given,
+    and the interview drafts its answers from it. Research comes
+    before the stack is asked. A shelf file over about 30 KB is read
+    by a subagent, so that this conversation holds its parts and not
+    its text.
+  - Each answer of the interview has one home: what it is and who
+    it is for open `docs/PLAN.md` and `CLAUDE.md`, what matters most,
+    the constraints and the stack are decisions in `docs/PLAN.md`,
+    whether the owner codes shapes "Who decides", and the name is
+    `name` in `docs/NISSE.md`.
+  - Steps 4 and 5 fill every slot of the templates but those the
+    checks fill: the four commands in `CLAUDE.md`, and in
+    `docs/NISSE.md` the setup, the checks, the screenshot and the
+    publishing. The docs check fails while any is left, so none can
+    be forgotten. "Risky changes" starts as "Nobody yet.".
+  - A stub opens with a design slice, and a part of the shelf that
+    belongs to no module yet is a line in `docs/QUEUE.md`. The
+    index lists only what modules point to.
+  - [`test_start.py`](../../tests/test_start.py) holds the skill's
+    shape, and sets a small project up from the templates as the
+    first five steps say, with no model: the docs check finds only
+    the slots the checks fill, passes once they are filled, every
+    shelf file is pointed to, each phase closes with its
+    walkthrough, and a keeper would design the first module first.
+
+  Sized M: about 330 lines of skill and 510 of tests.
