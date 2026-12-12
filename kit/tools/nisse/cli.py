@@ -939,6 +939,22 @@ LOOK_MAY = ("What a look changes: its own module's doc, and what is outside "
 # How far back main's history is read for the landings that marked a
 # module to be looked over.
 MARKS_BACK = 30
+FILES = 5       # The most of a module's files a look's brief names a landing.
+
+
+class Marks(tuple):
+    """What `marked_by` found: `set_by`, the slices whose landings
+    marked the module, oldest first; `whole`, whether the commits read
+    reach back to where the mark was set; `landed`, the commit of
+    main's own line that landed each; and `since`, the oldest commit
+    read that carries the mark, which is where it was set when `whole`
+    is true."""
+
+    def __new__(cls, set_by, whole, landed, since):
+        made = super().__new__(cls, (set_by, whole))
+        made.set_by, made.whole = set_by, whole
+        made.landed, made.since = landed, since
+        return made
 
 
 def marked_by(root, name, at=f"origin/{repo.MAIN}"):
@@ -950,13 +966,17 @@ def marked_by(root, name, at=f"origin/{repo.MAIN}"):
     line that gave a module doc a new `affects:` name: a slice that its
     module's list says landed there, a fix whose line left the queue,
     or else a look whose mark came off. Also whether the commits read
-    reach back to where the mark was set."""
+    reach back to where the mark was set: see `Marks`."""
     folder = posixpath.dirname(getattr(plan.read(repo.At(root, at)).named.get(
         name), "file", "")) or "docs/modules"
     listed = repo.git(root, "log", "--first-parent", f"-{MARKS_BACK}",
                       "--format=%H", at, "--", folder, plan.QUEUE,
                       ok=(0, 128)).split()
-    found = []
+    found, landed, since = [], {}, ""
+
+    def result(whole):
+        return Marks(found[::-1], whole, landed, since)
+
     for commit in listed:
         try:
             after = plan.read(repo.At(root, commit))
@@ -964,7 +984,8 @@ def marked_by(root, name, at=f"origin/{repo.MAIN}"):
         except repo.Failed:         # The first commit, or a short clone.
             break
         if not getattr(after.named.get(name), "review", False):
-            return found[::-1], True
+            return result(True)
+        since = commit
         for module in after.modules:
             was = before.named.get(module.name)
             new = Counter(finish.affects(module.body)) - Counter(
@@ -981,10 +1002,88 @@ def marked_by(root, name, at=f"origin/{repo.MAIN}"):
             # A design slice that landed takes the mark off too.
             if was and was.review and not module.review and not ones:
                 ones.append(f"{module.name}-{plan.LOOK}")
-            found += [one for one in reversed(ones) if one not in found]
+            for one in reversed(ones):
+                if one not in found:
+                    found.append(one)
+                    landed[one] = commit
         if not getattr(before.named.get(name), "review", False):
-            return found[::-1], True        # The mark was set here.
-    return found[::-1], False
+            return result(True)       # The mark was set here.
+    return result(False)
+
+
+def touched(root, name, commit):
+    """What a landing changed of a module's files: each path the module
+    owns, as main's docs had them then, with the lines added and taken
+    out, and how many paths it changed in all. The landing is a commit
+    of main's own line: its change is the one from its first parent."""
+    try:
+        counted = repo.git(root, "diff", "--numstat", "-z", "--no-renames",
+                           f"{commit}^1", commit)
+        owners = {module.name: {"files": module.files} for module in
+                  plan.read(repo.At(root, commit)).modules}
+    except repo.Failed:             # A clone too short to hold it.
+        return None
+    mine, every = [], 0
+    for record in counted.split("\0"):
+        added, _, rest = record.partition("\t")
+        removed, _, path = rest.partition("\t")
+        if not path:
+            continue
+        every += 1
+        if docs_check.owner(owners, path) == name:
+            mine.append({"path": path, "added": plan.whole(added, None),
+                         "removed": plan.whole(removed, None)})
+    return {"files": mine, "all": every}
+
+
+def said_touched(name, commit, found):
+    """A landing's line of a look's brief: what `touched` found."""
+    mine = found["files"]
+    told = [plan.clean(one["path"]) + (
+        f" +{one['added']} -{one['removed']}" if one["added"] is not None
+        else ", not text") for one in mine[:FILES]]
+    more = len(mine) - FILES
+    return f"  {name}, landed in {commit[:7]}: " + (
+        ", ".join(told) + (f", and {more} more" if more > 0 else "")
+        if mine else f"none of them, of the {found['all']} "
+        f"file{'s' * (found['all'] != 1)} it changed")
+
+
+def parked_before(root, one, since=None):
+    """The newest parking of a slice that landed on main, with the work
+    in hand it kept out of main, as {"parking", "landed", "kept",
+    "from", "files"}: the parking's commit, the commit of main's own
+    line that landed it, the commit of the work, where that work left
+    main, and how many files it changed. Nothing where none landed, or
+    it kept no work, or the clone is too short to reach it. Where
+    `since` is given, as for a look, only a parking that landed at or
+    after that commit counts: one before it was an earlier look's."""
+    main = f"origin/{repo.MAIN}"
+    start = plan.clean(f"{one.module} {one.id}: ")
+    listed = repo.git(root, "log", "-z", "--fixed-strings",
+                      f"--grep={PARKED_BY}", "--format=%H%x1f%B", main,
+                      ok=(0, 128))
+    parking = next((commit for commit, _, message in (
+        record.partition("\x1f") for record in listed.split("\0"))
+        if message.startswith(start) and f"\n\n{PARKED_BY}:" in message), "")
+    if not parking:
+        return {}
+    try:
+        landed = repo.git(root, "rev-list", "--first-parent",
+                          "--ancestry-path", f"{parking}..{main}").split()
+        landed = landed[-1] if landed else ""
+        if not landed or since is not None and (
+                not since or repo.lacks(root, landed, since)):
+            return {}
+        kept = (repo.parents(root, parking) or [""])[0]
+        left = repo.git(root, "merge-base", kept, f"{landed}^1",
+                        ok=(0, 1)).strip() if kept else ""
+        files = repo.git(root, "diff", "--name-only", "-z", left,
+                         kept).split("\0")[:-1] if left else []
+    except repo.Failed:
+        return {}
+    return {"parking": parking, "landed": landed, "kept": kept,
+            "from": left, "files": len(files)} if files else {}
 
 
 def not_todo(one):
@@ -1267,7 +1366,13 @@ def begin(root, args):
     accept = accept.split("\n") if accept else []
     choose = choices(root)
     looking = plan.virtual(one) and one.kind == "design"
-    set_by, whole = marked_by(root, one.module) if looking else ([], True)
+    marks = marked_by(root, one.module) if looking else Marks(
+        [], True, {}, None)
+    set_by, whole = marks
+    changed = [dict(slice=name, commit=marks.landed[name], **found)
+               for name in set_by for found in [touched(
+                   root, one.module, marks.landed[name])] if found]
+    kept = parked_before(root, one, marks.since)
     short = "" if whole else (
         f", and perhaps earlier ones, past the newest {MARKS_BACK} changes "
         "to main's docs" if set_by else
@@ -1291,6 +1396,17 @@ def begin(root, args):
                 if set_by else "by no landing"
                 + (short or " that main's history names"))
             + f". {LOOKING}."), f"{LOOK_MAY}."] if looking else []),
+        *([f"What each landing changed of `{one.module}`'s files, as "
+           "`git diff <its commit>^1 <its commit>` shows it:"] + [
+            said_touched(each["slice"], each["commit"], each)
+            for each in changed] if changed else []),
+        *([plan.clean(
+            f"Parked before: a parking of this slice landed in "
+            f"{kept['landed'][:7]}, with none of the work in hand. That "
+            f"work is kept as {kept['kept'][:7]}, {kept['files']} "
+            f"file{'s' * (kept['files'] != 1)} changed since it left main: "
+            f"`git diff {kept['from'][:7]} {kept['kept'][:7]}` shows it.")]
+          if kept else []),
         "Must-read:", *(f"  {file}" for file in must)]
     if sources:
         lines += ["Sources, on the shelf:",
@@ -1306,7 +1422,8 @@ def begin(root, args):
         "title": one.title, "size": one.size, "branch": branch,
         "commit": head, "commits": built, "done_check": module.done_check,
         "choices": choose, "must_read": must, "sources": sources,
-        "set_by": set_by, "acceptance": accept}
+        "set_by": set_by, "changed": changed, "parked": kept,
+        "acceptance": accept}
 
 
 # nisse done-checks
@@ -1750,7 +1867,8 @@ def figured(root, one, run, path):
         "full_check"))
     found = measure.figures(path, full, measure.changed_lines(root))
     return found, measure.over(found, one.size if one else "",
-                               run.per_line if run else {})
+                               run.per_line if run else {},
+                               plan.read(root).largest)
 
 
 def flags(over):
@@ -1808,8 +1926,8 @@ def report_(root, args):
         [one for one in found if one["run"] == newest["number"]])) \
         if newest else {}
     # The ceilings are as the newest run held its helpers to them.
-    ceilings = measure.beside(helpers, runs.Run(newest).per_line) \
-        if newest else []
+    ceilings = measure.beside(helpers, runs.Run(newest).per_line,
+                              now.largest) if newest else []
     said = dict({"runs": [issue["number"] for issue in chosen]},
                 **report.total(found, now, kept, looked, ceilings),
                 publishing=begun)

@@ -1154,6 +1154,38 @@ class ALookMarkedByLandings(ALook):
         self.assertEqual(cli.marked_by(self.root, "store"), (
             ["commands-1", "commands-2", "commands-3"], True))
 
+    def test_its_brief_says_what_each_landing_changed_of_the_module(self):
+        """What a look reads its design against: the module's own files
+        that each landing changed, so it need not search for them."""
+        self.on_main(*self.third(), ("tally/store.py", "the tally file.",
+                                     "the tally file, a day at a time."))
+        third, second, first = (self.main(), self.at("refs/heads/main^"),
+                                self.at("refs/heads/main^^"))
+        lines = self.helper("begin", self.SLICE)
+        at = lines.index("What each landing changed of `store`'s files, as "
+                         "`git diff <its commit>^1 <its commit>` shows it:")
+        self.assertEqual(lines[at + 1:at + 4], [
+            f"  commands-1, landed in {first[:7]}: none of them, of the 2 "
+            "files it changed",
+            f"  commands-2, landed in {second[:7]}: none of them, of the 1 "
+            "file it changed",
+            f"  commands-3, landed in {third[:7]}: tally/store.py +1 -1"])
+        said = json.loads(self.helper("begin", self.SLICE, "--json")[0])
+        self.assertEqual(said["changed"][2], {
+            "slice": "commands-3", "commit": third, "all": 2, "files": [
+                {"path": "tally/store.py", "added": 1, "removed": 1}]})
+        self.assertEqual(said["parked"], {})
+
+    def test_a_landings_line_names_five_files_and_counts_the_rest(self):
+        files = [{"path": f"tally/{n}.py", "added": n, "removed": 0}
+                 for n in range(6)]
+        files[1].update(added=None, removed=None)
+        self.assertEqual(cli.said_touched("a-1", "0123456789", {
+            "files": files, "all": 9}),
+            "  a-1, landed in 0123456: tally/0.py +0 -0, tally/1.py, not "
+            "text, tally/2.py +2 -0, tally/3.py +3 -0, tally/4.py +4 -0, "
+            "and 1 more")
+
     def test_a_mark_older_than_the_commits_read_is_said_to_be(self):
         was = cli.MARKS_BACK
         self.addCleanup(setattr, cli, "MARKS_BACK", was)

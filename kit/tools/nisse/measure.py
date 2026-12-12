@@ -24,15 +24,16 @@ REVIEWER = "nisse-reviewer"     # The kit's reviewer, by its agent's name.
 # `cost` compares slices whatever model built them.
 WEIGHTS = {"fresh": 1.0, "cached": 0.1, "written_5m": 1.25,
            "written_1h": 2.0, "output": 5.0}
-# The kit's starting ceilings. They are guesses, to be replaced by the
-# Phase 2 trial's figures. A figure over its ceiling flags the slice.
+# The kit's starting ceilings. They are guesses, weighed beside the
+# runs' medians (D42). A figure over its ceiling flags the slice.
 CEILINGS = {
     "steps": 80,            # requests the helper made
     "peak": 300000,         # tokens of context at the fullest
     "rereads": 6,           # files read more than once
     "full_checks": 8,       # runs of the full check, outside `finish`
     "cold": 1,              # times the whole context was cached anew
-    "largest": 50000,       # characters of the largest tool output
+    "largest": 50000,       # characters of the largest tool output,
+                            # or a whole read of the largest module doc
     "per_line": 10000,      # cost per changed line, until medians stand
 }
 SAID = {"steps": "steps", "peak": "peak context, in tokens",
@@ -358,13 +359,17 @@ def values(found):
             "per_line": figure(found.get("per_line"))}
 
 
-def ceilings(size, kept):
+def ceilings(size, kept, largest=0):
     """Each counter's ceiling for a slice of a size. Cost per changed
     line is held to twice the median of the project's slices of the
     same size, once there are five of them, and until then to the
     kit's own ceiling. `kept` holds those figures, by size, as the
-    run's body has them."""
+    run's body has them. The largest output is held to no less than
+    `largest`, what a whole read of the project's largest module doc
+    gives: a project whose rules have its docs read whole would
+    otherwise pass the ceiling on every slice."""
     found = dict(CEILINGS)
+    found["largest"] = max(found["largest"], largest or 0)
     same = [value for value in (kept or {}).get(size, [])
             if figure(value) is not None] if isinstance(kept, dict) else []
     if len(same) >= ENOUGH:
@@ -372,23 +377,24 @@ def ceilings(size, kept):
     return found
 
 
-def over(found, size, kept):
+def over(found, size, kept, largest=0):
     """The counters of a slice's figures past their ceilings, each as
     {"counter", "value", "ceiling"}."""
-    held, ceiling = values(found), ceilings(size, kept)
+    held, ceiling = values(found), ceilings(size, kept, largest)
     return [{"counter": name, "value": held[name], "ceiling": ceiling[name]}
             for name in CEILINGS if held[name] is not None
             and held[name] > ceiling[name]]
 
 
-def beside(helpers, kept):
+def beside(helpers, kept, largest=0):
     """Each ceiling beside the median of the figures it held a run's
     helpers to (D42), so that a ceiling every helper crosses reads as
     the ceiling's fault. `helpers` holds each helper's figures with
     its slice's size, as (size, figures). A row for each counter that a
     figure is known for: its ceiling, the median, how many figures were
     over the ceiling, and of how many. Cost per changed line is held by
-    size, so it has a row for each size, which the row names."""
+    size, so it has a row for each size, which the row names. `largest`
+    is as `ceilings` takes it."""
     rows = []
     for name in CEILINGS:
         sizes = sorted({size for size, _ in helpers}) \
@@ -399,7 +405,7 @@ def beside(helpers, kept):
             held = [value for value in held if value is not None]
             if not held:
                 continue
-            ceiling = ceilings(size or "", kept)[name]
+            ceiling = ceilings(size or "", kept, largest)[name]
             rows.append({"counter": name,
                          **({"size": size} if size is not None else {}),
                          "ceiling": ceiling, "median": median(held),

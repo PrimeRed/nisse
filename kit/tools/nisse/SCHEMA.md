@@ -446,6 +446,7 @@ right.
  "choices": "park",
  "must_read": ["CLAUDE.md", "docs/modules/history.md", "docs/RULES.md"],
  "sources": ["docs/sources/first-plan.md#looking-back"], "set_by": [],
+ "changed": [], "parked": {},
  "acceptance": ["1. WHEN a count changes, ..."]}
 ```
 
@@ -471,6 +472,38 @@ module's list says landed there, a fix whose line left the queue, or
 else a look whose mark came off. A mark that no landing set, as
 start or adapt sets one, names none. Where those 30 do not reach back
 to where the mark was set, the lines for a person say so.
+
+`changed` says, for a look, what each of those landings changed of
+the module's own files, as the docs had them then, oldest first:
+
+```json
+[{"slice": "commands-2",
+  "commit": "4567def4567def4567def4567def4567def4567d", "all": 3,
+  "files": [{"path": "tally/store.py", "added": 12, "removed": 3}]}]
+```
+
+`commit` is the commit of main's own line that landed it, so the
+change is the one from its first parent. `all` counts every path it
+changed, and `added` and `removed` are null for a file that is not
+text. The lines for a person name five files of each at the most,
+and say "none of them" for a landing that changed none.
+
+`parked` is the newest parking of the slice that landed on main,
+where it kept work in hand out of main, and empty otherwise:
+
+```json
+{"parking": "89abcde89abcde89abcde89abcde89abcde89abc",
+ "landed": "cdef012cdef012cdef012cdef012cdef012cdef0",
+ "kept": "3456789345678934567893456789345678934567",
+ "from": "0123abc0123abc0123abc0123abc0123abc0123a", "files": 3}
+```
+
+`parking` is the commit `nisse park` made, `landed` the commit of
+main's own line that landed it, `kept` the work in hand, its first
+parent, `from` where that work left main, and `files` how many files
+it changed since. For a look only a parking that landed while its
+mark was on counts. A clone too short to reach the parking finds
+none.
 
 ## `nisse finish --json`
 
@@ -632,12 +665,16 @@ run's median, for the analyst to weigh (D42):
 | `rereads` | 6 |
 | `full_checks` | 8 runs |
 | `cold` | 1 |
-| `largest` | 50,000 characters |
+| `largest` | 50,000 characters, or a whole read of the largest module doc |
 | `per_line` | 10,000, or twice the median |
 
 `per_line` is held to twice the median of the project's slices of
 the same size once five of them are in the figures the run's body
 carries (see "The run issue"), and to the kit's ceiling until then.
+`largest` is held to no less than what a whole read of the
+project's largest module doc gives: its characters, and seven for
+each line, a read's number and tab before it. A project whose rules
+have a module doc read whole would otherwise pass it on every slice.
 
 The figures are kept in the session's scratch folder as
 `measure.json`. `slice` is empty off a slice's branch, and `pr` is

@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_landing as slices  # noqa: E402
 import test_toolkit as base  # noqa: E402
+import cli  # noqa: E402
 import plan  # noqa: E402
 import questions  # noqa: E402
 import run as runs  # noqa: E402
@@ -502,6 +503,58 @@ ROW = ("| Write beside the file, then swap | a failure halfway leaves the old "
 TAKEN = ROW.replace("then swap |", "then swap. Taken, for review |")
 CHANGE = ("Give the reviewer the module's tests to read: 3 of 4 reviews "
           "read them again")
+
+
+class ParkingLanded(slices.OnASlice):
+    """A parking that landed, and was answered between runs. The next
+    helper's brief names the work in hand that it kept out of main."""
+
+    answer = Answer.answer
+
+    def setUp(self):
+        super().setUp()
+        self.helper("park", *ASKED, "undo=yes")
+        self.checks(self.head(), base.GREEN)
+        self.land()
+        self.close_the_run()
+
+    def test_the_next_helpers_brief_names_the_work_it_kept(self):
+        landing = self.main()
+        parking = self.at(f"{landing}^2")
+        kept, left = self.at(f"{parking}^1"), self.at(f"{landing}^1")
+        self.answer("commands", "Should `add` print", "1")
+        pr = self.held("pulls")[-1]["number"]
+        self.checks(self.at("refs/heads/nisse/answers"), base.GREEN)
+        self.nisse("land", str(pr), "--setup")
+        # The next run opens the slice again, from main.
+        self.github(issues=[dict(one, state="open", closed_at=None)
+                            for one in self.held("issues")],
+                    comments={"7": [base.OPENED]}, calls=[], sent=[])
+        self.nisse("open", "commands-1")
+        self.work = self.clone("later")
+        self.started(self.work, "session_h2")
+        lines = self.helper("begin", "commands-1", me="session_h2")
+        self.assertIn(
+            f"Parked before: a parking of this slice landed in "
+            f"{landing[:7]}, with none of the work in hand. That work is "
+            f"kept as {kept[:7]}, 3 files changed since it left main: "
+            f"`git diff {left[:7]} {kept[:7]}` shows it.", lines)
+        self.assertFalse((self.work / "tally/commands.py").exists())
+        self.assertEqual(self.git("show", f"{kept}:tally/commands.py",
+                                  at=self.work), slices.CODE)
+        said = json.loads(self.helper("begin", "commands-1", "--json",
+                                      me="session_h2")[0])
+        self.assertEqual(said["parked"], {
+            "parking": parking, "landed": landing, "kept": kept,
+            "from": left, "files": 3})
+        # A look counts only a parking that landed since its mark was
+        # set: one before is an earlier look's.
+        one = plan.read(self.work).slice("commands-1")
+        answered = self.main()
+        self.assertEqual(cli.parked_before(self.work, one, landing),
+                         said["parked"])
+        self.assertEqual(cli.parked_before(self.work, one, answered), {})
+        self.assertEqual(cli.parked_before(self.work, one, ""), {})
 
 
 class AnswerWhatWaits(Answer):

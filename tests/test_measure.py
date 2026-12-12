@@ -235,6 +235,22 @@ class Over(unittest.TestCase):
             {"counter": "cold", "value": 2, "ceiling": 1},
             {"counter": "largest", "value": 50001, "ceiling": 50000}])
 
+    def test_the_largest_output_may_be_a_whole_read_of_the_largest_doc(self):
+        """A project whose rules have a module doc read whole sets the
+        ceiling, where its largest doc gives more than the kit's."""
+        found = figures(largest=[{"chars": 70000}])
+        self.assertEqual(measure.over(found, "S", {}, 80000), [])
+        self.assertEqual(measure.over(found, "S", {}, 60000), [
+            {"counter": "largest", "value": 70000, "ceiling": 60000}])
+        # A small project's docs never lower the kit's own ceiling.
+        self.assertEqual(measure.over(found, "S", {}, 900), [
+            {"counter": "largest", "value": 70000, "ceiling": 50000}])
+        self.assertEqual(measure.ceilings("S", {}, 80000)["largest"], 80000)
+
+    def test_a_whole_read_counts_each_lines_number_and_tab(self):
+        self.assertEqual(plan.as_read("one\ntwo\n"), 8 + 2 * 7)
+        self.assertEqual((plan.as_read(""), plan.as_read(None)), (0, 0))
+
     def test_cost_per_line_is_held_to_twice_the_median_from_five(self):
         kept = {"S": [1000, 1200, 900, 1100], "M": [500] * 5}
         found = figures(per_line=2500)
@@ -475,6 +491,20 @@ class Flagged(landing.OnASlice):
                          base.shape(done["figures"]))
         self.assertEqual(said["flagged"], [
             {"counter": "largest", "value": 50001, "ceiling": 50000}])
+
+    def test_the_ceiling_on_one_output_is_the_projects_largest_doc(self):
+        """A read of a module doc that the project keeps over 50,000
+        characters is no flag: its rules may have it read whole."""
+        doc = self.work / "docs/modules/store.md"
+        self.record.request(tools=[read(str(doc), "x" * 60000)]).write()
+        self.assertEqual(json.loads(self.helper("measure", "--json")[0])[
+            "flagged"], [{"counter": "largest", "value": 60000,
+                          "ceiling": 50000}])
+        doc.write_text(doc.read_text() + ("A line of the design.\n" * 3000))
+        largest = plan.as_read(doc.read_text())
+        self.assertEqual(plan.read(self.work).largest, largest)
+        self.assertEqual(json.loads(self.helper("measure", "--json")[0])[
+            "flagged"], [])
 
     def test_measure_writes_into_the_pull_request_until_finish_does(self):
         self.record.request().write()

@@ -20,7 +20,7 @@ slices:
   - {id: 6, kind: build, title: "measure, the flag, review, report, the medians, and SCHEMA.md complete", size: M, state: landed, phase: 2}
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
   - {id: 8, kind: build, title: "the Phase 2 trial's asks: looks add slices, ceilings beside medians, parkings priced", size: S, state: landed, phase: 3}
-  - {id: 9, kind: build, title: "the Phase 3 trial's asks: briefs after a parking and for a look, ceilings from the project", size: M, state: todo, phase: 4}
+  - {id: 9, kind: build, title: "the Phase 3 trial's asks: briefs after a parking and for a look, ceilings from the project", size: M, state: landed, phase: 4}
 ---
 
 # toolkit: the `nisse` command
@@ -168,7 +168,9 @@ detail to a task the first message gave. It cannot give the task
    title, kind), the acceptance lines it covers and the done-check,
    the must-read by path, and, for a design slice, the module's
    `sources`. A look's brief names the landings that set its mark,
-   and what a look may change.
+   what each changed of the module's files, and what a look may
+   change. A slice whose parking landed is told the commit of the
+   work it kept out of main.
 
 ### `nisse finish`
 
@@ -206,11 +208,10 @@ cannot change the gate it passes through. It lands only the commit
 The gate judges what a helper pushed. It cannot stop a helper that
 runs `land`, or GitHub's own merge, itself: every session has the
 same GitHub access. A helper's first message and the platform's
-check on it stand in the way of that (F18), tried for a push and
-never for a merge: spike S17 could not be run. Two guards take its
-place before antikron (D38). The owner sets a rule on main that
-refuses a merge without green checks, and `next` closes the run when
-main has changed by anything but a landing of its own.
+check on it stand in the way (F18), and so do D38's two guards: the
+owner's rule on main that refuses a merge without green checks, and
+`next` closing the run when main has changed by anything but a
+landing of its own.
 
 1. Finds the check runs on the pull request's head commit. Not all
    green: it prints the failures, one line each, and stops.
@@ -269,7 +270,9 @@ short thinking pass over these figures, which the keeper calls (see
   per changed line is held to the project's own medians, carried
   from run to run; `SCHEMA.md` gives the rule and the ceilings, which
   are guesses: `review` and `report` set each beside the median of
-  the run's figures, for the analyst to weigh (D42).
+  the run's figures, for the analyst to weigh (D42). The ceiling on
+  one output is no lower than a whole read of the project's largest
+  module doc, which its rules may have a helper read.
 - **A flagged helper explains itself** before it ends, while its
   context is still warm and the answer is nearly free: five lines in
   the pull request on what cost most and which missing fact would
@@ -463,12 +466,6 @@ None.
     of is the one it began in. Past either, only the designs one
     phase ahead are started.
   - A garden slice a module doc lists is always ready.
-  - `begin` prints the module's whole Acceptance section, up to 30
-    lines, and past that says where it is: no field says which
-    lines a slice covers. A branch the clone has already keeps what
-    was built on it, and takes in what was pushed since where that
-    only adds to it.
-  - `queue` is held to the open defect lines of the queue.
 
   Sized M: about 880 lines of code, 1,740 of tests.
 - **Slice 4, 9 December 2026.** `finish`, `land` and `done-checks`,
@@ -481,8 +478,7 @@ None.
     the slice's entry under Built, as `affects: history, look-back`.
     A name that is no other module stops it.
   - `land` reads the diff with git, from the head commit back to
-    where the branch left main. A design slice sets its own
-    module's done-check and no other's.
+    where the branch left main.
   - Front matter is compared as the scripts read it, so a comment
     there is no change. A slice adds no module doc: nothing in the
     design has one do so. A `review` mark that main still has is
@@ -496,22 +492,15 @@ None.
   - A slice changes nothing in its module's list of slices but its
     own state (D37). What `park` and `blocked` write there lands
     by rules of its own, and so will `revert`'s.
-  - `next` asks the gate before it says `land`.
   - When main has moved, the commit GitHub makes is a merge of the
     finished commit with main that holds just what git's own merge
     gives, and `land` takes no other for it. The checks run again on
     it before it lands.
-  - A merge GitHub refuses with nothing moved stops `land` as a
-    broken environment.
   - Docs that fail their check are put back as the helper had them,
     so a slice that is not finished never says `landed`.
   - Of a green run `land` asks its app, repository, job and commit,
     not its workflow, event or pull request: a helper's second pull
-    request could carry the two step names. D38's guards stand in
-    for spike S17, which could not be run.
-  - Whether a session loads `CLAUDE.md`, `CLAUDE.local.md` or
-    `.mcp.json` from a folder further down (F1) is untried, so all
-    are protected there.
+    request could carry the two step names.
   - A changed path counts for the module that owns it on the branch
     and for the one that owned it where the branch left main. So a
     branch cannot take a file out of its module's done-check by
@@ -546,8 +535,7 @@ None.
   - `answer` refuses while a run is open, and builds only on answers
     in an open pull request that change docs alone. A question for an
     account takes a yes or a no; a no takes it out of `connectors`.
-  - From the first landing: the brief gives `choices`, a design
-    slice no done-check, and `check` on a slice's branch only notes
+  - From the first landing: `check` on a slice's branch only notes
     a stale index.
 
   Sized M: about 1,290 lines of code, 1,390 of tests.
@@ -556,8 +544,7 @@ None.
   in `status`. `SCHEMA.md` holds every subcommand, and the ceilings.
   The build settled:
   - The record is the session's own file in Claude Code's folder,
-    its subagents' beside it. Cost is in fresh input tokens, by the
-    API's price ratios.
+    its subagents' beside it.
   - A flag stops `finish`, uncounted, until the helper gives
     `--why`. It writes `flagged` before `pr`. Figures go into `pr`,
     `parked` and `blocked` entries.
@@ -589,6 +576,19 @@ None.
     words. A parking's pull request has its figures table.
 
   Sized S: about 290 lines of code, 380 of tests.
+- **Slice 9, 12 December 2026.** The Phase 3 trial's asks, its
+  findings 3 to 5. `SCHEMA.md` holds the forms. The build settled:
+  - A parking is found by its commit's message in main's history,
+    and its landing as the first commit of main's own line after
+    it. A clone too short to reach it names none.
+  - A look counts only a parking that landed while its mark was on.
+    One before is an earlier look's, whose mark came off.
+  - A landing's change is the one from its first parent on main's
+    own line. A file counts for the module that owned it then.
+  - `finish` sets the ceiling on one output from the branch's docs,
+    `review` and `report` from main's.
+
+  Sized M: about 200 lines of code, 130 of tests.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

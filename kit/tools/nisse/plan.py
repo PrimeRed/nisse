@@ -28,6 +28,9 @@ SETTINGS, QUEUE = "docs/NISSE.md", "docs/QUEUE.md"
 # A defect line of the queue names its module first.
 DEFECT = r"([^\s:]+): \S"
 NUMBER = re.compile(r"[0-9]{1,9}")
+# What a read puts before each line of a file it gives whole: the
+# line's number and a tab, at their widest.
+NUMBERED = 7
 
 Slice = namedtuple("Slice", "module id kind title size state phase")
 # Two kinds of slice have no row in a module doc, so their id is a
@@ -162,6 +165,7 @@ class Module:
         self.done_check = word(fields.get("done_check"))
         self.approved = word(fields.get("approved"))
         self.review = fields.get("review") == "true"
+        self.read = 0       # What a whole read of the doc gives: `as_read`.
         rows = fields.get("slices")
         rows = rows if isinstance(rows, list) else []
         self.slices = sorted(
@@ -295,6 +299,12 @@ class Plan:
         self.ready.sort(key=lambda one: (
             one.kind == "design", one.phase, self.named[one.module].phase,
             self.named[one.module].order, one.module, one.id))
+
+    @property
+    def largest(self):
+        """The characters that a whole read of the largest module doc
+        puts into a context."""
+        return max((module.read for module in self.modules), default=0)
 
     def loops(self, module):
         """True when the module depends on itself, by whatever way."""
@@ -436,12 +446,22 @@ def read(root):
     files = root if hasattr(root, "docs") else Folder(root)
     settings = parse(files.text(SETTINGS))[0]
     folder = (word(settings.get("module_docs")) or "docs/modules").strip("/")
-    modules = [Module(posixpath.basename(file)[:-3], file,
-                      *parse(files.text(file)))
-               for file in files.docs(folder)
-               if posixpath.basename(file).lower() != "readme.md"]
+    modules = []
+    for file in files.docs(folder):
+        if posixpath.basename(file).lower() == "readme.md":
+            continue
+        text = files.text(file)
+        modules.append(Module(posixpath.basename(file)[:-3], file,
+                              *parse(text)))
+        modules[-1].read = as_read(text)
     return Plan(modules, word(settings.get("name")) or files.name,
                 defects(files.text(QUEUE)))
+
+
+def as_read(text):
+    """The characters a whole read of a text puts into a context: the
+    text, and a number and a tab before each of its lines."""
+    return len(text) + NUMBERED * len(text.splitlines()) if text else 0
 
 
 def line(one):

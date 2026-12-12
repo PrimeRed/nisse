@@ -3409,6 +3409,15 @@ class Decide(unittest.TestCase):
             # Twice the median the run's body carries for the size.
             {"counter": "per_line", "size": "S", "ceiling": 2000,
              "median": 2500, "over": 2, "of": 3}])
+        # A project whose largest module doc is read whole holds its
+        # helpers' largest output to that read.
+        docs = modules("todo")
+        docs[0].read = 120000
+        said = self.decide(docs, entries, modules=3,
+                           kept={"S": [1000] * 5, "M": [5000] * 5})
+        self.assertEqual(said["ceilings"][3], {
+            "counter": "largest", "ceiling": 120000, "median": 900,
+            "over": 0, "of": 3})
         # Each helper counts: a slice taken up again has two.
         entries += [
             did("started", "b-1", session="h1"),
@@ -4603,6 +4612,7 @@ class Begin(InARun):
             "choices": "park",
             "must_read": ["CLAUDE.md", "docs/modules/commands.md",
                           "docs/RULES.md"], "sources": [], "set_by": [],
+            "changed": [], "parked": {},
             "acceptance": [line[2:] for line in BRIEF[9:]]})
 
     def test_a_long_acceptance_is_named_and_not_printed(self):

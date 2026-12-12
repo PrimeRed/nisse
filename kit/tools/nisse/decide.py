@@ -574,7 +574,8 @@ class Wake:
             "figures": self.figured(name)}
             for name, found in zip(last, flags)],
             "ceilings": measure.beside(report.figured(
-                self.entries, self.project), self.kept),
+                self.entries, self.project), self.kept,
+                self.project.largest),
             "why": f"two slices in a row were flagged: {' and '.join(last)}"}
 
     def figured(self, name):
