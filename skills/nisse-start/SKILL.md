@@ -1,6 +1,6 @@
 ---
 name: nisse-start
-description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, keeps the owner's material whole on the shelf, and writes the plan, the architecture and a stub for every module. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
+description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, keeps the owner's material whole on the shelf, writes the plan, the architecture and a stub for every module, then the checks, CI and the kit. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
 ---
 
 # nisse-start: a new project, ready to be built
@@ -37,8 +37,8 @@ line, and that the skill `nisse-adapt` brings what exists into line.
 | Research | where the stack or the domain is unfamiliar | [`interview.md`](interview.md) | yes |
 | Architecture | the components, the contract every module meets, what the build refuses, the phases and the decisions | [`structure.md`](structure.md) | yes |
 | Modules | the list, and a stub for each | [`structure.md`](structure.md) | yes |
-| Checks | the commands in `CLAUDE.md`, CI, and the two scans | | not yet |
-| The kit | installed, with its check green | | not yet |
+| Checks | the commands in `CLAUDE.md`, CI, and the two scans | [`checks.md`](checks.md) | yes |
+| The kit | installed, with its check green | [`checks.md`](checks.md) | yes |
 | The first phase's designs | one design slice for each of its modules, built by helpers | | not yet |
 | The rubric | scored, what fails mended, the landing, and the settings on GitHub | | not yet |
 
@@ -63,7 +63,8 @@ now" says. Never do its work some other way.
    `default_branch` and `has_issues`. A new project holds at most a
    README, a licence, a `.gitignore` and the owner's own material,
    a plan or notes among it. Code, module docs or `tools/nisse/`
-   there: it is `nisse-adapt`'s, as above, and you stop. A default
+   there, but for work begun already as below: it is
+   `nisse-adapt`'s, as above, and you stop. A default
    branch that is not `main`, or Issues switched off, is asked
    first, with the steps for a browser: the kit works on `main`
    alone, and a run's log is an issue.
@@ -72,8 +73,8 @@ now" says. Never do its work some other way.
    (`gh api repos/<owner>/<repo>/pulls`) is an earlier start's. Go
    on from it, on its branch, at the first step whose work it lacks.
    So too a `main` where such a pull request was merged early: its
-   module docs all stubs, with no code and no `tools/nisse/`. Go on
-   from `main` then, on a branch of your own.
+   module docs all stubs, and nothing there but what these steps
+   write. Go on from `main` then, on a branch of your own.
 
 ## How you work
 
@@ -99,22 +100,23 @@ now" says. Never do its work some other way.
 
 ## Where it stops for now
 
-After the modules, the structure is on the branch: `CLAUDE.md`,
-`docs/NISSE.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`,
-`docs/RULES.md`, `docs/QUEUE.md`, a stub for every module, and the
-shelf. Its only slots left are those the checks fill: the commands
-in `CLAUDE.md`, and in `docs/NISSE.md` the commands, with the
-publishing steps where something is published.
+After the kit, the branch holds the structure, the checks, CI and the
+kit: `CLAUDE.md`, `docs/NISSE.md`, `docs/PLAN.md`,
+`docs/ARCHITECTURE.md`, `docs/RULES.md`, `docs/QUEUE.md`,
+`docs/INDEX.md`, a stub for every module, the shelf, and what
+[`checks.md`](checks.md) writes. It has no slot left, and its checks
+pass here.
 
-Push, and open its pull request with
+Push, and open its pull request where none is open yet, with
 `gh api repos/<owner>/<repo>/pulls -f title=... -f head=<branch> -f base=main -f body=...`,
-its body what it holds and what waits. Then tell the owner in a few
-lines: the modules by phase, the pull request, and that the checks,
-the kit, the first phase's designs and the landing come in a later
-version of this skill, which goes on from that pull request. Nothing
-is merged before then. Ask the owner to leave it unmerged: GitHub
-would let them merge it, since it has no checks yet, and the docs
-would reach `main` with no kit to run them.
+its body what it holds and what waits. CI runs on it from now on.
+Then tell the owner in a few lines: the modules by phase, the pull
+request, and that the first phase's designs, the rubric and the
+landing come in a later version of this skill, which goes on from
+that pull request. Nothing is merged before then. Ask the owner to
+leave it unmerged: GitHub would let them merge it once its checks
+are green, and the structure would reach `main` unscored, by a road
+that skips the gate.
 
 ## What you never do
 

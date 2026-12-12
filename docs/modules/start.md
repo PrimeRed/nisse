@@ -13,7 +13,7 @@ done_check: trial:phase-4
 review: false
 slices:
   - {id: 1, kind: build, title: "interview, architecture, modules and stubs", size: M, state: landed}
-  - {id: 2, kind: build, title: "checks first, the kit, and CI", size: M, state: todo}
+  - {id: 2, kind: build, title: "checks first, the kit, and CI", size: M, state: landed}
   - {id: 3, kind: build, title: "the first phase's designs, and the rubric", size: M, state: todo}
 ---
 
@@ -168,14 +168,15 @@ plan into a project". The source is
 the shelf and research are
 [`interview.md`](../../skills/nisse-start/interview.md), the
 architecture and the modules
-[`structure.md`](../../skills/nisse-start/structure.md).
+[`structure.md`](../../skills/nisse-start/structure.md), the checks
+and the kit [`checks.md`](../../skills/nisse-start/checks.md).
 
-The templates it copies go into the skill when it is packed for
-upload, as one archive beside `SKILL.md`, `templates.tar`: this
-repository's `templates/` folder whole. It is made at packing and
-never kept here, as adapt's `kit.tar` is. Read from this repository
-before it is packed, the skill takes the templates from
-`templates/`.
+The templates it copies and the kit it installs go into the skill
+when it is packed for upload, as two archives beside `SKILL.md`:
+`templates.tar`, this repository's `templates/` folder whole, and
+`kit.tar`, its `kit/` folder, as adapt's is. They are made at
+packing and never kept here. Read from this repository before it is
+packed, the skill takes them from `templates/` and `kit/`.
 
 ## 4. Acceptance
 
@@ -202,7 +203,7 @@ Proved by the Phase 4 trial.
 | New projects only | Existing code and existing structures need a different first move: looking before touching. Keeping that in its own skill keeps both under 200 lines (D17) | One skill with four modes |
 | Each interview question offers answers drafted from what the owner gave, and "Other" takes the owner's own words | Every question is a tap question (acceptance 3), and the owner is on a phone. What only the owner can say is still theirs to type | Open questions for what it is and who it is for |
 | The templates travel inside the skill as one archive | The template `CLAUDE.md`, as a file inside the skill's folder, could be read as instructions for that folder. One archive keeps them all out of sight, and it is the same road as adapt's kit | The templates' folder copied into the skill as it is |
-| Until the checks are built, start stops at an open pull request that holds the structure, and nothing is merged | A landing is `nisse land --setup`, which needs the kit and CI, and a merge by any other road skips the gate. The pull request keeps the owner's answers and is where a later version goes on | Merging the docs by hand; keeping them only on a branch |
+| Until its landing is built, start stops at an open pull request that holds its work, and nothing is merged | A landing is `nisse land --setup`, which comes with the rubric, and a merge by any other road skips the gate. The pull request keeps the owner's answers and is where a later version goes on | Merging the docs by hand; keeping them only on a branch |
 
 ## 6. Map
 
@@ -266,3 +267,48 @@ None.
   the landing, with the rubric.
 
   Sized M: about 370 lines of skill and 590 of tests.
+- **Slice 2, 12 December 2026.** Steps 6 and 7, in
+  [`checks.md`](../../skills/nisse-start/checks.md): the commands,
+  the checks of the rules, the two scans, the quick path, the
+  screenshot, the publishing, CI and the kit. The build settled:
+  - Each command is one line, written word for word in `CLAUDE.md`,
+    in `docs/NISSE.md` and in CI. CI is one job, `checks`: the
+    setup, the gate's two steps, then the full check. A check is
+    quiet when it passes, clear when it fails, and leaves no file
+    that git sees in the checkout (F19).
+  - Every line of "What the build refuses" and every rule that names
+    a check gets that check now, tried once against a file that
+    breaks it. The one test names one of them, since no module is
+    built yet.
+  - The full check ends with the scans: Gitleaks for secrets, and
+    the stack's own audit or OSV-Scanner for dependencies, each
+    pinned and installed by the setup. Where the rules allow no
+    dependency at all, the check that holds that rule stands in for
+    the dependency scan.
+  - A pull request whose every change lies under `docs/` skips the
+    full check, and `nisse check` still runs the docs check and the
+    quick check. A push to main always runs it. A diff that cannot be
+    read stops the step, rather than skip the check. A product built
+    from `docs/` has no quick path.
+  - The screenshot command takes a module's name as its last word
+    and saves that module's screens in `docs/shots/<module>/`.
+  - The publishing steps are each a command a session can run, and
+    are asked of the owner. "Not yet" leaves "None.".
+  - The kit travels in the skill as `kit.tar`, as adapt's does. A new
+    project holds none of its paths, so nothing is merged.
+  - Start still stops at an open pull request, now with no slot left
+    and its checks passing: the landing comes with the rubric. CI
+    runs on that pull request from now on.
+  - [`test_start.py`](../../tests/test_start.py) runs CI's rule for a
+    pull request of docs alone as GitHub would, and carries the small
+    project of slice 1 through steps 6 and 7 with no model: the kit
+    from its archive, `nisse check` and `nisse done-checks` passing,
+    the status naming the first design, and the commands passing
+    quietly on a fresh clone that they leave clean.
+
+  Left for others: the screenshot step of [`toolkit`](toolkit.md)
+  slice 7 calls the command as above. Whether the scans catch what
+  they are for is the Phase 4 trial's to prove, on GitHub's runners,
+  since the tests here stand in for them.
+
+  Sized M: about 210 lines of skill and 350 of tests.

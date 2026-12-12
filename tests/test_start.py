@@ -6,8 +6,12 @@ steps are built, and that every template, field and command it names
 is one the nisse has. One class tries what its first five steps rest
 on, with no model: a small project set up from the templates as the
 skill says, its stubs and its shelf, which the kit's docs check takes
-with only the slots the checks fill still open. Whether a conversation
-sets a project up with the skill is the Phase 4 trial's to prove.
+with only the slots the checks fill still open. Another carries the
+same project through steps 6 and 7: its commands, CI as the skill
+gives it, and the kit from its archive, whose check then passes. The
+CI's own rule for a pull request of docs alone is run as GitHub would
+run it. Whether a conversation sets a project up with the skill is
+the Phase 4 trial's to prove.
 """
 
 import re
@@ -23,6 +27,8 @@ import test_adapt as adapt  # noqa: E402
 import test_hooks as helper  # noqa: E402
 import test_keeper as keeper  # noqa: E402
 import docs_check  # noqa: E402
+import kit  # noqa: E402
+import land  # noqa: E402
 import plan  # noqa: E402
 
 REPO = helper.REPO
@@ -30,7 +36,8 @@ FOLDER = REPO / "skills" / "nisse-start"
 SKILL = FOLDER / "SKILL.md"
 INTERVIEW = FOLDER / "interview.md"
 STRUCTURE = FOLDER / "structure.md"
-FILES = (SKILL, INTERVIEW, STRUCTURE)
+CHECKS = FOLDER / "checks.md"
+FILES = (SKILL, INTERVIEW, STRUCTURE, CHECKS)
 TEMPLATES = REPO / "templates"
 DOC = REPO / "docs" / "modules" / "start.md"
 
@@ -158,8 +165,9 @@ class Skill(unittest.TestCase):
                       flat(self.body))
         stops = flat(part(self.body, "Where it stops for now"))
         self.assertIn("Nothing is merged before then", stops)
-        self.assertIn("Its only slots left are those the checks fill",
+        self.assertIn("It has no slot left, and its checks pass here",
                       stops)
+        self.assertIn("by a road that skips the gate", stops)
 
     def test_it_goes_on_from_work_begun_already(self):
         find = flat(part(self.body, "Find the project"))
@@ -181,13 +189,16 @@ class Skill(unittest.TestCase):
                                 f"{file.name}: {name}")
         self.assertIn("](interview.md)", self.body)
         self.assertIn("](structure.md)", self.body)
+        self.assertIn("](checks.md)", self.body)
 
     def test_the_folder_holds_what_a_skill_is_uploaded_with(self):
-        # The archive of the templates joins them when the skill is
-        # packed.
+        # The archives of the templates and the kit join them when the
+        # skill is packed.
         self.assertEqual(sorted(path.name for path in FOLDER.iterdir()),
                          sorted(file.name for file in FILES))
         self.assertIn("`templates.tar` beside this file", flat(self.body))
+        self.assertIn("The kit is `kit.tar` beside this file", flat(
+            text(CHECKS)))
 
     def test_no_line_of_prose_runs_past_72_characters(self):
         for file in FILES:
@@ -362,6 +373,160 @@ class Structure(unittest.TestCase):
         self.assertIn("in the words the owner chose", agree)
 
 
+def workflow():
+    """The CI that checks.md gives, as its text."""
+    found, = adapt.fenced(text(CHECKS), "yaml")
+    return found.rstrip("\n")
+
+
+def step(lines, name):
+    """One step of a workflow, as its lines."""
+    lines = lines.split("\n")
+    at = lines.index(f"      - name: {name}")
+    end = next((number for number in range(at + 1, len(lines))
+                if lines[number].startswith("      - ")), len(lines))
+    return lines[at:end]
+
+
+class Checks(unittest.TestCase):
+    """checks.md: steps 6 and 7."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = text(CHECKS)
+        cls.ci = workflow()
+
+    def test_its_commands_are_claude_mds_and_the_settings_the_kit_reads(
+            self):
+        template = text(TEMPLATES / "CLAUDE.md")
+        self.assertEqual(
+            [row.split(",")[0] for row in keeper.rows(template, "For")],
+            keeper.rows(self.text, "Command"))
+        settings = [cell.strip("`") for cell in
+                    keeper.cells(self.text, "Command", 2)]
+        self.assertEqual(settings, ["setup", "quick_check", "none",
+                                    "full_check"])
+        self.assertLessEqual(set(settings) - {"none"},
+                             set(docs_check.SETTINGS))
+
+    def test_its_ci_has_the_steps_the_gate_finds_on_every_change(self):
+        names = re.findall(r"^      - name: (.+)$", self.ci, re.M)
+        self.assertEqual(names, ["setup", *land.STEPS, "docs only",
+                                 "full check"])
+        for name in land.STEPS:
+            self.assertEqual(step(self.ci, name)[1],
+                             f"        run: tools/nisse/{name}")
+        self.assertIn("          fetch-depth: 0", self.ci)
+        self.assertIn("on:\n  pull_request:\n  push:\n    branches: [main]",
+                      self.ci)
+        self.assertIn("\n  checks:\n", self.ci)
+        self.assertIn("The job's name, `checks`, is the check a rule on "
+                      "main asks for", flat(self.text))
+        # The setup and the full check are the settings, word for word.
+        self.assertEqual(step(self.ci, "setup")[1], "        run: <setup>")
+        self.assertEqual(step(self.ci, "full check")[-1],
+                         "        run: <full check>")
+        self.assertIn("`<setup>` and `<full check>` are the commands of "
+                      "`docs/NISSE.md`, word for word", flat(self.text))
+
+    def test_a_push_to_main_always_runs_the_full_check(self):
+        docs = step(self.ci, "docs only")
+        self.assertIn("        if: github.event_name == 'pull_request'",
+                      docs)
+        self.assertIn("        if: steps.docs.outputs.only != 'true'",
+                      step(self.ci, "full check"))
+
+    def only(self, changes, main=True):
+        """What the `docs only` step says of a pull request that makes
+        these changes: its exit code and its output."""
+        script = "\n".join(line[10:] for line in step(
+            self.ci, "docs only")[4:])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "repo"
+            for file in ("docs/PLAN.md", "plants/water.py"):
+                (root / file).parent.mkdir(parents=True, exist_ok=True)
+                (root / file).write_text("first\n")
+            git = ["git", "-C", str(root), "-c", "user.name=t", "-c",
+                   "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+            subprocess.run(git[:3] + ["init", "-q"], check=True)
+            for args in (["add", "."], ["commit", "-q", "-m", "main"]):
+                subprocess.run(git + args, check=True)
+            if main:
+                subprocess.run(git + ["update-ref", "refs/remotes/origin/main",
+                                      "HEAD"], check=True)
+            for file in changes:
+                (root / file).parent.mkdir(parents=True, exist_ok=True)
+                (root / file).write_text("changed\n")
+            for args in (["add", "."], ["commit", "-q", "-m", "change"]):
+                subprocess.run(git + args, check=True)
+            output = Path(folder) / "output"
+            output.write_text("")
+            ran = subprocess.run(["bash", "-e", "-c", script], cwd=root,
+                                 capture_output=True, text=True,
+                                 env=dict(adapt.base.ENV,
+                                          GITHUB_OUTPUT=str(output)))
+            return ran.returncode, output.read_text()
+
+    def test_a_pull_request_that_changes_only_docs_takes_the_quick_path(
+            self):
+        self.assertEqual(self.only(["docs/PLAN.md", "docs/modules/a.md"]),
+                         (0, "only=true\n"))
+        for changes in (["plants/water.py"], ["docs/PLAN.md", "README.md"],
+                        ["documents/a.md"], [".github/workflows/ci.yml"]):
+            with self.subTest(changes):
+                self.assertEqual(self.only(changes), (0, "only=false\n"))
+
+    def test_a_diff_it_cannot_read_stops_it_rather_than_skip_the_check(
+            self):
+        code, said = self.only(["plants/water.py"], main=False)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(said, "")
+
+    def test_its_quick_path_is_the_kits_own_check(self):
+        source = (adapt.base.TOOLS / "cli.py").read_text(encoding="utf-8")
+        self.assertIn('"""The docs check, the kit\'s checksums, then the '
+                      'quick check."""', source)
+        quick = flat(part(self.text, "The quick path"))
+        self.assertIn("A pull request whose every change lies under `docs/` "
+                      "takes the quick path", quick)
+        self.assertIn("A push to main always runs it", quick)
+
+    def test_its_scans_are_in_the_full_check(self):
+        scans = flat(part(self.text, "The two scans"))
+        self.assertIn("The full check ends with two scans, free and "
+                      "standard, chosen for the stack", scans)
+        for lead in ("Secrets committed by mistake",
+                     "Dependencies with known flaws"):
+            self.assertIn(lead, leads(part(self.text, "The two scans")))
+        self.assertIn("pinned to a version that the setup installs", scans)
+        self.assertIn("needs an account, a key or a paid plan", scans)
+
+    def test_the_screenshots_go_where_the_helper_shows_them(self):
+        shots = flat(part(self.text, "The screenshot"))
+        self.assertIn("`docs/shots/<module>/`", shots)
+        for doc in ("helper.md", "doc-model.md"):
+            self.assertIn("`docs/shots/<module>/`", text(
+                REPO / "docs" / "modules" / doc))
+        self.assertIn("Given a module's name as its last word", shots)
+        self.assertIn("Where the product has no screen, `screenshot` is "
+                      "empty", shots)
+
+    def test_the_publishing_is_the_owners(self):
+        steps = flat(part(self.text, "Publishing"))
+        self.assertIn('"Is this how it is published?"', steps)
+        self.assertIn('"Yes" (recommended)', steps)
+        self.assertIn("never send anything out", steps)
+        # The keeper's own brief follows the steps written here.
+        self.assertIn("the Publishing section of its `docs/NISSE.md`",
+                      flat(text(REPO / "skills" / "nisse" / "publish.md")))
+
+    def test_nothing_it_runs_leaves_a_file_in_the_checkout(self):
+        self.assertIn("`git status --porcelain` prints nothing", flat(
+            self.text))
+        self.assertIn("goes outside the checkout or into `.gitignore`",
+                      flat(self.text))
+
+
 # The owner's words, kept whole: an idea of a few sentences, and a
 # plan with parts of its own, the last of them for no module yet.
 IDEA = ("I keep forgetting to water my plants. I want a little tool on "
@@ -457,19 +622,17 @@ def unslotted(template, keep):
     return "\n".join(found)
 
 
-class Structured(unittest.TestCase):
+class Project:
     """A small project set up as the first five steps say, with no
     model: the templates from the archive the skill is packed with,
     the owner's words on the shelf, and a stub for every module."""
 
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name) / "plants"
-        self.root.mkdir()
-        archive = Path(folder.name) / "templates.tar"
+    def structure(self, folder):
+        self.root = folder / "plants"
+        self.root.mkdir(exist_ok=True)
+        archive = folder / "templates.tar"
         pack(archive)
-        self.unpacked = Path(folder.name) / "templates"
+        self.unpacked = folder / "templates"
         self.unpacked.mkdir()
         subprocess.run(["tar", "-xf", str(archive), "-C",
                         str(self.unpacked)], check=True)
@@ -519,6 +682,15 @@ class Structured(unittest.TestCase):
 
     def read(self, file):
         return (self.root / file).read_text(encoding="utf-8")
+
+
+class Structured(Project, unittest.TestCase):
+    """The project as the first five steps leave it."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.structure(Path(folder.name))
 
     def findings(self):
         # Not a git repository: every file counts as changed, as at a
@@ -581,6 +753,182 @@ class Structured(unittest.TestCase):
         first = plan.read(self.root).now
         self.assertEqual((first.module, first.kind, first.id),
                          ("plants", "design", 1))
+
+
+# The commands of the small project, as the checks step writes them.
+# It has no screen, publishes nothing and needs no setup; its rules
+# allow no dependency, so the check that holds that rule stands in for
+# the dependency scan.
+QUICK = "python3 -m unittest discover -q -s tests -t ."
+ONE = ("python3 -m unittest -q tests.test_rules.Imports."
+       "test_only_the_standard_library_is_imported")
+FULL = ("python3 -m unittest discover -q && gitleaks git --no-banner "
+        "--log-level warn")
+RULE = """\"\"\"The checks of the project's rules.\"\"\"
+
+import ast
+import sys
+import unittest
+from pathlib import Path
+
+CODE = Path(__file__).resolve().parent.parent / "plants"
+
+
+class Imports(unittest.TestCase):
+
+    def test_only_the_standard_library_is_imported(self):
+        for path in sorted(CODE.rglob("*.py")):
+            for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+                names = ([one.name for one in node.names]
+                         if isinstance(node, ast.Import) else
+                         [node.module] if isinstance(node, ast.ImportFrom)
+                         and not node.level else [])
+                for name in names:
+                    top = name.split(".")[0]
+                    self.assertIn(top, {*sys.stdlib_module_names, "plants"},
+                                  f"{path}: imports {top}, which is not in "
+                                  "Python's standard library. Fix: use the "
+                                  "standard library (docs/RULES.md)")
+"""
+
+
+class Checked(Project, adapt.base.Installed):
+    """The same project carried through steps 6 and 7, with no model:
+    the commands, the check of its one rule, CI as checks.md gives it,
+    and the kit from the archive the skill is packed with, on a branch
+    of a repository whose main holds a README. The secret scan is a
+    stand-in, as GitHub is in the kit's own tests: whether the scans
+    catch what they are for is the Phase 4 trial's to prove."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        folder = Path(folder.name)
+        self.scratch = folder / "scratch"
+        self.scratch.mkdir()
+        stand_in = folder / "bin" / "gitleaks"
+        stand_in.parent.mkdir()
+        stand_in.write_text("#!/bin/sh\nexit 0\n")
+        stand_in.chmod(0o755)
+        self.env = dict(adapt.base.ENV, TMPDIR=str(self.scratch),
+                        CLAUDE_CODE_REMOTE_SESSION_ID="session_test",
+                        PATH=f"{stand_in.parent}:{adapt.base.ENV['PATH']}")
+        # The repository the owner made, with "Add a README file" ticked.
+        self.root = folder / "plants"
+        self.write("README.md", "# plants\n")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "Initial commit")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.git("checkout", "-q", "-b", "claude/start")
+        self.structure(folder)
+        # Step 6: the commands, the check of the rule, and CI.
+        for row, command in (
+                ("| Setup | TODO: the exact command |",
+                 "none: Python 3 and its standard library are all it needs"),
+                ("| Quick check | TODO: the exact command |", f"`{QUICK}`"),
+                ("| One test | TODO: the exact command, with a sample test "
+                 "named |", f"`{ONE}`"),
+                ("| Full check, as CI runs it | TODO: the exact command |",
+                 f"`{FULL}`")):
+            self.edit("CLAUDE.md", row, row.split(" TODO:")[0]
+                      + f" {command} |")
+        settings = self.read("docs/NISSE.md").split("\n---\n", 1)[1]
+        self.write("docs/NISSE.md", "\n".join([
+            "---", 'name: "Plants"', 'setup: ""', f'quick_check: "{QUICK}"',
+            f'full_check: "{FULL}"', 'screenshot: ""', "sensitive: []",
+            "extra_sections: []", "---", settings]))
+        self.write("docs/RULES.md", self.read("docs/RULES.md")
+                   + "| Python's standard library only | "
+                   "`tests.test_rules`, in the quick check |\n")
+        self.edit("docs/ARCHITECTURE.md", "what the checks reject, so that "
+                  "nobody has to remember it.", "- An import from outside "
+                  "Python's standard library: `tests.test_rules`.")
+        self.write("tests/__init__.py", "")
+        self.write("tests/test_rules.py", RULE)
+        self.write(".gitignore", "__pycache__/\n")
+        ci = workflow().replace("      - name: setup\n        run: <setup>\n",
+                                "").replace("<full check>", FULL)
+        self.write(".github/workflows/ci.yml", ci + "\n")
+        # Step 7: the kit, unpacked outside the checkout and copied in.
+        archive = folder / "kit.tar"
+        adapt.pack(archive)
+        unpacked = folder / "kit"
+        unpacked.mkdir()
+        subprocess.run(["tar", "-xf", str(archive), "-C", str(unpacked)],
+                       check=True)
+        for path in sorted(unpacked.rglob("*")):
+            if path.is_file():
+                there = self.root / path.relative_to(unpacked)
+                self.assertFalse(there.exists(), there)
+                there.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, there)
+        self.nisse("index")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "start: the structure, the checks "
+                 "and the kit")
+
+    def test_the_kits_check_passes_with_no_slot_left(self):
+        lines = self.nisse("check")
+        self.assertIn("docs check: ok", lines)
+        self.assertIn(f"kit: ok, version {kit.version(adapt.base.KIT)}",
+                      lines)
+        self.assertTrue(any(line.startswith("quick check: ok")
+                            for line in lines), lines)
+        self.assertNotIn("TODO", "".join(
+            self.read(file) for file in ("CLAUDE.md", "docs/NISSE.md")))
+
+    def test_cis_done_checks_pass_with_no_module_to_prove(self):
+        self.assertEqual(self.nisse("done-checks"), [
+            "done-checks: none to run. No module owns a file the branch "
+            "changed"])
+
+    def test_its_status_names_the_first_modules_design(self):
+        self.assertIn("Now:  plants 1: the design of plants (design, S)",
+                      self.nisse("status"))
+
+    def test_the_commands_run_on_a_fresh_clone_quietly_and_leave_nothing(
+            self):
+        commands = dict(zip(keeper.rows(self.read("CLAUDE.md"), "For"),
+                            keeper.cells(self.read("CLAUDE.md"), "For", 1)))
+        settings = docs_check.read(self.read("docs/NISSE.md"))[0]
+        ci = self.read(".github/workflows/ci.yml").rstrip("\n")
+        # Each is written once, word for word, wherever it is named.
+        self.assertEqual(commands["Quick check"].strip("`"),
+                         settings["quick_check"])
+        self.assertEqual(commands["Full check, as CI runs it"].strip("`"),
+                         settings["full_check"])
+        self.assertEqual(step(ci, "full check")[-1],
+                         f"        run: {settings['full_check']}")
+        self.assertEqual(settings["setup"], "")
+        self.assertNotIn("name: setup", ci)
+        clone = self.scratch / "clone"
+        self.git("clone", "-q", str(self.root), str(clone))
+        for what in ("Quick check", "One test", "Full check, as CI runs it"):
+            with self.subTest(what):
+                ran = subprocess.run(
+                    commands[what].strip("`"), shell=True, cwd=clone,
+                    capture_output=True, text=True, env=self.env)
+                said = (ran.stdout + ran.stderr).strip().split("\n")
+                self.assertEqual(ran.returncode, 0, said)
+                # Quiet: a short summary, and no line for what passed.
+                self.assertLessEqual(len(said), 4, said)
+                self.assertNotIn("test_only", "\n".join(said))
+        self.assertEqual(self.git("status", "--porcelain", at=clone), "")
+
+    def test_no_file_it_wrote_is_a_stubs(self):
+        # The pull request changes no file a stub owns, or the docs
+        # check would refuse it: the checks, CI and the kit are no
+        # module's.
+        changed = docs_check.changed_files(self.root)
+        self.assertIn("tests/test_rules.py", changed)
+        self.assertIn(".github/workflows/ci.yml", changed)
+        modules = {module.name: {"files": module.files}
+                   for module in plan.read(self.root).modules}
+        self.assertEqual(len(modules), len(MODULES))
+        for file in changed:
+            with self.subTest(file):
+                self.assertIsNone(docs_check.owner(modules, file))
 
 
 if __name__ == "__main__":
