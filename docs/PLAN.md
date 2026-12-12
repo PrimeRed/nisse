@@ -9,12 +9,12 @@ keeper's skill is on the owner's account. Phase 3 closed on 11
 December 2026: antikron was adopted and a run built `power` there,
 as its trial in `trials/phase-3.md` records.
 
-**The one next step:** Phase 4, its second step: `helper` 4, what
-the Phase 3 trial asked of the helper: a helper looks first for a
-question only the owner can answer, and parks before it builds
-(finding 2 of `trials/phase-3.md`). The owner chose that this comes
-before `start`. When the slice has landed, replace this line with
-the next slice in the order given in §7.
+**The one next step:** Phase 4, its third step: `adapt` 7, what
+the Phase 3 trial asked of adapt: the dry run also builds what the
+project makes from its docs, and the owner is asked of anything that
+shows the header (finding 1 of `trials/phase-3.md`). The owner chose
+that this comes before `start`. When the slice has landed, replace
+this line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

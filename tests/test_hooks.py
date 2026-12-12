@@ -30,6 +30,7 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(REPO / "tests"))
 import cli  # noqa: E402
 import decide  # noqa: E402
+import questions  # noqa: E402
 import test_landing as landing  # noqa: E402
 import test_toolkit as base  # noqa: E402
 from test_measure import Record  # noqa: E402
@@ -184,6 +185,23 @@ class Skill(unittest.TestCase):
     def test_it_says_the_accounts_skills_are_not_for_a_helper(self):
         for name in ("`nisse`", "`nisse-start`", "`nisse-adapt`"):
             self.assertIn(name, self.body)
+
+    def test_it_has_the_owners_questions_looked_for_before_any_build(self):
+        # The first helper of antikron's `power` 2 built 1,051 lines and
+        # only then parked, on a question its design left open: $14.52
+        # that landed nothing (trials/phase-3.md, finding 2).
+        heads = [line[3:] for line in self.lines if line.startswith("## ")]
+        self.assertLess(heads.index("Before you build"),
+                        heads.index("The work"))
+        part = self.body.split("## Before you build\n")[1].split("\n## ")[0]
+        said = " ".join(part.split())
+        for words in ("before any code", "`park`", "with nothing built",
+                      "the brief's `Choices` line", "A design slice"):
+            self.assertIn(words, said)
+        # An open question waits while it lacks the line that the kit's
+        # scripts read as its answer.
+        mark = re.search(r"no `(\w+:)` line", said)[1]
+        self.assertTrue(questions.DECIDED.search(f"{mark} yes, by the owner"))
 
     def test_every_project_file_it_names_is_one_a_project_has(self):
         named = set(re.findall(r"`((?:docs/)?[A-Z]+\.md)`", self.body))

@@ -15,7 +15,7 @@ slices:
   - {id: 1, kind: build, title: "the helper skill and the reviewer", size: S, state: landed}
   - {id: 2, kind: build, title: "the hooks, with tests", size: S, state: landed}
   - {id: 3, kind: build, title: "screenshots through the project's command", size: S, state: todo, phase: 5}
-  - {id: 4, kind: build, title: "a question only the owner can answer is looked for first, and parked before building", size: S, state: todo, phase: 4}
+  - {id: 4, kind: build, title: "a question only the owner can answer is looked for first, and parked before building", size: S, state: landed, phase: 4}
 ---
 
 # helper: what runs inside a helper
@@ -66,6 +66,10 @@ boundaries, not as a procedure (principle 6):
   and `nisse finish` has pushed the work to the pull request.
 - **What it must read first:** the must-read named in the brief. For
   anything else, the module doc's Map says where to look.
+- **The owner's questions before any code.** Once it has read, the
+  helper looks for a Park choice the slice turns on, an open question
+  with no `Decided:` line or a value the doc leaves open, and parks
+  on it with nothing built. A design slice asks it instead.
 - **Tests first.** Each acceptance line gets its test before its
   code, and the test is seen to fail for the right reason.
 - **The module doc is written once, at the end:** the Built entry,
@@ -250,10 +254,15 @@ In the project's repository:
    helper's five lines.
 6. On the fixture, a helper given only its first message SHALL
    land a slice whose pull request is green on its first CI run.
+7. WHEN a slice turns on a choice only the owner can make that its
+   module doc leaves open, the helper SHALL park on it before it
+   builds anything.
 
 1–5 are proved by unit tests: 1 and 2 by `tests.test_hooks.Stop`,
 3 by its `SessionStart`, 4 by its `Review` and `Garden`, and 5 by
-`tests.test_measure.Flagged`. 6 is proved by the Phase 2 trial.
+`tests.test_measure.Flagged`. 6 is proved by the Phase 2 trial. For
+7, `tests.test_hooks.Skill` holds the skill's words, and the Phase 4
+trial's runs show whether helpers act on them.
 
 ## 5. Decisions
 
@@ -270,6 +279,7 @@ In the project's repository:
 | The kit lives in the repository | A helper's instructions arrive with the clone and are versioned with the project (F1, I40) | An account skill the helper loads by name |
 | The first message states the goal and gives leave in advance | A helper told only to run a command and obey its output would not push or open a pull request, and a helper will not act on a later message from the keeper unless its first message said it should (F18, spikes S1 and S11) | A three-line message naming only the command |
 | Connected accounts only where the design names one | Helpers have the owner's connectors whether they need them or not (F21). Leave has to come from the owner, and the design is where the owner already approves what a module may do | A flat never; no rule |
+| The owner's questions are looked for before any code, by the skill's word | A parking lands none of the build before it: antikron's first helper of `power` 2 built for $14.52, then parked (Phase 3 trial, finding 2). Just after the reading, the look costs little | A hook that holds the first edit until a look is recorded; the reviewer looking, when the build is spent; the brief listing the open questions, which the must-read holds |
 
 ## 6. Map
 
@@ -386,3 +396,15 @@ None.
 
   Sized S: about 650 lines of code, 160 of prose and settings, 600
   of tests.
+- **Slice 4, 12 December 2026.** The Phase 3 trial's finding 2: the
+  skill's "What to read" becomes "Before you build", which has the
+  helper look for the owner's questions before any code. The build
+  settled:
+  - An open question is named as the scripts read it, by its missing
+    `Decided:` line. Which choices park stays the boundaries' and the
+    brief's `Choices` line's.
+  - The skill keeps to its 120 lines: the lines came out of wording
+    elsewhere, and no rule was dropped.
+  - Antikron's kit has the skill as it was until it is upgraded.
+
+  Sized S: about 20 lines of prose, 15 of tests.
