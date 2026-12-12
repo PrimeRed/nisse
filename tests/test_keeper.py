@@ -603,6 +603,9 @@ class Close(unittest.TestCase):
     def test_publishing_is_the_owners_steps_from_main_and_kept_once(self):
         said = " ".join(self.step(4).split())
         self.assertIn("where a row's `end` is `landed`", said)
+        # A run that landed designs alone has nothing new to publish.
+        self.assertIn("where a row's `end` is `landed` and its `kind` is "
+                      "not `design`", said)
         self.assertIn("`git show origin/main:docs/NISSE.md`", said)
         self.assertIn("Where it begins None", said)
         self.assertIn("[`publish.md`](publish.md)", said)
@@ -822,6 +825,28 @@ class Settings(unittest.TestCase):
 
     def test_a_first_run_is_given_every_setting(self):
         self.assertRegex(self.text, r"Give\s+`run open` every setting then")
+
+    def test_after_the_first_designs_the_run_may_build_every_module(self):
+        """The run in which start has the first phase designed may only
+        design, and leaves the later phases alone. The first run that
+        builds is shown those two at their recommended answers."""
+        flat = " ".join(self.text.split())
+        said = flat.split("**After the first designs.** ")[1].split(
+            " The rest is as last time.")[0]
+        self.assertIn("`may_do` is `design` alone", said)
+        given = dict(re.findall(r"`([a-z_]+)=([a-z,]*)`", said))
+        self.assertEqual(sorted(given["may_do"].split(",")),
+                         sorted(docs_check.KINDS))
+        self.assertEqual(given["leave_alone"], "")
+        settings, problems = run.settle(
+            [f"{name}={value}" for name, value in given.items()],
+            dict(run.START, model="m", may_do=["design"],
+                 leave_alone=["later"]), ["later"], [])
+        self.assertEqual(problems, [])
+        self.assertEqual((settings["leave_alone"], settings["model"]),
+                         ([], "m"))
+        self.assertEqual(sorted(settings["may_do"]),
+                         sorted(docs_check.KINDS))
 
     def test_the_designs_ahead_are_shown_with_the_count(self):
         self.assertIn("the run then writes the designs one phase ahead, "

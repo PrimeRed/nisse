@@ -65,10 +65,8 @@ When the owner says "assign a nisse":
    phase ahead (D15), as the settings showed them. Then take the
    first wake.
 
-One keeper conversation runs one run. Every wake re-reads what the
-keeper already holds, so a keeper that carried on into a second run
-would pay for the first one on every step. For the next run the
-owner starts a new conversation.
+One keeper conversation runs one run, for the reason under
+Decisions. For the next run the owner starts a new conversation.
 
 ### Taking over a run
 
@@ -122,6 +120,8 @@ the owner can change it on figures.
 The settings a project keeps from run to run (its name, commands and
 publish steps) are in `docs/NISSE.md`. A run's own answers are in its
 run issue, and "as last time" reads them from the last closed one.
+After a run that could only design, as [`start`](start.md)'s, "may
+do" and "leave alone" go back to their recommended answers.
 
 ### Each wake
 
@@ -235,7 +235,8 @@ it through the repository or not at all.
    `priced`.
 2. **The analyst's look at the close**, then **publish**, if the
    project's `docs/NISSE.md` on main lists publish steps, something
-   landed, and main holds nothing but the run's landings (D38). The keeper runs the steps through a subagent,
+   but a design landed, and main holds nothing but the run's
+   landings (D38). The keeper runs the steps through a subagent,
    so their output stays out of its own context, and keeps one line:
    the link, or where it stopped.
 3. `nisse run close` writes the reason, the run's medians, the

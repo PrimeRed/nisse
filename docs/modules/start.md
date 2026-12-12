@@ -1,6 +1,6 @@
 ---
 module: start
-state: building
+state: built
 approved: 2026-12-07
 kind: skill
 phase: 4
@@ -14,7 +14,7 @@ review: false
 slices:
   - {id: 1, kind: build, title: "interview, architecture, modules and stubs", size: M, state: landed}
   - {id: 2, kind: build, title: "checks first, the kit, and CI", size: M, state: landed}
-  - {id: 3, kind: build, title: "the first phase's designs, and the rubric", size: M, state: todo}
+  - {id: 3, kind: build, title: "the first phase's designs, and the rubric", size: M, state: landed}
 ---
 
 # start: the skill that sets a new project up
@@ -102,7 +102,12 @@ stay as stubs until the run before they are needed (D15).
 
 - Designs are written by helpers, one design slice per module, in
   build order, so each design can see the ones it depends on. The
-  start conversation acts as their keeper and stays small.
+  start conversation acts as their keeper and stays small: it opens
+  a run that may only design, and the keeper's skill keeps it.
+- The structure lands before the first design starts, since a
+  helper's branch is cut from main. So the rubric is scored twice:
+  on the structure before it lands, and on the whole after the
+  designs.
 - A design holds what and why: purpose, behaviour, interface,
   acceptance, decisions, the map, the open questions. It holds no
   build steps (principle 4). The design helper reads the module's
@@ -115,7 +120,10 @@ stay as stubs until the run before they are needed (D15).
   and the questions those designs raise reach the owner in the
   return report (see [`keeper`](keeper.md)).
 - The owner can ask for more up front. "Design everything now" is
-  offered with the count of modules it means.
+  offered with the count of modules it means, where the project has
+  two phases; where it has more, the first two are offered, since
+  the kit writes no design more than one phase ahead of the phase
+  being built.
 
 ### The rubric
 
@@ -170,7 +178,11 @@ the shelf and research are
 [`interview.md`](../../skills/nisse-start/interview.md), the
 architecture and the modules
 [`structure.md`](../../skills/nisse-start/structure.md), the checks
-and the kit [`checks.md`](../../skills/nisse-start/checks.md).
+and the kit [`checks.md`](../../skills/nisse-start/checks.md), the
+first phase's designs
+[`designs.md`](../../skills/nisse-start/designs.md), and the rubric,
+the landing and the settings on GitHub
+[`rubric.md`](../../skills/nisse-start/rubric.md).
 
 The templates it copies and the kit it installs go into the skill
 when it is packed for upload, as two archives beside `SKILL.md`:
@@ -182,16 +194,24 @@ packed, the skill takes them from `templates/` and `kit/`.
 ## 4. Acceptance
 
 1. From the idea fixture and the rough-plan fixture, start SHALL
-   produce structures that pass the rubric.
+   produce structures that pass the rubric. Proved by the Phase 4
+   trial. By hand.
 2. From the rough-plan fixture, the whole plan SHALL be on the shelf
-   unchanged, and every stub SHALL point to its part of it.
-3. Every question to the owner SHALL be a tap question.
+   unchanged, and every stub SHALL point to its part of it. Proved
+   by the Phase 4 trial. By hand.
+3. Every question to the owner SHALL be a tap question. Proved by
+   the Phase 4 trial. By hand.
 4. The fresh-conversation test SHALL pass on every structure it
-   lands.
+   lands. Proved by the Phase 4 trial. By hand.
 5. A run assigned straight after start SHALL begin building with no
-   further setup.
+   further setup. Proved by the Phase 4 trial. By hand.
 
-Proved by the Phase 4 trial.
+Each is proved by the Phase 4 trial, which
+[`trials`](trials.md) runs. How a line proved by a trial names its
+check is not settled yet, so each ends "By hand.", as
+[`doc-model`](doc-model.md) leaves such a line. The unit tests in
+[`test_start.py`](../../tests/test_start.py) hold, with no model,
+what the steps rest on.
 
 ## 5. Decisions
 
@@ -205,7 +225,10 @@ Proved by the Phase 4 trial.
 | Each interview question offers answers drafted from what the owner gave, and "Other" takes the owner's own words | Every question is a tap question (acceptance 3), and the owner is on a phone. What only the owner can say is still theirs to type | Open questions for what it is and who it is for |
 | The templates travel inside the skill as one archive | The template `CLAUDE.md`, as a file inside the skill's folder, could be read as instructions for that folder. One archive keeps them all out of sight, and it is the same road as adapt's kit | The templates' folder copied into the skill as it is |
 | Where the rules allow no dependency at all, the check that holds that rule stands in for the dependency scan | Such a project has no lock file for a scan to read, and the check refuses every dependency, flawed or not. Lifting the rule brings the scan in with the first dependency | A scan run over nothing |
-| Until its landing is built, start stops at an open pull request that holds its work, and nothing is merged | A landing is `nisse land --setup`, which comes with the rubric, and a merge by any other road skips the gate. The pull request keeps the owner's answers and is where a later version goes on | Merging the docs by hand; keeping them only on a branch |
+| Superseded by the next row, with slice 3. (Until its landing is built, start stops at an open pull request that holds its work, and nothing is merged) | A landing is `nisse land --setup`, which comes with the rubric, and a merge by any other road skips the gate. The pull request keeps the owner's answers and is where a later version goes on | Merging the docs by hand; keeping them only on a branch |
+| The structure lands, through `nisse land --setup`, after a first pass of the rubric and before the designs; the rubric is scored again on the whole once they have landed | A helper's branch is cut from main, so the designs need the structure there. Scoring before the landing keeps an unscored structure off main | Designs on the start branch, landed with it; the rubric once, at the end |
+| The designs are a run that the start conversation keeps with the keeper's own skill. It may only design, and leaves alone every module past the phases the owner chose | One mechanism: the keeper's wake, close and questions as they are, and nothing new in the kit | A loop of its own in the start skill; a toolkit command for a design run |
+| The models and the effort of the designs' run are asked, and its other settings are the keeper's recommended ones, so the first run shows them as last time; that run gives back "may do" and "leave alone" their recommended answers | A run assigned straight after start begins building with no further setup (acceptance 5) | Asking the first run's settings afresh |
 
 ## 6. Map
 
@@ -221,101 +244,93 @@ None.
 
 ## 8. Built
 
-- **Slice 1, 12 December 2026.** The skill, with its first five
-  steps built: [`SKILL.md`](../../skills/nisse-start/SKILL.md) says
-  what the owner can ask for, which steps are built, how to find
-  the project, how it works, where it stops for now and what is
-  never done; the steps after the modules say they are not built
-  yet. The build settled:
-  - Start needs a repository with a `main`, which a pull request
-    needs. Whether a session can create one is untried (F15), so the
-    owner does, with the steps for a browser and "Add a README file"
-    ticked. A repository with code, module docs or the kit is
-    adapt's; a plan or notes there are the owner's material.
-  - The owner's material goes on the shelf as soon as it is given,
-    and anything long comes as a file added on GitHub, since words
-    copied out of a conversation cannot be checked byte for byte. A
-    shelf file over about 30 KB is read by a subagent, so that the
-    conversation holds its parts and not its text. A part is a
-    section at the top level below the file's title.
-  - The interview runs in three rounds, its answers drafted from the
-    material: what it is, who it is for, what done looks like and
-    what matters most; then the constraints and whether the owner
-    codes; then, after research where it is needed, the stack and
-    the name. Each answer is written into its place as it is given,
-    and each step ends with a commit, so a later conversation goes
-    on from an open pull request that holds the work.
-  - Steps 4 and 5 fill every slot of the templates but those the
-    checks fill: the four commands in `CLAUDE.md`, and in
-    `docs/NISSE.md` the setup, the checks, the screenshot, and the
-    publishing where something is published. The docs check fails
-    while any is left, so none can be forgotten. "Risky changes"
-    starts as "Nobody yet.".
-  - A stub opens with a design slice, and owns neither its doc nor
-    what the checks step writes for the whole project: no branch may
-    change a file that a stub owns. A part of the shelf that belongs
-    to no module yet is a line in `docs/QUEUE.md`.
-  - [`test_start.py`](../../tests/test_start.py) holds the skill's
-    shape, and sets a small project up from the templates as the
-    first five steps say, with no model: the docs check finds the
-    slots the checks fill and no others, and passes once they are
-    filled; every part of the shelf is pointed to, by a heading with
-    a number in it among them; and a keeper would design the first
-    module first.
+**Outcome.** Three slices landed on 12 December 2026: the first
+five steps, then the checks and the kit, then the first phase's
+designs, the rubric and the landing.
+[`SKILL.md`](../../skills/nisse-start/SKILL.md) says what the owner
+can ask for, how to find the project, how it works, the order after
+the checks, and what is never done; a file beside it holds each part
+of the work, as Interface lists them. The build settled what the
+design had left open:
 
-  Left for others: the index names a shelf file that only a queue
-  line points to as one that nothing points to, where the rubric
-  takes a queue line as enough. The settings on GitHub are asked at
-  the landing, with the rubric.
+- Start needs a repository with a `main`, which a pull request
+  needs. Whether a session can create one is untried (F15), so the
+  owner does, with the steps for a browser and "Add a README file"
+  ticked. A repository with code, module docs or the kit is adapt's;
+  a plan or notes there are the owner's material.
+- The owner's material goes on the shelf as soon as it is given, and
+  anything long comes as a file added on GitHub, since words copied
+  out of a conversation cannot be checked byte for byte. A shelf file
+  over about 30 KB is read by a subagent. A part is a section at the
+  top level below the file's title.
+- The interview runs in three rounds, its answers drafted from the
+  material. Each answer is written into its place as it is given,
+  and each step ends with a commit, so a later conversation goes on
+  from the open pull request, or from `main` once the structure has
+  landed.
+- Steps 4 and 5 fill every slot of the templates but those the
+  checks fill, and the docs check fails while any is left. A stub
+  opens with a design slice, and owns neither its doc nor what the
+  checks step writes for the whole project. A part of the shelf that
+  belongs to no module yet is a line in `docs/QUEUE.md`.
+- Each command is one line that `sh` runs, written word for word in
+  `CLAUDE.md`, in `docs/NISSE.md` and in CI. CI is one job,
+  `checks`: the setup, the gate's two steps, then the full check. A
+  check is quiet when it passes and leaves no file that git sees
+  (F19). Every line of "What the build refuses" gets its check, tried
+  once against a file that breaks it.
+- The full check ends with Gitleaks and the stack's own audit or
+  OSV-Scanner, pinned and installed by the setup; the secret scan
+  ends the quick check too. A pull request of docs alone skips the
+  full check, but a push to main never does, and a product built
+  from `docs/` has no quick path.
+- The structure lands before the designs, since a helper's branch is
+  cut from main: the rubric's first pass on the branch, then
+  `nisse land --setup`, with merge commits allowed. "Automatically
+  delete head branches" and a rule on main are asked and read back
+  before the designs' run. The rubric's second pass is on main,
+  once the designs' answers have landed.
+- The designs are a run that start opens with `may_do=design` and
+  every later module left alone, and that the keeper's skill keeps:
+  its wakes, its close and the questions the designs raise. The
+  owner chooses how far, the models and the effort; the rest are the
+  keeper's recommended answers. Its close says that nothing is
+  ready, which here means the designs are done.
+- "Design everything now" reaches two phases at most: the kit writes
+  no design more than one phase ahead of the phase being built.
+- Two sentences of the keeper's skill serve this run: after a run
+  that could only design, "may do" and "leave alone" go back to
+  their recommended answers, so the first run builds with one tap;
+  and a run that landed designs alone publishes nothing.
+- The second pass sends a design that fails a line to a look, on the
+  owner's word, by `review: true`. A question left open is asked
+  again with `nisse answer`. The fresh-conversation test is a
+  subagent on the scored commit, told only that the owner said
+  "continue", which answers in a line and changes nothing.
+- [`test_start.py`](../../tests/test_start.py) holds the skill's
+  shape: its steps, its files, the commands it names, the rubric
+  word for word, and the keeper's words where it borrows them. With
+  no model, it sets a small project up from the templates, carries
+  it through the checks and the kit on a fresh clone, and runs the
+  kit's own choice of slices over the designs' run: the first
+  phase designed in order and the run closed, both phases for
+  "Everything now", nothing two phases ahead, and a first build
+  slice for the run after it.
 
-  Sized M: about 370 lines of skill and 590 of tests.
-- **Slice 2, 12 December 2026.** Steps 6 and 7, in
-  [`checks.md`](../../skills/nisse-start/checks.md): the commands,
-  the checks of the rules, the two scans, the quick path, the
-  screenshot, the publishing, CI and the kit. The build settled:
-  - Each command is one line that `sh` runs, as the kit runs it,
-    written word for word in `CLAUDE.md`, in `docs/NISSE.md` and in
-    CI. CI is one job, `checks`: the setup, the gate's two steps,
-    then the full check. The two steps run beside the full check and
-    not inside it: the gate finds them by name. A check is quiet when
-    it passes, its runner's own short summary aside, and leaves no
-    file that git sees in the checkout (F19).
-  - Every line of "What the build refuses" and every rule that names
-    a check gets that check now, tried once against a file that
-    breaks it. The one test names one of them, since no module is
-    built yet.
-  - The full check ends with the scans: Gitleaks for secrets, and
-    the stack's own audit or OSV-Scanner for dependencies, each
-    pinned and installed by the setup. The secret scan ends the quick
-    check too. A secret in the owner's material is the owner's to
-    settle. A host a scan cannot reach from a session is asked.
-  - A pull request whose every change lies under `docs/`, renamed
-    files counted at both ends, skips the full check, and
-    `nisse check` still runs the docs check and the quick check. A
-    push to main always runs it. A diff that cannot be read stops
-    the step, rather than skip the check. A product built from
-    `docs/` has no quick path.
-  - The screenshot command keeps the contract in
-    [`helper`](helper.md), under "Showing the work".
-  - The publishing steps are each a command a session can run, and
-    are asked of the owner. "Not yet" leaves "None.".
-  - The kit travels in the skill as `kit.tar`, as adapt's does. A new
-    project holds none of its paths, so nothing is merged.
-  - Start still stops at an open pull request, now with no slot left:
-    it watches CI there, mends what is red, and the landing comes with
-    the rubric.
-  - [`test_start.py`](../../tests/test_start.py) runs CI's rule for a
-    pull request of docs alone, on a merge commit as GitHub checks
-    one out, a rename among the cases. It carries the small project
-    of slice 1 through steps 6 and 7 with no model: the kit from its
-    archive, `nisse check` and `nisse done-checks` passing, the
-    status naming the first design, and the commands passing quietly
-    with `sh` on a fresh clone that they leave clean.
+Left for others:
 
-  Left for others: the screenshot step, which [`helper`](helper.md)
-  slice 3 and [`toolkit`](toolkit.md) slice 7 build on that
-  contract. Whether the scans catch what they are for, and reach what
-  they need from a session, is the Phase 4 trial's to prove: the
-  tests here stand in for them.
+- The index names a shelf file that only a queue line points to as
+  one that nothing points to, where the rubric takes a queue line as
+  enough.
+- The screenshot step, which [`helper`](helper.md) slice 3 and
+  [`toolkit`](toolkit.md) slice 7 build on the contract in
+  [`checks.md`](../../skills/nisse-start/checks.md).
+- Nothing brings a deferred slice back to `todo`, so a design the
+  designs' run deferred holds its module until the owner puts it
+  right by hand.
+- Whether the scans catch what they are for, and reach what they
+  need from a session, and every acceptance line above, are the
+  Phase 4 trial's to prove.
 
-  Sized M: about 230 lines of skill and 380 of tests.
+Sized M, M and M: about 370, 230 and 300 lines of skill, and 590,
+380 and 310 of tests.

@@ -20,11 +20,13 @@ landed stays landed, and what did not waits for the owner.
    `close` and the report's JSON as step 2 gave it, and nothing
    else. It answers `none`, or at most three proposals, each a line
    that begins `queue:` or `ask:`.
-4. **Publish**, where a row's `end` is `landed` and the `close`
-   gave no `stray`: main holds nothing but the run's landings. Where
-   the report says `"publishing": true`, you began before and were
-   cut short: begin no more, and keep the line `begun, and cut short
-   before it answered`. Otherwise read the Publishing section of
+4. **Publish**, where a row's `end` is `landed` and its `kind` is
+   not `design`, and the `close` gave no `stray`: main holds nothing
+   but the run's landings. A run that landed designs alone changed
+   nothing that is published. Where the report says
+   `"publishing": true`, you began before and were cut short: begin
+   no more, and keep the line `begun, and cut short before it
+   answered`. Otherwise read the Publishing section of
    `docs/NISSE.md` as main has it:
    `git show origin/main:docs/NISSE.md`. Where it begins None, or
    there is none, skip this step. Otherwise first

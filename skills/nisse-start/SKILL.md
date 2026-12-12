@@ -1,6 +1,6 @@
 ---
 name: nisse-start
-description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, keeps the owner's material whole on the shelf, writes the plan, the architecture and a stub for every module, then the checks, CI and the kit. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
+description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, keeps the owner's material whole on the shelf, writes the plan, the architecture and a stub for every module, then the checks, CI and the kit, lands them, and has helpers design the first phase. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
 ---
 
 # nisse-start: a new project, ready to be built
@@ -30,20 +30,20 @@ line, and that the skill `nisse-adapt` brings what exists into line.
 
 ## The steps
 
-| Step | What | Where | Built |
-|---|---|---|---|
-| Interview | what it is, who it is for, what done looks like, what matters most, the constraints, the stack, whether the owner codes, and its nisse's name | [`interview.md`](interview.md) | yes |
-| The shelf | everything the owner gave, kept whole in `docs/sources/` | [`interview.md`](interview.md) | yes |
-| Research | where the stack or the domain is unfamiliar | [`interview.md`](interview.md) | yes |
-| Architecture | the components, the contract every module meets, what the build refuses, the phases and the decisions | [`structure.md`](structure.md) | yes |
-| Modules | the list, and a stub for each | [`structure.md`](structure.md) | yes |
-| Checks | the commands in `CLAUDE.md`, CI, and the two scans | [`checks.md`](checks.md) | yes |
-| The kit | installed, with its check green | [`checks.md`](checks.md) | yes |
-| The first phase's designs | one design slice for each of its modules, built by helpers | | not yet |
-| The rubric | scored, what fails mended, the landing, and the settings on GitHub | | not yet |
+| Step | What | Where |
+|---|---|---|
+| Interview | what it is, who it is for, what done looks like, what matters most, the constraints, the stack, whether the owner codes, and its nisse's name | [`interview.md`](interview.md) |
+| The shelf | everything the owner gave, kept whole in `docs/sources/` | [`interview.md`](interview.md) |
+| Research | where the stack or the domain is unfamiliar | [`interview.md`](interview.md) |
+| Architecture | the components, the contract every module meets, what the build refuses, the phases and the decisions | [`structure.md`](structure.md) |
+| Modules | the list, and a stub for each | [`structure.md`](structure.md) |
+| Checks | the commands in `CLAUDE.md`, CI, and the two scans | [`checks.md`](checks.md) |
+| The kit | installed, with its check green | [`checks.md`](checks.md) |
+| The first phase's designs | one design slice for each of its modules, written by helpers in a run that this conversation keeps | [`designs.md`](designs.md) |
+| The rubric | scored, what fails mended, the landing, and the settings on GitHub | [`rubric.md`](rubric.md) |
 
-A step that is not built yet: stop before it, as "Where it stops for
-now" says. Never do its work some other way.
+The rubric is scored twice, around the designs, as "After step 7"
+says.
 
 ## Find the project
 
@@ -72,9 +72,14 @@ now" says. Never do its work some other way.
    `docs/sources/` or `docs/PLAN.md`
    (`gh api repos/<owner>/<repo>/pulls`) is an earlier start's. Go
    on from it, on its branch, at the first step whose work it lacks.
-   So too a `main` where such a pull request was merged early: its
-   module docs all stubs, and nothing there but what these steps
-   write. Go on from `main` then, on a branch of your own.
+   So too a `main` that holds what these steps write and nothing
+   more: go on from it, on a branch of your own. Its modules all
+   stubs: the designs come next, and the rubric's first pass
+   before them. The first phase designed, and no run open: the
+   rubric's second pass. A run open there is an earlier start's
+   designs' run: on the owner's word, take it over as the skill
+   `nisse` takes over a run, and keep it as
+   [`designs.md`](designs.md) says.
 
 ## How you work
 
@@ -98,33 +103,38 @@ now" says. Never do its work some other way.
   `<Name>-start` (`set_session_title`, with your own session id,
   which `get_session` with no id gives).
 
-## Where it stops for now
+## After step 7
 
-After step 7 the branch holds `CLAUDE.md`, `docs/NISSE.md`,
-`docs/PLAN.md`, `docs/ARCHITECTURE.md`, `docs/RULES.md`,
-`docs/QUEUE.md`, `docs/INDEX.md`, a stub for every module, the
-shelf, and what [`checks.md`](checks.md) writes. It has no slot
-left, and its checks pass here.
+The branch holds `CLAUDE.md`, `docs/NISSE.md`, `docs/PLAN.md`,
+`docs/ARCHITECTURE.md`, `docs/RULES.md`, `docs/QUEUE.md`,
+`docs/INDEX.md`, a stub for every module, the shelf, and what
+[`checks.md`](checks.md) writes. It has no slot left, and its checks
+pass here.
 
 Push, and open its pull request where none is open yet, with
 `gh api repos/<owner>/<repo>/pulls -f title=... -f head=<branch> -f base=main -f body=...`,
 its body what it holds and what waits. CI runs on it from now on,
-and a red check is yours to mend before the owner leaves it:
-`subscribe_pr_activity` for it, set a check-in with `send_later` 15
-minutes ahead, since an event can be lost or come late, tell the
-owner the checks are running, and end your turn. At the event or the
-check-in, read the checks with
+and a red check is yours to mend: `subscribe_pr_activity` for it,
+set a check-in with `send_later` 15 minutes ahead, since an event
+can be lost or come late, and tell the owner the checks are running.
+Score the rubric's first pass meanwhile, and end your turn. At the
+event or the check-in, read the checks with
 `gh api repos/<owner>/<repo>/commits/<head>/check-runs`. Red on what
-is yours: mend it and push. Green: `unsubscribe_pr_activity`, and
-`delete_trigger` for a check-in still to come.
+is yours: mend it and push.
 
-Then tell the owner in a few lines: the modules by phase, the pull
-request, and that the first phase's designs, the rubric and the
-landing come in a later version of this skill, which goes on from
-that pull request. Nothing is merged before then. Ask the owner to
-leave it unmerged: GitHub would let them merge it at any time, since
-main has no rule yet, and the structure would reach `main` unscored,
-by a road that skips the gate.
+Ask the owner to leave the pull request to the landing: GitHub
+would let them merge it at any time, since main has no rule yet,
+and the structure would reach `main` unscored, by a road that skips
+the gate. Nothing is merged but by the landing.
+
+Then, in this order:
+
+1. The rubric's first pass, the landing and the settings on GitHub:
+   [`rubric.md`](rubric.md).
+2. The first phase's designs, in a run that this conversation
+   keeps: [`designs.md`](designs.md).
+3. The rubric's second pass, and the end:
+   [`rubric.md`](rubric.md).
 
 ## What you never do
 
@@ -134,9 +144,11 @@ by a road that skips the gate.
   shelf. What fits no stub stays there, pointed to.
 - Take a decision of the owner's: what the product does, and what a
   person types or sees. Ask it.
-- Merge by any road but `tools/nisse/nisse land <pr> --setup`.
+- Merge by any road but `tools/nisse/nisse land <pr> --setup`, or,
+  in the designs' run, the keeper's own landing.
 - Change a repository's settings: a session cannot. Give the owner
   the steps for a browser, and read the setting back.
 - Delete, rewrite or force-push what the owner made.
-- Open a run. That is the keeper's, the skill `nisse`, once the
-  owner says "assign a nisse".
+- Open a run but the designs' run. A run that builds is the
+  keeper's, the skill `nisse`, once the owner says "assign a
+  nisse" in a conversation of its own.

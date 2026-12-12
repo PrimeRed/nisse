@@ -10,8 +10,10 @@ with only the slots the checks fill still open. Another carries the
 same project through steps 6 and 7: its commands, CI as the skill
 gives it, and the kit from its archive, whose check then passes. The
 CI's own rule for a pull request of docs alone is run as GitHub would
-run it. Whether a conversation sets a project up with the skill is
-the Phase 4 trial's to prove.
+run it. A third runs the kit's own choice of slices over the run that
+step 8 opens: it designs the phases the owner chose and closes, and
+the first run after it builds. Whether a conversation sets a project
+up with the skill is the Phase 4 trial's to prove.
 """
 
 import re
@@ -26,10 +28,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_adapt as adapt  # noqa: E402
 import test_hooks as helper  # noqa: E402
 import test_keeper as keeper  # noqa: E402
+import decide  # noqa: E402
 import docs_check  # noqa: E402
 import kit  # noqa: E402
 import land  # noqa: E402
 import plan  # noqa: E402
+import run  # noqa: E402
 
 REPO = helper.REPO
 FOLDER = REPO / "skills" / "nisse-start"
@@ -37,7 +41,9 @@ SKILL = FOLDER / "SKILL.md"
 INTERVIEW = FOLDER / "interview.md"
 STRUCTURE = FOLDER / "structure.md"
 CHECKS = FOLDER / "checks.md"
-FILES = (SKILL, INTERVIEW, STRUCTURE, CHECKS)
+DESIGNS = FOLDER / "designs.md"
+RUBRIC = FOLDER / "rubric.md"
+FILES = (SKILL, INTERVIEW, STRUCTURE, CHECKS, DESIGNS, RUBRIC)
 TEMPLATES = REPO / "templates"
 DOC = REPO / "docs" / "modules" / "start.md"
 
@@ -56,8 +62,11 @@ DOC_STEPS = ["Interview", "The owner's material goes on the shelf, whole",
 TOPICS = ["What it is", "Who it is for", "What done looks like",
           "What matters most", "The constraints", "Whether the owner codes",
           "The stack", "The name"]
-# The commands that are a run's alone.
+# The commands that are a run's alone. The designs' run, which start
+# keeps, is opened with the first, and a question its designs leave
+# open is answered with the second.
 A_RUNS = adapt.A_RUNS
+DESIGNS_RUN = {"run open", "answer"}
 
 
 def text(path):
@@ -131,28 +140,31 @@ class Skill(unittest.TestCase):
     def test_every_command_it_names_is_the_kits_and_none_a_runs(self):
         named = set(keeper.COMMAND.findall(self.all))
         self.assertLessEqual(named, helper.subcommands())
-        self.assertEqual(named & A_RUNS, set())
+        # Only the designs' run opens one, and the keeper's skill keeps
+        # it: what a wake runs is named there, not here.
+        for file in FILES:
+            with self.subTest(file.name):
+                found = set(keeper.COMMAND.findall(text(file))) & A_RUNS
+                self.assertEqual(found, DESIGNS_RUN if file == DESIGNS
+                                 else set())
 
     def test_it_lands_only_as_start_and_adapt_do(self):
         for at in re.finditer(r"tools/nisse/nisse land", self.all):
             self.assertEqual(self.all[at.end():at.end() + 13],
                              " <pr> --setup")
 
-    def test_it_has_a_row_for_every_step_and_says_which_are_built(self):
+    def test_it_has_a_row_for_every_step_and_says_where_it_is(self):
         slices = {int(row["id"]): row["state"]
                   for row in docs_check.read(text(DOC))[0]["slices"]}
         self.assertEqual(keeper.rows(self.body, "Step"), list(STEPS))
-        built = dict(zip(keeper.rows(self.body, "Step"),
-                         keeper.cells(self.body, "Step", 3)))
         where = dict(zip(keeper.rows(self.body, "Step"),
                          keeper.cells(self.body, "Step", 2)))
         for step, one in STEPS.items():
             with self.subTest(step):
-                done = slices[one] == "landed"
-                self.assertEqual(built[step], "yes" if done else "not yet")
-                # A step that is built says where; one that is not,
-                # nowhere.
-                self.assertEqual(bool(where[step]), done)
+                # Every step is built, and its row says where.
+                self.assertEqual(slices[one], "landed")
+                name, = re.findall(r"\]\(([a-z]+\.md)\)", where[step])
+                self.assertIn(FOLDER / name, FILES)
 
     def test_its_steps_are_the_module_docs_in_their_order(self):
         steps = re.findall(r"^\d\. \*\*(.+?)[.*]", part(text(DOC),
@@ -160,14 +172,23 @@ class Skill(unittest.TestCase):
         self.assertEqual(steps, DOC_STEPS)
         self.assertEqual(len(steps), len(STEPS))
 
-    def test_a_step_not_built_stops_it(self):
-        self.assertIn("A step that is not built yet: stop before it",
-                      flat(self.body))
-        stops = flat(part(self.body, "Where it stops for now"))
-        self.assertIn("Nothing is merged before then", stops)
+    def test_after_step_7_it_lands_designs_and_scores_again(self):
+        after = part(self.body, "After step 7")
         self.assertIn("It has no slot left, and its checks pass here",
-                      stops)
-        self.assertIn("by a road that skips the gate", stops)
+                      flat(after))
+        self.assertIn("by a road that skips the gate", flat(after))
+        self.assertIn("Nothing is merged but by the landing", flat(after))
+        # The structure lands before the designs, since a helper's
+        # branch is cut from main, and the rubric is scored on either
+        # side of them.
+        order = re.findall(r"^\d\. (.+?)(?=^\d\. |\Z)", after.split(
+            "in this order:")[1], re.M | re.S)
+        self.assertEqual([re.findall(r"\]\(([a-z]+\.md)\)", one)
+                          for one in order],
+                         [["rubric.md"], ["designs.md"], ["rubric.md"]])
+        self.assertIn("first pass", order[0])
+        self.assertIn("second pass", order[2])
+        self.assertNotIn("not built", self.body)
 
     def test_it_goes_on_from_work_begun_already(self):
         find = flat(part(self.body, "Find the project"))
@@ -175,12 +196,21 @@ class Skill(unittest.TestCase):
                       "branch holds `docs/sources/` or `docs/PLAN.md`", find)
         self.assertIn("repos/<owner>/<repo>/pulls", find)
         self.assertIn("at the first step whose work it lacks", find)
-        self.assertIn("merged early", find)
+        # A structure on main: the designs, or the second pass, or the
+        # designs' run of a start that has gone.
+        self.assertIn("So too a `main` that holds what these steps "
+                      "write and nothing more", find)
+        self.assertIn("the designs come next, and the rubric's first pass "
+                      "before them", find)
+        self.assertIn("The first phase designed, and no run open: the "
+                      "rubric's second pass", find)
+        self.assertIn("take it over as the skill `nisse` takes over a run",
+                      find)
         works = flat(part(self.body, "How you work"))
         self.assertIn("write each answer into its place as it is given",
                       works)
-        self.assertIn("Ask the owner to leave it unmerged", flat(
-            part(self.body, "Where it stops for now")))
+        self.assertIn("Ask the owner to leave the pull request to the "
+                      "landing", flat(part(self.body, "After step 7")))
 
     def test_every_file_it_points_to_is_beside_it(self):
         for file in FILES:
@@ -190,6 +220,8 @@ class Skill(unittest.TestCase):
         self.assertIn("](interview.md)", self.body)
         self.assertIn("](structure.md)", self.body)
         self.assertIn("](checks.md)", self.body)
+        self.assertIn("](designs.md)", self.body)
+        self.assertIn("](rubric.md)", self.body)
 
     def test_the_folder_holds_what_a_skill_is_uploaded_with(self):
         # The archives of the templates and the kit join them when the
@@ -371,6 +403,151 @@ class Structure(unittest.TestCase):
         agree = flat(part(self.text, "The owner agrees the list"))
         self.assertIn('"Is this the breakdown?"', agree)
         self.assertIn("in the words the owner chose", agree)
+
+
+def row(words, first):
+    """The cells of the table row that opens with `first`."""
+    line, = [line for line in words.split("\n")
+             if line.startswith(f"| {first} |")]
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+class Designs(unittest.TestCase):
+    """Step 8: the run that this conversation keeps for the designs."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = text(DESIGNS)
+        cls.flat = flat(cls.text)
+        cls.keeper = text(keeper.SETTINGS)
+
+    def test_the_structure_lands_before_the_first_helper_starts(self):
+        first = flat(part(self.text, "The structure lands first"))
+        self.assertIn("A helper's branch is cut from `main`", first)
+        self.assertIn("[`rubric.md`](rubric.md)", first)
+        # As the keeper does before a run: never on a red main.
+        self.assertIn("commits/main/check-runs", first)
+
+    def test_it_asks_how_far_and_the_keepers_models_and_effort(self):
+        settings = part(self.text, "The run's settings")
+        self.assertEqual(keeper.rows(settings, "Setting"), [
+            "How far", "Model for building and review", "Model for tidy-up",
+            "Effort"])
+        for name in ("Model for building and review", "Model for tidy-up",
+                     "Effort"):
+            with self.subTest(name):
+                # Given to `run open` as the keeper gives it.
+                self.assertEqual(row(settings, name)[2],
+                                 row(self.keeper, name)[2])
+        far = row(settings, "How far")[1]
+        self.assertTrue(far.startswith("the first phase, with the count of "
+                                       "its modules (recommended)"))
+        self.assertIn('offered as "Everything now" where there is no third',
+                      far)
+
+    def test_it_gives_run_open_every_setting(self):
+        named = set(re.findall(r"`([a-z_]+)=", self.text))
+        self.assertEqual(named, set(run.SETTINGS))
+        for setting in ("may_do=design", "choices=park", "queue=",
+                        "modules=2", "stop_at_phase_end=yes",
+                        "leave_alone="):
+            self.assertIn(f"`{setting}", self.text)
+        # Those it does not ask are the keeper's recommended answers,
+        # which the first run shows as last time.
+        self.assertEqual((run.START["modules"], run.START["choices"]),
+                         (2, "park"))
+        self.assertIs(run.START["stop_at_phase_end"], True)
+        self.assertIn("`tools/nisse/nisse run open --me <your id>` with "
+                      "every setting above", self.flat)
+
+    def test_go_is_asked_in_the_keepers_words(self):
+        said, = re.findall(r"(?m)((?:^> .*\n)+)", self.text)
+        theirs, = re.findall(r"(?m)((?:^> .*\n)+)", self.keeper)
+        self.assertEqual(said, theirs)
+        self.assertIn('Answers: "Go" (recommended) and "Not now". Only '
+                      '"Go" opens the run', self.flat)
+
+    def test_the_keepers_skill_keeps_the_run(self):
+        keeping = flat(part(self.text, "Keeping the run"))
+        self.assertIn("load the skill `nisse`, the keeper's, with the "
+                      "Skill tool", keeping)
+        self.assertIn('"Each wake"', keeping)
+        self.assertIn("Each wake", text(keeper.SKILL))
+        self.assertIn("do what that skill says and nothing besides",
+                      keeping)
+        self.assertIn("keeps its name, `<Name>-start`", keeping)
+
+    def test_what_the_designs_leave_is_told_and_asked(self):
+        left = flat(part(self.text, "What the designs leave"))
+        self.assertIn("`tools/nisse/nisse answer --json` lists it", left)
+        self.assertIn("[`rubric.md`](rubric.md)", left)
+
+
+def listed_rubric():
+    """The rubric's lines, as the module doc gives them."""
+    words = text(DOC).split("### The rubric\n")[1].split("\n### ")[0]
+    lines = re.findall(r"^\d+\. (.+?)(?=^\d+\. |\Z)", words, re.M | re.S)
+    return [flat(line).split(". This is tested")[0].rstrip(";.")
+            for line in lines]
+
+
+class Rubric(unittest.TestCase):
+    """Step 9: the rubric, the landing and the settings on GitHub."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = text(RUBRIC)
+        cls.flat = flat(cls.text)
+
+    def test_its_lines_are_the_module_docs_word_for_word(self):
+        self.assertEqual(keeper.rows(self.text, "#"),
+                         [str(number) for number in range(1, 13)])
+        self.assertEqual(keeper.cells(self.text, "#", 1), listed_rubric())
+        # Each says what shows it.
+        for number, shown in enumerate(keeper.cells(self.text, "#", 2), 1):
+            self.assertTrue(shown, number)
+
+    def test_it_is_scored_on_either_side_of_the_designs(self):
+        first = flat(part(self.text, "The first pass, and the landing"))
+        self.assertIn("Line 3 asks then only what stubs can show", first)
+        self.assertIn("Line 12's right step is the first module's design",
+                      first)
+        second = flat(part(self.text, "The second pass"))
+        self.assertIn("score every line again, line 3 whole", second)
+        self.assertIn("Line 12's right step is now the first build slice",
+                      second)
+
+    def test_the_fresh_conversation_is_told_only_to_continue(self):
+        test = part(self.text, "The fresh-conversation test")
+        prompt = flat("\n".join(line for line in test.split("\n")
+                                 if line.startswith("    ")))
+        self.assertIn("The owner has said only: continue.", prompt)
+        self.assertIn("Change nothing.", prompt)
+        self.assertIn("`Agent` tool", flat(test))
+        self.assertIn("`git status --porcelain` prints nothing", flat(test))
+
+    def test_it_lands_through_the_gate_with_merge_commits(self):
+        first = flat(part(self.text, "The first pass, and the landing"))
+        self.assertIn("allow_merge_commit", first)
+        self.assertIn("`tools/nisse/nisse land <pr> --setup`", first)
+        self.assertIn("Where it answers `updated`, the checks run again",
+                      first)
+
+    def test_the_settings_on_github_are_read_back(self):
+        asked = part(self.text, "The settings on GitHub")
+        self.assertIn("delete_branch_on_merge", asked)
+        self.assertIn("required_status_checks", asked)
+        # The rule asks for the job CI gives the gate.
+        self.assertIn("add the check `checks`", flat(asked))
+        self.assertIn("  checks:\n", workflow())
+        self.assertIn("before the designs' run", flat(asked))
+
+    def test_a_faulty_design_is_looked_over_by_the_owners_word(self):
+        second = flat(part(self.text, "The second pass"))
+        self.assertIn('"Look it over first" (recommended) or "Leave it"',
+                      second)
+        self.assertIn("set `review: true`", second)
+        self.assertIn("review", docs_check.FIELDS)
 
 
 def workflow():
@@ -942,6 +1119,105 @@ class Checked(Project, adapt.base.Installed):
         for file in changed:
             with self.subTest(file):
                 self.assertIsNone(docs_check.owner(modules, file))
+
+
+class DesignRun(Project, unittest.TestCase):
+    """Step 8, with no model: the kit's own choice of slices, over the
+    small project as step 7 leaves it, in the run that designs.md
+    opens. Each design lands as a helper's would: its slice landed and
+    its module approved."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.structure(Path(folder.name))
+        self.names = [name for name in MODULES]
+
+    def settings(self, pairs, before=None):
+        found, problems = run.settle(pairs, before, self.names, [])
+        self.assertEqual(problems, [])
+        return found
+
+    def designs_run(self, leave):
+        """The settings designs.md gives `run open`."""
+        return self.settings([
+            "model=m", "tidy_model=t", "effort=high", "may_do=design",
+            f"leave_alone={','.join(leave)}", "choices=park", "queue=",
+            "modules=2", "stop_at_phase_end=yes"])
+
+    def land(self, name):
+        module, number = name.rsplit("-", 1)
+        file = f"docs/modules/{module}.md"
+        self.edit(file, "state: stub\n",
+                  "state: approved\napproved: 2026-12-12\n")
+        self.edit(file, f"{{id: {number}, kind: design, title: \"the design "
+                  f"of {module}\", size: S, state: todo}}",
+                  f"{{id: {number}, kind: design, title: \"the design of "
+                  f"{module}\", size: S, state: landed}}")
+
+    def through(self, settings):
+        """Each slice the run starts, landed in turn, and why it
+        closes."""
+        started, entries = [], []
+        while True:
+            one, why, held = decide.choose(plan.read(self.root), settings,
+                                           entries)
+            if not one:
+                return started, why, held
+            started.append(plan.slug(one))
+            self.assertEqual(one.kind, "design")
+            self.land(plan.slug(one))
+            entries.append({"event": "landed", "slice": plan.slug(one)})
+            self.assertLessEqual(len(started), len(self.names),
+                                 started)
+
+    def test_it_designs_the_first_phase_in_order_and_closes(self):
+        later = [name for name, values in MODULES.items() if values[0] > 1]
+        self.assertEqual(later, ["reminders", "a-week"])
+        started, why, held = self.through(self.designs_run(later))
+        self.assertEqual(started, ["plants-1", "water-1", "first-water-1"])
+        # Nothing it may do is left: the keeper's skill closes it.
+        self.assertTrue(why.startswith("nothing is ready"), why)
+        reasons = {one["module"]: one["why"] for one in held}
+        self.assertEqual(reasons["reminders"], "this run leaves it alone")
+        self.assertIn("build slice, which this run may not do",
+                      reasons["plants"])
+
+    def test_everything_now_designs_a_project_of_two_phases(self):
+        started, why, _ = self.through(self.designs_run([]))
+        self.assertEqual(started, ["plants-1", "water-1", "first-water-1",
+                                   "reminders-1", "a-week-1"])
+        self.assertTrue(why.startswith("nothing is ready"), why)
+
+    def test_no_design_is_written_two_phases_ahead(self):
+        # Why "Everything now" is offered for two phases at most.
+        self.write("docs/modules/later.md", stub(
+            "later", 3, 1, "command", [], [], "Something for later.",
+            ["It is there later."]))
+        self.names.append("later")
+        started, _, held = self.through(self.designs_run([]))
+        self.assertNotIn("later-1", started)
+        self.assertIn("designs are written one phase ahead",
+                      {one["module"]: one["why"] for one in held}["later"])
+
+    def test_the_first_run_after_it_builds_with_no_further_setup(self):
+        before = self.designs_run(["reminders", "a-week"])
+        self.through(before)
+        # The keeper's settings.md, after a run that could only design:
+        # as last time, with may do and leave alone recommended.
+        after = flat(text(keeper.SETTINGS))
+        given = re.search(r"After the first designs\.\*\* (.+?) The rest is "
+                          r"as last time\.", after).group(1)
+        pairs = re.findall(r"`((?:may_do|leave_alone)=[a-z,]*)`", given)
+        self.assertEqual(len(pairs), 2)
+        first = self.settings(pairs, before)
+        self.assertEqual(sorted(first["may_do"]),
+                         sorted(docs_check.KINDS))
+        self.assertEqual(first["leave_alone"], [])
+        self.assertEqual((first["model"], first["tidy_model"],
+                          first["effort"]), ("m", "t", "high"))
+        one, _, _ = decide.choose(plan.read(self.root), first, [])
+        self.assertEqual((plan.slug(one), one.kind), ("plants-2", "build"))
 
 
 if __name__ == "__main__":

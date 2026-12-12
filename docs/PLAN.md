@@ -9,12 +9,12 @@ keeper's skill is on the owner's account. Phase 3 closed on 11
 December 2026: antikron was adopted and a run built `power` there,
 as its trial in `trials/phase-3.md` records.
 
-**The one next step:** Phase 4, its sixth step: `start` 3, the
-first phase's designs, and the rubric: the skill's steps 8 and 9. It
-goes on from the open pull request where `start` 2 stops, and ends
-with the landing, `nisse land --setup`, and the settings on GitHub.
-When the slice has landed, replace this line with the next slice in
-the order given in §7.
+**The one next step:** Phase 4, its seventh step: `trials` 6, the
+idea and rough-plan fixtures and the Phase 4 trial. The skills go up
+to the owner's account again first, since `start` is new there and
+the keeper's skill has changed for its designs' run. When the slice
+has landed, replace this line with the next slice in the order given
+in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

@@ -49,6 +49,13 @@ same. Ask the two models first, one after the other. Then show the
 recommended answers for the rest, and ask the question above. Give
 `run open` every setting then, not only what changed.
 
+**After the first designs.** Where the last run's `may_do` is
+`design` alone, as in the run that `nisse-start` keeps to design
+a new project's first phase, show May do with all six and Leave
+alone with none, their recommended answers, and give them to
+`run open` as `may_do=design,build,fix,pin,release,garden` and
+`leave_alone=`. The rest is as last time.
+
 ## The settings
 
 Each row is one question. `run open` takes the last column.
