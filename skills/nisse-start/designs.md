@@ -62,7 +62,9 @@ built. Ask "Start the designs?", with this in it word for word:
 > starts helpers, and it merges each pull request whose checks pass
 > on GitHub. Nothing else is merged.
 
-Answers: "Go" (recommended) and "Not now". Only "Go" opens the run:
+The question carries the modules and their sentences, as
+[`SKILL.md`](SKILL.md) says. Answers: "Go" (recommended), "Not now"
+and "I can't see it". Only "Go" opens the run:
 the platform lets a session merge only on its owner's own word. At
 "Not now", say that this skill goes on from here when asked again,
 and stop.

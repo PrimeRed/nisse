@@ -17,6 +17,15 @@ two to four answers and the one you recommend first, with its
 reason, and at most four at a time. Where the answer is the owner's
 alone to choose, as a model is, none is recommended.
 
+A question stands on its own: the phone may show it without the
+message before it (F23), so it never points to text "above". What
+it asks the owner to agree, a summary, a plan or a list, is sent
+first as a message of plain text, never only in your thinking. The
+question then carries it again: in a line or two of its own words,
+and whole in the preview of each answer that agrees. "I can't see
+it" is one of its answers. At that, put the text into the question
+itself, in as many lines as it needs, and ask again.
+
 If your first message calls you a helper or a keeper, or you work on
 a `nisse/` branch, this skill is not for you. A project with code or
 module docs of its own is not this skill's either: say so in one

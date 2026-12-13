@@ -64,7 +64,8 @@ the owner's phone yet: the Phase 4 trial is the first.
 One message: the link, the things to try, what it fakes, and that
 it is thrown away whatever the answer, so that only whether it is
 the right thing matters, not how it looks. Then "Is this the right
-shape?", with none recommended, since only the owner can judge it:
+shape?", with none recommended, since only the owner can judge it.
+The question carries the link, as [`SKILL.md`](SKILL.md) says:
 
 | Answer | Then |
 |---|---|

@@ -297,6 +297,28 @@ class Interview(unittest.TestCase):
         self.assertIn('"Other" lets the owner answer in their own words',
                       flat(self.text))
 
+    def test_a_question_carries_what_it_asks_the_owner_to_agree(self):
+        # F23: the phone may show a question without the message
+        # before it. Each question that asks agreement offers a way
+        # to say so.
+        rule = flat(text(SKILL))
+        self.assertIn("A question stands on its own", rule)
+        self.assertIn('never points to text "above"', rule)
+        self.assertIn("never only in your thinking", rule)
+        self.assertIn("whole in the preview of each answer that agrees",
+                      rule)
+        for path, where, asked in (
+                (INTERVIEW, "The interview", '"Is this right?"'),
+                (INTERVIEW, "Research", '"Is this the shape?"'),
+                (STRUCTURE, "The architecture", '"Is this right?"'),
+                (STRUCTURE, "The owner agrees the list",
+                 '"Is this the breakdown?"'),
+                (DESIGNS, "The run's settings", '"Start the designs?"')):
+            with self.subTest(asked, where=where):
+                said = flat(part(text(path), where))
+                self.assertIn(asked, said)
+                self.assertIn('"I can\'t see it"', said)
+
     def test_each_answer_is_written_where_the_structure_puts_it(self):
         written = {file.strip("`") for file in re.findall(
             r"`[^`]+\.md`", " ".join(keeper.cells(self.text, "Topic", 3)))}
@@ -432,8 +454,9 @@ class Interview(unittest.TestCase):
         self.assertIn("The first round begins from the owner's words where "
                       "they gave some, and otherwise from the kind research "
                       "found closest", shaping)
-        self.assertIn('"Is this the shape?", offers "Yes, this is it" '
-                      '(recommended, with its reason)', shaping)
+        self.assertIn('"Is this the shape?", carries the shape and offers '
+                      '"Yes, this is it" (recommended, with its reason)',
+                      shaping)
         self.assertIn("the next round builds on them", shaping)
         self.assertIn("A kind brought in that research has not looked at "
                       "is looked at", shaping)
@@ -791,8 +814,8 @@ class Designs(unittest.TestCase):
         said, = re.findall(r"(?m)((?:^> .*\n)+)", self.text)
         theirs, = re.findall(r"(?m)((?:^> .*\n)+)", self.keeper)
         self.assertEqual(said, theirs)
-        self.assertIn('Answers: "Go" (recommended) and "Not now". Only '
-                      '"Go" opens the run', self.flat)
+        self.assertIn('Answers: "Go" (recommended), "Not now" and "I can\'t '
+                      'see it". Only "Go" opens the run', self.flat)
 
     def test_the_keepers_skill_keeps_the_run(self):
         keeping = flat(part(self.text, "Keeping the run"))

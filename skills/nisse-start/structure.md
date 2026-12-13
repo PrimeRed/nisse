@@ -65,7 +65,9 @@ written.
 
 Show the owner the architecture in a few lines, the parts, the
 phases and each decision with its reason, and ask "Is this right?",
-with "Yes, go on" (recommended) and "Change something". A change
+with "Yes, go on" (recommended), "Change something" and "I can't see
+it". The question carries the architecture, as
+[`SKILL.md`](SKILL.md) says. A change
 that alters the shape goes back to [`sketch.md`](sketch.md), and
 the new shape is tried before the architecture is shown again.
 
@@ -93,11 +95,12 @@ the new shape is tried before the architecture is shown again.
 One message: a table of the modules, each with its sentence, its
 phase and its slices, the walkthroughs among them. Then two tap
 questions. "Is this the breakdown?", with "Yes" (recommended),
-"Change something", and a smaller first phase where one would let
-the owner try it sooner. And for the first phase's walkthrough,
-"What would you do first, to try it?", with answers drafted from
-what done looks like: its Purpose is written in the words the owner
-chose.
+"Change something", a smaller first phase where one would let the
+owner try it sooner, and "I can't see it"; the question carries the
+table, as [`SKILL.md`](SKILL.md) says. And for the first phase's
+walkthrough, "What would you do first, to try it?", with answers
+drafted from what done looks like: its Purpose is written in the
+words the owner chose.
 
 ## A stub for each
 

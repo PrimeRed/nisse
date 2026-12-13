@@ -12,16 +12,16 @@ as its trial in `trials/phase-3.md` records.
 **The one next step:** Phase 4, its ninth step: `trials` 6, the
 Phase 4 trial, which proves every acceptance line of `start`, the
 kind and the sketch among them. The idea and rough-plan fixtures
-are in `fixtures/`. The owner uploaded the three skills again, and
-on 13 December 2026 they matched this repository byte for byte,
-archives included. The owner made `PrimeRed/nisse-idea` and
-`PrimeRed/nisse-plan`, and at the owner's word each has a README,
-and `nisse-plan` the rough plan as `plan.md`. Next the owner opens a conversation on each and
-says "plan this idea" with the idea's three sentences, or "turn this
-plan into a project", and a run is assigned straight after each;
-last, a first real small project of the owner's. When the slice has
-landed, replace this line with the next slice in the order given in
-§7.
+are in `fixtures/`. On 13 December 2026 start planned the idea on
+`PrimeRed/nisse-idea`, and its designs' run is going there. It
+asked the owner to agree a summary and a plan that it never sent,
+so start's questions now carry what they ask (F23), and the owner
+uploads `nisse-start` again. Next the owner opens a conversation
+on `PrimeRed/nisse-plan`, which holds the rough plan as `plan.md`,
+and says "turn this plan into a project". A run is assigned
+straight after each start; last, a first real small project of
+the owner's. When the slice has landed, replace this line with the
+next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

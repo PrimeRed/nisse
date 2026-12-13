@@ -94,7 +94,8 @@ is needed, the stack and the name.
 
 Then one message with the answers in a few lines, each as it will be
 written, and a tap question: "Is this right?", with "Yes, go on"
-(recommended) and "Change something".
+(recommended), "Change something" and "I can't see it". The
+question carries the answers, as [`SKILL.md`](SKILL.md) says.
 
 ## Research
 
@@ -142,10 +143,11 @@ few rounds, each one message and one tap question.
   otherwise from the kind research found closest. It may mix
   kinds, as a website that also sends a weekly email, or build on
   the owner's words, kept as near to them as it can be.
-- The question, "Is this the shape?", offers "Yes, this is it"
-  (recommended, with its reason) and one or two variants, each in a
-  line with its trade-off: a kind mixed in, a part added or taken
-  away, or the owner's words taken further. "Other" takes the
+- The question, "Is this the shape?", carries the shape and offers
+  "Yes, this is it" (recommended, with its reason), one or two
+  variants, each in a line with its trade-off: a kind mixed in, a
+  part added or taken away, or the owner's words taken further; and
+  "I can't see it". "Other" takes the
   owner's words again, and the next round builds on them.
 - A kind brought in that research has not looked at is looked at,
   as above, before it is offered.
