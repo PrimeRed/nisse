@@ -10,11 +10,12 @@ December 2026: antikron was adopted and a run built `power` there,
 as its trial in `trials/phase-3.md` records.
 
 **The one next step:** Phase 4, its ninth step: `trials` 6, the
-idea and rough-plan fixtures and the Phase 4 trial. The skills go up
-to the owner's account again first, since `start` is new there and
-the keeper's skill has changed for its designs' run. When the slice
-has landed, replace this line with the next slice in the order given
-in §7.
+idea and rough-plan fixtures and the Phase 4 trial, which proves
+every acceptance line of `start`, the kind and the sketch among
+them. The skills go up to the owner's account again first, since
+`start` is new there and the keeper's skill has changed for its
+designs' run. When the slice has landed, replace this line with the
+next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

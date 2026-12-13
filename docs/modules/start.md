@@ -250,7 +250,7 @@ what the steps rest on.
 | Two or three kinds are offered, with "Shape it with me" beside them | A tap question holds four answers, and the shaping is then one tap away. "Other" still takes the owner's words, and the shaping builds on them | Four kinds, with the shaping reached through "Other" alone |
 | The designs are a run that the start conversation keeps with the keeper's own skill. It may only design, and leaves alone every module past the phases the owner chose | One mechanism: the keeper's wake, close and questions as they are, and nothing new in the kit | A loop of its own in the start skill; a toolkit command for a design run |
 | The models and the effort of the designs' run are asked, and its other settings are the keeper's recommended ones, so the first run shows them as last time; that run gives back "may do" and "leave alone" their recommended answers | A run assigned straight after start begins building with no further setup (acceptance 5) | Asking the first run's settings afresh |
-| The sketch is one page that a subagent makes and publishes privately on claude.ai, and the owner opens it from a link | The owner tries it on a phone, and a page can stand in there for every kind: screens, a typed exchange, a message delivered. A subagent keeps its making out of this conversation, which pays again for all it holds | A sketch in the project's own stack; pictures of its screens |
+| The sketch is one page that a subagent makes and publishes privately on claude.ai, and the owner opens it from a link | The owner tries it on a phone, and a page can stand in there for every kind: screens, a typed exchange, a message delivered. A subagent keeps its making out of the start conversation, which pays again for all it holds | A sketch in the project's own stack; pictures of its screens |
 | Nothing of the sketch reaches the project. What the try showed is a sentence in the kind's decision, and the architecture is written after it | Rough code taken up as a start would be the base of everything, built without checks (D45). The sentence keeps what and why, and shows a later conversation that the try was made | The sketch kept on a branch, or linked from the docs; the architecture drafted first |
 
 ## 6. Map
@@ -303,15 +303,14 @@ design had left open:
   a line of what the build refuses, and the rest acceptance lines
   of the stubs. "Where it runs" left the constraints' drafts, since
   one tap there could settle the kind before research.
-- The sketch opens step 4, once the interview's summary is agreed.
-  A subagent reads the docs so far and makes one page that does the
-  main thing as its kind would, plain, sized for a phone and with
-  made-up data, kept outside the checkout and published privately;
-  where it cannot be, the file is sent to render. No answer to the
-  owner's verdict is recommended. A wrong shape goes back to the
-  shaping, with the stack asked again where it was the old kind's,
-  and the new shape is sketched in turn, asked first from the
-  third sketch. What the try showed ends the kind's decision.
+- The sketch is plain, sized for a phone, with made-up data. Where
+  no page can be published, the file is sent to render, and failing
+  that the main thing is shown in words. No answer to the owner's
+  verdict is recommended. A wrong shape supersedes the kind's
+  decision and goes back to the shaping, with the stack asked again
+  where it was the old kind's; the new shape is sketched in turn,
+  asked first from the third sketch. A change of shape at the
+  architecture goes back to the sketch too.
 - Steps 4 and 5 fill every slot of the templates but those the
   checks fill, and the docs check fails while any is left. A stub
   opens with a design slice, and owns neither its doc nor what the
@@ -370,9 +369,9 @@ Left for others:
   [`toolkit`](toolkit.md)'s to give.
 - Whether the scans catch what they are for, and reach what they
   need from a session, what the research into the kinds and the
-  sketch cost, whether the owner can open and try the sketch's page
-  from a phone, and every acceptance line above, are the Phase 4
-  trial's to prove.
+  sketch cost, whether the sketch's page, or the file sent in its
+  place, can be opened and tried from a phone, and every acceptance
+  line above, are the Phase 4 trial's to prove.
 
 Sized M, M, M, M and M: about 370, 230, 300, 140 and 120 lines of
 skill, and 590, 380, 310, 170 and 150 of tests.

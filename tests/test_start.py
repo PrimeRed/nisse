@@ -488,12 +488,26 @@ class Sketch(unittest.TestCase):
         self.assertEqual(where["Architecture"], "[`sketch.md`](sketch.md), "
                          "then [`structure.md`](structure.md)")
         # The module doc's step 4 is what it builds.
-        step = flat(part(text(DOC), "2. Behaviour")).split("4. ")[1]
+        step = flat(part(text(DOC), "2. Behaviour").split("\n4. ")[1]
+                    .split("\n5. ")[0])
         self.assertIn("Before the owner agrees it, a rough version of the "
                       "main thing is made for the owner to try, and thrown "
                       "away whatever the answer", step)
         self.assertIn("has the owner try a rough sketch",
                       helper.front(SKILL)[0]["description"])
+        # The architecture takes in what the try showed, and a shape
+        # changed there, or taken in the shaping, is tried first.
+        structure = flat(text(STRUCTURE))
+        self.assertIn("which the interview wrote there, and take in what "
+                      "the try of the sketch showed", structure)
+        self.assertIn("A change that alters the shape goes back to "
+                      "[`sketch.md`](sketch.md), and the new shape is tried "
+                      "before the architecture is shown again", structure)
+        self.assertIn('"Take this shape" (recommended: a rough sketch of it '
+                      "is tried before the architecture", flat(text(
+                          INTERVIEW)))
+        self.assertNotIn("the architecture is shown to the owner next",
+                         flat(text(INTERVIEW)))
 
     def test_a_subagent_makes_it_so_this_conversation_holds_little(self):
         making = flat(part(self.text, "Making it"))
@@ -536,11 +550,18 @@ class Sketch(unittest.TestCase):
         making = flat(part(self.text, "Making it"))
         # Nothing the session writes may stay in the checkout (F19), and
         # what is kept outside it is keyed by the session's id (F20).
-        self.assertIn("written outside the checkout, in a folder named for "
-                      "this session's id", making)
+        self.assertIn("the folder to write it in, given in full: outside "
+                      "the checkout, with this session's id in its name",
+                      making)
         self.assertIn("published as a private page on claude.ai with the "
                       "`claude-artifacts` tools", making)
-        self.assertIn("with `SendUserFile`, to render", making)
+        self.assertIn("with `SendUserFile`, to render", flat(self.text))
+        # Where neither road works, the step does not stall, and neither
+        # road is taken as tried.
+        self.assertIn("Where that fails too, show the main thing in words",
+                      self.flat)
+        self.assertIn("Neither road has been tried from the owner's phone "
+                      "yet: the Phase 4 trial is the first", self.flat)
 
     def test_the_owners_verdict_is_a_tap_with_none_recommended(self):
         try_ = part(self.text, "The try")
@@ -557,38 +578,65 @@ class Sketch(unittest.TestCase):
         self.assertIn("it is thrown away whatever the answer, so that only "
                       "whether it is the right thing matters", flat(try_))
         self.assertIn('"Other" takes the owner\'s words. A change within '
-                      "the shape is written into the kind's decision",
+                      'the shape counts as "Yes, this is it", with the '
+                      "change in the sentence that the try leaves",
                       flat(try_))
+        self.assertIn("A later conversation knows no link from an earlier "
+                      "one: it makes a new sketch", flat(try_))
         self.assertIn('Words that say the shape is wrong are "Wrong shape"',
                       flat(try_))
 
     def test_a_wrong_shape_is_shaped_again_and_sketched_in_its_turn(self):
         again = flat(part(self.text, "Shaping again"))
-        self.assertIn('"What felt wrong?" offers two or three answers '
-                      "drafted from the sketch and the kinds weighed",
-                      again)
+        self.assertIn('Ask "What should it be instead?", with two or three '
+                      "answers drafted from the sketch and the kinds "
+                      "weighed: a kind that came close in research, the "
+                      "closest first with its reason", again)
         self.assertIn("the shaping rounds of [`interview.md`](interview.md) "
                       "begin from it", again)
         self.assertIn("\n### Shaping it with the owner\n", text(INTERVIEW))
-        self.assertIn("with the shape the try scrapped among the kinds "
-                      "weighed, and why", again)
+        # A replaced decision is marked superseded, as the project's
+        # plan says of every decision.
+        self.assertIn("The kind's decision is marked superseded, as the "
+                      "plan's rule for a replaced decision says, with what "
+                      "the try showed", again)
+        self.assertIn("A decision that is replaced is marked superseded, "
+                      "never rewritten", flat(text(TEMPLATES / "PLAN.md")))
+        self.assertIn("naming the scrapped one among the kinds weighed",
+                      again)
+        # The next sketch reads the new shape's usual parts.
+        self.assertIn("Its usual parts replace the old ones as the first "
+                      "lines of the components", again)
         self.assertIn("Where the stack was chosen for the old kind, the "
                       "stack is asked again", again)
         self.assertIn("The new shape is sketched and tried in its turn",
+                      again)
+        self.assertIn("The sketches made so far are counted by the "
+                      "superseded kinds' decisions that a try scrapped",
                       again)
         self.assertIn('From the third sketch on, ask first: "Sketch this '
                       'one too?", with "Yes" (recommended:', again)
 
     def test_what_the_try_showed_is_kept_and_nothing_of_the_sketch(self):
         leaves = flat(part(self.text, "What the try leaves"))
-        self.assertIn("One sentence at the end of the kind's decision: "
-                      '"Tried as a rough sketch on" the day', leaves)
+        self.assertIn("After each try, the sketch's folder is deleted",
+                      leaves)
         self.assertIn("nothing in the project links to it", leaves)
-        self.assertIn("Its files outside the checkout are deleted", leaves)
+        # Each way out of the step leaves the sentence that Done reads,
+        # so a later conversation knows the step is done.
         done = flat(part(self.text, "Done"))
-        self.assertIn("A later conversation that finds it without that "
-                      "sentence makes the sketch before anything else of "
-                      "step 4", done)
+        tried, untried = re.findall(r'"([^"]+)" the day', leaves)
+        self.assertEqual(tried, "Tried as a rough sketch on")
+        self.assertEqual(untried, "Not tried as a sketch, on the owner's "
+                         "word, on")
+        self.assertIn(f'ends with "{tried}" or "{untried}", and the day',
+                      done)
+        self.assertIn('At "Go on without": "' + untried, leaves)
+        self.assertIn("A later conversation that finds it with neither "
+                      "makes the sketch before anything else of step 4",
+                      done)
+        self.assertIn("at the first step whose work it lacks",
+                      flat(text(SKILL)))
         self.assertIn("Nothing of the sketch is in the checkout", done)
         self.assertIn("Put any of the sketch in the project, or start a "
                       "module from it: it is thrown away whatever the "

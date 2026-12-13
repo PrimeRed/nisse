@@ -65,7 +65,9 @@ written.
 
 Show the owner the architecture in a few lines, the parts, the
 phases and each decision with its reason, and ask "Is this right?",
-with "Yes, go on" (recommended) and "Change something".
+with "Yes, go on" (recommended) and "Change something". A change
+that alters the shape goes back to [`sketch.md`](sketch.md), and
+the new shape is tried before the architecture is shown again.
 
 ## What makes a good breakdown
 

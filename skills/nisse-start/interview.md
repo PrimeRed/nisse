@@ -151,9 +151,9 @@ few rounds, each one message and one tap question.
   as above, before it is offered.
 - Where the third round ends with no yes, show the shape as the
   owner's last answer leaves it and ask "Go on shaping?", with
-  "Take this shape" (recommended: the architecture is shown to the
-  owner next, and can still change it) and "Keep going". At "Keep
-  going", ask it again after each round.
+  "Take this shape" (recommended: a rough sketch of it is tried
+  before the architecture, and can still change it) and "Keep
+  going". At "Keep going", ask it again after each round.
 
 The shape the owner says yes to, or takes, is the kind's answer.
 
