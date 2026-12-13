@@ -121,9 +121,22 @@ real runs will show how many slices fit in a limit window.
   installs the kit over a copy of it, and `nisse index` writes its
   `docs/INDEX.md`. It has no security scans: those come with the
   extras (D26).
-- **idea:** three sentences describing a small tool.
+- **idea:** three sentences describing a small tool, a list of what
+  is in a freezer that says each week what has been there longest,
+  in [`fixtures/idea/idea.md`](../../fixtures/idea/idea.md). They
+  are typed as the owner's first message, and name no kind and no
+  stack.
 - **rough plan:** one long document mixing goals, design and to-dos,
-  longer than the format can hold.
+  longer than the format can hold: the plan of a tool-lending
+  library run by volunteers, 33 KB in 28 parts, in
+  [`fixtures/rough-plan/plan.md`](../../fixtures/rough-plan/plan.md).
+  It is over the size start has a subagent read, uses one heading
+  twice, names a stack for one kind and other kinds in passing, and
+  holds the owner's own `TODO` words bare. It goes into its
+  repository as the owner's material before start begins.
+- Start runs on each in a new, empty repository that the owner
+  creates: one with code or the kit, as `nisse-test` has, is
+  adapt's.
 - **messy:** working code with no tests, stale docs and unclear
   commands.
 

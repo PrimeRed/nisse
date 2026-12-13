@@ -1,0 +1,1 @@
+I want a small tool that keeps track of what is in my freezer. When I put something in, I note what it is and the day, and when I take it out it comes off the list. Once a week it should tell me what has been in there longest, so nothing gets forgotten at the back.
