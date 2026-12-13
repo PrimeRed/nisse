@@ -39,11 +39,12 @@ REPO = helper.REPO
 FOLDER = REPO / "skills" / "nisse-start"
 SKILL = FOLDER / "SKILL.md"
 INTERVIEW = FOLDER / "interview.md"
+SKETCH = FOLDER / "sketch.md"
 STRUCTURE = FOLDER / "structure.md"
 CHECKS = FOLDER / "checks.md"
 DESIGNS = FOLDER / "designs.md"
 RUBRIC = FOLDER / "rubric.md"
-FILES = (SKILL, INTERVIEW, STRUCTURE, CHECKS, DESIGNS, RUBRIC)
+FILES = (SKILL, INTERVIEW, SKETCH, STRUCTURE, CHECKS, DESIGNS, RUBRIC)
 TEMPLATES = REPO / "templates"
 DOC = REPO / "docs" / "modules" / "start.md"
 
@@ -51,8 +52,9 @@ DOC = REPO / "docs" / "modules" / "start.md"
 PHRASES = ("start a project", "set up a new project", "plan this idea",
            "turn this plan into a project")
 # The steps of the module doc, each with the last slice that built it.
-# Slice 4 added the kind of thing it is to the interview and research.
-STEPS = {"Interview": 4, "The shelf": 1, "Research": 4, "Architecture": 1,
+# Slice 4 added the kind of thing it is to the interview and research,
+# and slice 5 the sketch that opens the architecture.
+STEPS = {"Interview": 4, "The shelf": 1, "Research": 4, "Architecture": 5,
          "Modules": 1, "Checks": 2, "The kit": 2,
          "The first phase's designs": 3, "The rubric": 3}
 # The same steps, as the module doc names them.
@@ -164,8 +166,11 @@ class Skill(unittest.TestCase):
             with self.subTest(step):
                 # Every step is built, and its row says where.
                 self.assertEqual(slices[one], "landed")
-                name, = re.findall(r"\]\(([a-z]+\.md)\)", where[step])
-                self.assertIn(FOLDER / name, FILES)
+                names = re.findall(r"\]\(([a-z]+\.md)\)", where[step])
+                self.assertEqual(len(names), 2 if step == "Architecture"
+                                 else 1)
+                for name in names:
+                    self.assertIn(FOLDER / name, FILES)
 
     def test_its_interview_and_research_rows_are_the_interviews(self):
         where = dict(zip(keeper.rows(self.body, "Step"),
@@ -240,6 +245,7 @@ class Skill(unittest.TestCase):
                 self.assertTrue((FOLDER / name).is_file(),
                                 f"{file.name}: {name}")
         self.assertIn("](interview.md)", self.body)
+        self.assertIn("](sketch.md)", self.body)
         self.assertIn("](structure.md)", self.body)
         self.assertIn("](checks.md)", self.body)
         self.assertIn("](designs.md)", self.body)
@@ -448,8 +454,9 @@ class Interview(unittest.TestCase):
         self.assertIn("the lessons in the kind's decision: each that a "
                       "check can hold becomes a line of what the build "
                       "refuses, naming that decision", architecture)
-        self.assertIn("with a line for each lesson of the kind's decision "
-                      "that no check holds and that falls to this module",
+        self.assertIn("with a line for each lesson of the kind's decision, "
+                      "or finding of its sketch, that no check holds and "
+                      "that falls to this module",
                       flat(part(text(STRUCTURE), "A stub for each")))
 
     def test_anything_long_comes_as_a_file(self):
@@ -458,6 +465,134 @@ class Interview(unittest.TestCase):
                       "file", gives)
         self.assertIn("Add file, Upload files", gives)
         self.assertNotIn("attach", gives)
+
+
+class Sketch(unittest.TestCase):
+    """sketch.md: the rough version of the main thing that the owner
+    tries before the architecture is written (D45)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = text(SKETCH)
+        cls.flat = flat(cls.text)
+
+    def test_it_opens_step_4_before_the_architecture_is_written(self):
+        self.assertIn("The opening of step 4, once the owner has said yes "
+                      "to the interview's summary", self.flat)
+        self.assertIn("Step 4 opens with the sketch, as "
+                      "[`sketch.md`](sketch.md) says: the owner tries a "
+                      "rough version of the main thing before the "
+                      "architecture is written", flat(text(STRUCTURE)))
+        where = dict(zip(keeper.rows(text(SKILL), "Step"),
+                         keeper.cells(text(SKILL), "Step", 2)))
+        self.assertEqual(where["Architecture"], "[`sketch.md`](sketch.md), "
+                         "then [`structure.md`](structure.md)")
+        # The module doc's step 4 is what it builds.
+        step = flat(part(text(DOC), "2. Behaviour")).split("4. ")[1]
+        self.assertIn("Before the owner agrees it, a rough version of the "
+                      "main thing is made for the owner to try, and thrown "
+                      "away whatever the answer", step)
+        self.assertIn("has the owner try a rough sketch",
+                      helper.front(SKILL)[0]["description"])
+
+    def test_a_subagent_makes_it_so_this_conversation_holds_little(self):
+        making = flat(part(self.text, "Making it"))
+        self.assertIn("One subagent makes it, with the `Agent` tool, so "
+                      "that this conversation holds only what it gives "
+                      "back", making)
+        # It reads what the interview wrote, rather than being told it.
+        self.assertIn("what to read: `docs/PLAN.md`", making)
+        self.assertIn("the first lines of the components in "
+                      "`docs/ARCHITECTURE.md`, the kind's usual parts",
+                      making)
+        self.assertIn("what it gives back, in ten lines at most: the "
+                      "page's link", making)
+
+    def test_it_does_the_main_thing_as_its_kind_would(self):
+        making = flat(part(self.text, "Making it"))
+        self.assertIn("one page that does the main thing a person does "
+                      "with the first version, as it would look and answer "
+                      "where it runs", making)
+        # The kinds of D44, and the less obvious ones research may bring.
+        for words in ("For a screen, as a website or a phone app has",
+                      "For a tool typed at a computer",
+                      "For a job that runs on its own: what it delivers",
+                      "For a chat: the conversation",
+                      "A shape that mixes kinds shows each part as its "
+                      "kind would"):
+            self.assertIn(words, making)
+        self.assertIn("sized for the phone the owner tries it on", making)
+
+    def test_it_is_rough_and_fakes_what_it_cannot_do(self):
+        making = flat(part(self.text, "Making it"))
+        self.assertIn("rough on purpose: the main thing and nothing round "
+                      "it, in plain looks", making)
+        self.assertIn("made-up data, said once to be made up; nothing "
+                      "saved, nothing sent, no sign-in", making)
+        self.assertIn("what it fakes", making)
+        self.assertIn("what it fakes", flat(part(self.text, "The try")))
+
+    def test_it_is_a_private_page_made_outside_the_checkout(self):
+        making = flat(part(self.text, "Making it"))
+        # Nothing the session writes may stay in the checkout (F19), and
+        # what is kept outside it is keyed by the session's id (F20).
+        self.assertIn("written outside the checkout, in a folder named for "
+                      "this session's id", making)
+        self.assertIn("published as a private page on claude.ai with the "
+                      "`claude-artifacts` tools", making)
+        self.assertIn("with `SendUserFile`, to render", making)
+
+    def test_the_owners_verdict_is_a_tap_with_none_recommended(self):
+        try_ = part(self.text, "The try")
+        self.assertIn('Then "Is this the right shape?", with none '
+                      "recommended, since only the owner can judge it",
+                      flat(try_))
+        self.assertIn("Where the answer is the owner's alone to choose",
+                      flat(text(SKILL)))
+        answers = keeper.rows(try_, "Answer")
+        self.assertEqual(answers, ['"Yes, this is it"', '"Wrong shape"',
+                                   '"Not tried yet"'])
+        self.assertNotIn("recommended", " ".join(answers))
+        # It is thrown away whatever the answer, and the owner is told.
+        self.assertIn("it is thrown away whatever the answer, so that only "
+                      "whether it is the right thing matters", flat(try_))
+        self.assertIn('"Other" takes the owner\'s words. A change within '
+                      "the shape is written into the kind's decision",
+                      flat(try_))
+        self.assertIn('Words that say the shape is wrong are "Wrong shape"',
+                      flat(try_))
+
+    def test_a_wrong_shape_is_shaped_again_and_sketched_in_its_turn(self):
+        again = flat(part(self.text, "Shaping again"))
+        self.assertIn('"What felt wrong?" offers two or three answers '
+                      "drafted from the sketch and the kinds weighed",
+                      again)
+        self.assertIn("the shaping rounds of [`interview.md`](interview.md) "
+                      "begin from it", again)
+        self.assertIn("\n### Shaping it with the owner\n", text(INTERVIEW))
+        self.assertIn("with the shape the try scrapped among the kinds "
+                      "weighed, and why", again)
+        self.assertIn("Where the stack was chosen for the old kind, the "
+                      "stack is asked again", again)
+        self.assertIn("The new shape is sketched and tried in its turn",
+                      again)
+        self.assertIn('From the third sketch on, ask first: "Sketch this '
+                      'one too?", with "Yes" (recommended:', again)
+
+    def test_what_the_try_showed_is_kept_and_nothing_of_the_sketch(self):
+        leaves = flat(part(self.text, "What the try leaves"))
+        self.assertIn("One sentence at the end of the kind's decision: "
+                      '"Tried as a rough sketch on" the day', leaves)
+        self.assertIn("nothing in the project links to it", leaves)
+        self.assertIn("Its files outside the checkout are deleted", leaves)
+        done = flat(part(self.text, "Done"))
+        self.assertIn("A later conversation that finds it without that "
+                      "sentence makes the sketch before anything else of "
+                      "step 4", done)
+        self.assertIn("Nothing of the sketch is in the checkout", done)
+        self.assertIn("Put any of the sketch in the project, or start a "
+                      "module from it: it is thrown away whatever the "
+                      "answer", flat(part(text(SKILL), "What you never do")))
 
 
 class Structure(unittest.TestCase):

@@ -1,6 +1,6 @@
 ---
 module: start
-state: building
+state: built
 approved: 2026-12-07
 kind: skill
 phase: 4
@@ -16,7 +16,7 @@ slices:
   - {id: 2, kind: build, title: "checks first, the kit, and CI", size: M, state: landed}
   - {id: 3, kind: build, title: "the first phase's designs, and the rubric", size: M, state: landed}
   - {id: 4, kind: build, title: "the kind of thing it is, researched and shaped with the owner", size: M, state: landed}
-  - {id: 5, kind: build, title: "a rough sketch to try before the plan is agreed", size: M, state: todo}
+  - {id: 5, kind: build, title: "a rough sketch to try before the plan is agreed", size: M, state: landed}
 ---
 
 # start: the skill that sets a new project up
@@ -186,6 +186,7 @@ plan into a project". The source is
 [`skills/nisse-start/`](../../skills/nisse-start/): the interview,
 the shelf and research are
 [`interview.md`](../../skills/nisse-start/interview.md), the
+sketch [`sketch.md`](../../skills/nisse-start/sketch.md), the
 architecture and the modules
 [`structure.md`](../../skills/nisse-start/structure.md), the checks
 and the kit [`checks.md`](../../skills/nisse-start/checks.md), the
@@ -219,6 +220,9 @@ packed, the skill takes them from `templates/` and `kit/`.
    kind of thing a project is from kinds that research looked at in
    depth, or worked its shape out with start. Proved by the Phase 4
    trial. By hand.
+7. Before the architecture is written, the owner SHALL have tried a
+   rough sketch of the main thing from a phone, and nothing of it
+   SHALL be in the project. Proved by the Phase 4 trial. By hand.
 
 Each is proved by the Phase 4 trial, which
 [`trials`](trials.md) runs. How a line proved by a trial names its
@@ -246,6 +250,8 @@ what the steps rest on.
 | Two or three kinds are offered, with "Shape it with me" beside them | A tap question holds four answers, and the shaping is then one tap away. "Other" still takes the owner's words, and the shaping builds on them | Four kinds, with the shaping reached through "Other" alone |
 | The designs are a run that the start conversation keeps with the keeper's own skill. It may only design, and leaves alone every module past the phases the owner chose | One mechanism: the keeper's wake, close and questions as they are, and nothing new in the kit | A loop of its own in the start skill; a toolkit command for a design run |
 | The models and the effort of the designs' run are asked, and its other settings are the keeper's recommended ones, so the first run shows them as last time; that run gives back "may do" and "leave alone" their recommended answers | A run assigned straight after start begins building with no further setup (acceptance 5) | Asking the first run's settings afresh |
+| The sketch is one page that a subagent makes and publishes privately on claude.ai, and the owner opens it from a link | The owner tries it on a phone, and a page can stand in there for every kind: screens, a typed exchange, a message delivered. A subagent keeps its making out of this conversation, which pays again for all it holds | A sketch in the project's own stack; pictures of its screens |
+| Nothing of the sketch reaches the project. What the try showed is a sentence in the kind's decision, and the architecture is written after it | Rough code taken up as a start would be the base of everything, built without checks (D45). The sentence keeps what and why, and shows a later conversation that the try was made | The sketch kept on a branch, or linked from the docs; the architecture drafted first |
 
 ## 6. Map
 
@@ -261,10 +267,10 @@ None.
 
 ## 8. Built
 
-**Outcome.** Four slices landed on 12 and 13 December 2026: the
+**Outcome.** Five slices landed on 12 and 13 December 2026: the
 first five steps, then the checks and the kit, then the first
 phase's designs, the rubric and the landing, then the kind of thing
-a project is (D44).
+a project is (D44), then the rough sketch (D45).
 [`SKILL.md`](../../skills/nisse-start/SKILL.md) says what the owner
 can ask for, how to find the project, how it works, the order after
 the checks, and what is never done; a file beside it holds each part
@@ -297,6 +303,15 @@ design had left open:
   a line of what the build refuses, and the rest acceptance lines
   of the stubs. "Where it runs" left the constraints' drafts, since
   one tap there could settle the kind before research.
+- The sketch opens step 4, once the interview's summary is agreed.
+  A subagent reads the docs so far and makes one page that does the
+  main thing as its kind would, plain, sized for a phone and with
+  made-up data, kept outside the checkout and published privately;
+  where it cannot be, the file is sent to render. No answer to the
+  owner's verdict is recommended. A wrong shape goes back to the
+  shaping, with the stack asked again where it was the old kind's,
+  and the new shape is sketched in turn, asked first from the
+  third sketch. What the try showed ends the kind's decision.
 - Steps 4 and 5 fill every slot of the templates but those the
   checks fill, and the docs check fails while any is left. A stub
   opens with a design slice, and owns neither its doc nor what the
@@ -354,8 +369,10 @@ Left for others:
   does it by hand for a design of its own run. A way for any run is
   [`toolkit`](toolkit.md)'s to give.
 - Whether the scans catch what they are for, and reach what they
-  need from a session, what the research into the kinds costs, and
-  every acceptance line above, are the Phase 4 trial's to prove.
+  need from a session, what the research into the kinds and the
+  sketch cost, whether the owner can open and try the sketch's page
+  from a phone, and every acceptance line above, are the Phase 4
+  trial's to prove.
 
-Sized M, M, M and M: about 370, 230, 300 and 140 lines of skill,
-and 590, 380, 310 and 170 of tests.
+Sized M, M, M, M and M: about 370, 230, 300, 140 and 120 lines of
+skill, and 590, 380, 310, 170 and 150 of tests.

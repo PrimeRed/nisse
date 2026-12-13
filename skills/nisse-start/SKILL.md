@@ -1,6 +1,6 @@
 ---
 name: nisse-start
-description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, researches the kinds of thing it could be, keeps the owner's material whole on the shelf, writes the plan, the architecture and a stub for every module, then the checks, CI and the kit, lands them, and has helpers design the first phase. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
+description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, researches the kinds of thing it could be, has the owner try a rough sketch, keeps the owner's material whole on the shelf, writes the plan, the architecture and a stub for every module, then the checks, CI and the kit, lands them, and has helpers design the first phase. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
 ---
 
 # nisse-start: a new project, ready to be built
@@ -36,7 +36,7 @@ line, and that the skill `nisse-adapt` brings what exists into line.
 | Interview | what it is, who it is for, what done looks like, what matters most, the constraints, whether the owner codes, what kind of thing it is, the stack, and its nisse's name | [`interview.md`](interview.md) |
 | The shelf | everything the owner gave, kept whole in `docs/sources/` | [`interview.md`](interview.md) |
 | Research | always into the kinds of thing it could be, with the shape worked out with the owner where none fits; into the stack where it or the domain is unfamiliar | [`interview.md`](interview.md) |
-| Architecture | the components, the contract every module meets, what the build refuses, the phases and the decisions | [`structure.md`](structure.md) |
+| Architecture | first a rough sketch of the main thing, which the owner tries and which is thrown away; then the components, the contract every module meets, what the build refuses, the phases and the decisions | [`sketch.md`](sketch.md), then [`structure.md`](structure.md) |
 | Modules | the list, and a stub for each | [`structure.md`](structure.md) |
 | Checks | the commands in `CLAUDE.md`, CI, and the two scans | [`checks.md`](checks.md) |
 | The kit | installed, with its check green | [`checks.md`](checks.md) |
@@ -142,6 +142,8 @@ Then, in this order:
 
 - Build a module, or design one: this conversation writes stubs.
   Designs are written by helpers, and modules are built in runs.
+- Put any of the sketch in the project, or start a module from it:
+  it is thrown away whatever the answer.
 - Squeeze the owner's material to fit a doc, or change it on the
   shelf. What fits no stub stays there, pointed to.
 - Take a decision of the owner's: what the product does, and what a

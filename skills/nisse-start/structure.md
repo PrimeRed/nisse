@@ -2,8 +2,11 @@
 
 Steps 4 and 5. They write the project's first docs from the
 templates, out of what the interview settled and what the shelf
-holds. The owner agrees the architecture and the list of modules,
-each shown whole in one message, before a stub is written.
+holds. Step 4 opens with the sketch, as [`sketch.md`](sketch.md)
+says: the owner tries a rough version of the main thing before the
+architecture is written. The owner agrees the architecture and the
+list of modules, each shown whole in one message, before a stub is
+written.
 
 ## What is written
 
@@ -36,7 +39,8 @@ each shown whole in one message, before a stub is written.
   small diagram. A part has a job of its own, and data crosses a
   boundary to reach it. They begin from the usual parts of the kind
   of thing it is, or of each kind its shape mixes, which the
-  interview wrote there.
+  interview wrote there, and take in what the try of the sketch
+  showed.
 - **What others learned the hard way,** the lessons in the kind's
   decision: each that a check can hold becomes a line of what the
   build refuses, naming that decision. The rest wait for the stubs,
@@ -131,12 +135,12 @@ The body is the template's. Write its heading,
 `# <module>: <what it is, in a few words>`; its Purpose, in the
 owner's words where they gave them, with what it does not do; and
 two to four draft lines of Acceptance, each something the module can
-be seen to do, with a line for each lesson of the kind's decision
-that no check holds and that falls to this module. Leave the other
-sections as the template has them: each says what its design will
-write there. Where the owner's words hold `TODO`, `TBD`, `FIXME` or
-`XXX`, that word goes in backticks: the docs check reads it bare as
-a slot left open.
+be seen to do, with a line for each lesson of the kind's decision,
+or finding of its sketch, that no check holds and that falls to
+this module. Leave the other sections as the template has them:
+each says what its design will write there. Where the owner's words
+hold `TODO`, `TBD`, `FIXME` or `XXX`, that word goes in backticks:
+the docs check reads it bare as a slot left open.
 
 Then, in `docs/NISSE.md`: `sensitive` takes the `files` of each
 module that handles sign-in, payments, stored personal data or
