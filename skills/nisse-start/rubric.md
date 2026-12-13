@@ -126,8 +126,10 @@ phase, as a rule.
 
 Tell the owner in a few lines: the modules by phase, and which of
 the first phase's are ready to build; each line of the rubric that
-does not pass, and why; and the settings on GitHub still to do. A
-run begins when the owner says "assign a nisse", in a new
-conversation with the project, which costs less than this one. It
-offers the models and the effort the designs ran with, and may do
-every kind of slice. Nothing more is done here.
+does not pass, and why; the settings on GitHub still to do; and
+that any checks by hand on the design, such as showing it to a
+coder, are best made now, before anything is built. A run begins
+when the owner says "assign a nisse", in a new conversation with
+the project, which costs less than this one. It offers the models
+and the effort the designs ran with, and may do every kind of slice.
+Nothing more is done here.

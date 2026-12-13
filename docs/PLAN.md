@@ -9,12 +9,11 @@ keeper's skill is on the owner's account. Phase 3 closed on 11
 December 2026: antikron was adopted and a run built `power` there,
 as its trial in `trials/phase-3.md` records.
 
-**The one next step:** Phase 4, its seventh step: `start` 4, the
-kind of thing a project is, asked and researched (D44). Then `start`
-5, the rough sketch (D45), and then `trials` 6, the Phase 4 trial,
-for which the skills go up to the owner's account again. When the
-slice has landed, replace this line with the next slice in the order
-given in §7.
+**The one next step:** Phase 4, its eighth step: `start` 5, the
+rough sketch the owner tries before the plan is agreed (D45). Then
+`trials` 6, the Phase 4 trial, for which the skills go up to the
+owner's account again. When the slice has landed, replace this line
+with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

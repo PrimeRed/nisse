@@ -50,8 +50,9 @@ DOC = REPO / "docs" / "modules" / "start.md"
 # What the owner says to open the skill.
 PHRASES = ("start a project", "set up a new project", "plan this idea",
            "turn this plan into a project")
-# The steps of the module doc, each with the slice that builds it.
-STEPS = {"Interview": 1, "The shelf": 1, "Research": 1, "Architecture": 1,
+# The steps of the module doc, each with the last slice that built it.
+# Slice 4 added the kind of thing it is to the interview and research.
+STEPS = {"Interview": 4, "The shelf": 1, "Research": 4, "Architecture": 1,
          "Modules": 1, "Checks": 2, "The kit": 2,
          "The first phase's designs": 3, "The rubric": 3}
 # The same steps, as the module doc names them.
@@ -61,7 +62,7 @@ DOC_STEPS = ["Interview", "The owner's material goes on the shelf, whole",
 # What the interview asks: the topics of the module doc's first step.
 TOPICS = ["What it is", "Who it is for", "What done looks like",
           "What matters most", "The constraints", "Whether the owner codes",
-          "The stack", "The name"]
+          "What kind of thing it is", "The stack", "The name"]
 # The commands that are a run's alone. The designs' run, which start
 # keeps, is opened with the first, and a question its designs leave
 # open is answered with the second.
@@ -301,26 +302,107 @@ class Interview(unittest.TestCase):
                       "file's title", "pointed to whole"):
             self.assertIn(words, shelf)
 
-    def test_research_comes_after_the_constraints_and_before_the_stack(
+    def answers(self, topic):
+        return dict(zip(keeper.rows(self.text, "Topic"),
+                        keeper.cells(self.text, "Topic", 2)))[topic]
+
+    def test_research_comes_before_the_kind_and_again_before_the_stack(
             self):
-        rounds = flat(self.text).split("Ask in this order, in three "
+        rounds = flat(self.text).split("Ask in this order, in four "
                                        "rounds: ")[1].split(".")[0]
         self.assertEqual(rounds, "the first four topics; then the "
                          "constraints and whether the owner codes; then, "
-                         "after research where it is needed, the stack and "
-                         "the name")
+                         "after research into the kinds, what kind of thing "
+                         "it is; then, after research where it is needed, "
+                         "the stack and the name")
         self.assertEqual(TOPICS[:4] + ["The constraints",
                                        "Whether the owner codes",
+                                       "What kind of thing it is",
                                        "The stack", "The name"], TOPICS)
         research = flat(part(self.text, "Research"))
-        self.assertIn("research before the stack is asked, once the "
-                      "constraints are known", research)
-        self.assertIn("A subagent", research)
-        stack = dict(zip(keeper.rows(self.text, "Topic"),
-                         keeper.cells(self.text, "Topic", 2)))["The stack"]
-        self.assertIn("or else the one you know fits the constraints",
-                      stack)
+        heads = re.findall(r"^### (.+)$", part(self.text, "Research"), re.M)
+        self.assertEqual(heads, ["Into the kinds", "Shaping it with the "
+                                 "owner", "Into the stack"])
+        self.assertIn("Into the kinds Always, once the constraints are "
+                      "known", research)
+        self.assertIn("Into the stack Where the stack or the domain is "
+                      "unfamiliar, or the material names no stack, once "
+                      "the kind is known", research)
+        self.assertIn("Subagents do it, with the `Agent` tool", research)
+        self.assertIn("reads the sources, not only what a search says of "
+                      "them", research)
+        stack = self.answers("The stack")
+        self.assertIn("or else the one you know fits the kind and the "
+                      "constraints", stack)
         self.assertIn('"You choose", which takes the first', stack)
+
+    def test_several_kinds_are_looked_at_in_depth_one_less_obvious(self):
+        kinds = flat(self.text.split("\n### Into the kinds\n")[1].split(
+            "\n### ")[0])
+        self.assertIn("Choose three to five that the project could be",
+                      kinds)
+        self.assertIn("at least one less obvious idea, one a person would "
+                      "not name first", kinds)
+        self.assertIn("One subagent looks at each, in depth", kinds)
+        # What each gives back: D44's usual parts, real examples and
+        # what those who built one learned the hard way.
+        for words in ("its usual parts;", "real things of that kind",
+                      "learned the hard way;", "to build and to run",
+                      "how well it fits what the owner has said"):
+            self.assertIn(words, kinds)
+        self.assertIn("The less obvious idea is among them where it holds "
+                      "up against the others", kinds)
+        self.assertIn("Where none fits well, say so and why, and shape it "
+                      "with the owner instead of asking", kinds)
+
+    def test_the_kind_is_one_question_with_its_trade_offs(self):
+        kind = self.answers("What kind of thing it is")
+        # Two or three kinds and the shaping: four answers at most, as
+        # every tap question has.
+        self.assertIn("two or three kinds that research found to fit, "
+                      "each with its trade-off in a line, the closest "
+                      "first with its reason", kind)
+        self.assertIn('"Shape it with me"', kind)
+        self.assertIn("Shape it with me", part(self.text, "Research"))
+        # It is asked even where the material names one, and its
+        # decision keeps where research looked.
+        said = flat(part(self.text, "The interview"))
+        self.assertIn("**The kind** is asked even where the material "
+                      "names one", said)
+        self.assertIn("the kinds weighed beside it, and the sources "
+                      "research read", said)
+        written = dict(zip(keeper.rows(self.text, "Topic"),
+                           keeper.cells(self.text, "Topic", 3)))
+        self.assertIn("a decision in `docs/PLAN.md`",
+                      written["What kind of thing it is"])
+
+    def test_the_shape_is_worked_out_with_the_owner_where_none_fits(self):
+        shaping = flat(self.text.split("\n### Shaping it with the owner\n")[
+            1].split("\n### ")[0])
+        self.assertIn('Where no kind fits well, or the owner taps "Shape it '
+                      'with me" or answers in their own words', shaping)
+        self.assertIn("over a few rounds, each one message and one tap "
+                      "question", shaping)
+        # Mixing kinds, or building on the owner's words.
+        self.assertIn("It may mix kinds", shaping)
+        self.assertIn("build on the owner's words", shaping)
+        self.assertIn('"Is this the shape?"', shaping)
+        self.assertIn("the next round builds on them", shaping)
+        self.assertIn("A kind brought in that research has not looked at "
+                      "is looked at", shaping)
+        self.assertIn('After the third round, ask "Go on shaping?"',
+                      shaping)
+        self.assertIn("The shape the owner says yes to is the kind's "
+                      "answer", shaping)
+
+    def test_the_architecture_begins_from_what_research_found(self):
+        architecture = flat(part(text(STRUCTURE), "The architecture"))
+        self.assertIn("They begin from the usual parts of the kind of "
+                      "thing it is, or of each kind its shape mixes",
+                      architecture)
+        self.assertIn("each lesson this project must heed becomes a "
+                      "decision, a line of what the build refuses, or a "
+                      "draft acceptance line", architecture)
 
     def test_anything_long_comes_as_a_file(self):
         gives = flat(part(self.text, "What the owner gives"))
@@ -582,6 +664,14 @@ class Rubric(unittest.TestCase):
         self.assertIn("before the designs' run", flat(asked))
         self.assertIn('Ask "Go on without the rule?", with "Go on" '
                       '(recommended', flat(asked))
+
+    def test_the_end_says_checks_by_hand_are_best_made_now(self):
+        end = flat(part(self.text, "At the end"))
+        self.assertIn("any checks by hand on the design, such as showing "
+                      "it to a coder, are best made now, before anything "
+                      "is built", end)
+        self.assertIn("checks by hand on the design are best made now",
+                      flat(text(DOC)))
 
     def test_a_faulty_design_is_looked_over_by_the_owners_word(self):
         second = flat(part(self.text, "The second pass"))

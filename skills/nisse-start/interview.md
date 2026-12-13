@@ -2,7 +2,8 @@
 
 Steps 1 to 3. In practice they interleave: what the owner gives goes
 on the shelf as soon as it is given, the interview drafts its
-answers from it, and research comes before the stack is asked.
+answers from it, and research comes before the kind of thing it is
+is asked, and again before the stack.
 
 ## What the owner gives
 
@@ -55,9 +56,10 @@ reason. "Other" lets the owner answer in their own words. A topic
 the material settles plainly is not asked: it is shown in the
 summary below.
 
-Ask in this order, in three rounds: the first four topics; then
-the constraints and whether the owner codes; then, after research
-where it is needed, the stack and the name.
+Ask in this order, in four rounds: the first four topics; then the
+constraints and whether the owner codes; then, after research into
+the kinds, what kind of thing it is; then, after research where it
+is needed, the stack and the name.
 
 | Topic | Ask | Answers to offer | Written to |
 |---|---|---|---|
@@ -67,13 +69,19 @@ where it is needed, the stack and the name.
 | What matters most | "What matters most?" | drafted from the material: that it is quick to use, cheap to run, private, ready by a date | a decision in `docs/PLAN.md` |
 | The constraints | "What must it keep to?" | drafted: where it runs, what it may cost, an account it must use | decisions, and rules where a check can hold them |
 | Whether the owner codes | "Do you read code?" | no; a little; yes | "Who decides" in `CLAUDE.md` |
-| The stack | "What should it be built with?" | the one that fits best, with its reason: research's, the material's, or else the one you know fits the constraints; one other; "You choose", which takes the first | a decision in `docs/PLAN.md` |
+| What kind of thing it is | "What kind of thing should it be?" | two or three kinds that research found to fit, each with its trade-off in a line, the closest first with its reason; and "Shape it with me", which works it out together, as below | a decision in `docs/PLAN.md`, and where the components of `docs/ARCHITECTURE.md` begin |
+| The stack | "What should it be built with?" | the one that fits best, with its reason: research's, the material's, or else the one you know fits the kind and the constraints; one other; "You choose", which takes the first | a decision in `docs/PLAN.md` |
 | The name | "What name should its nisse carry?" | three folklore names that fit its work, each with a line on who it is in the stories, and the project's own plain name | `name` in `docs/NISSE.md` |
 
 - **The name** is a word or two, with no colon. No two of the
   owner's projects share one: `list_sessions` shows the names in
   use, as `<Name>-keeper` and `<Name>-start`. The owner can change
   it at any run's settings.
+- **The kind** is asked even where the material names one: that
+  kind is among those research looks at, and is offered first where
+  it fits best. Its decision gives as its reason the trade-off, the
+  kinds weighed beside it, and the sources research read. A shape
+  that mixes kinds names each of them.
 - **The decisions** each go once into the table of `docs/PLAN.md`,
   numbered from D1, with the reason and the day. Other docs point to
   them by their tags.
@@ -84,13 +92,65 @@ written, and a tap question: "Is this right?", with "Yes, go on"
 
 ## Research
 
-Where the stack or the domain is unfamiliar, or the material names
-no stack, research before the stack is asked, once the constraints
-are known. Shallow research is the commonest cause of a bad plan.
+Shallow research is the commonest cause of a bad plan. Subagents do
+it, with the `Agent` tool, each told what the owner has said so far,
+and each gives back a short summary with the source of each finding.
+A subagent reads the sources, not only what a search says of them.
+The summaries are not kept as files: what they found becomes the
+reasons of the decisions, and the architecture takes the rest, as
+[`structure.md`](structure.md) says.
 
-A subagent does it and gives back a summary of about 40 lines at
-most: the choices that fit the constraints, what each costs to build
-and to run, what people who built such things learned the hard way,
-and the source of each. It reads the sources, not only what a search
-says of them. Its findings become the reasons of the decisions at
-the architecture; the summary is not kept as a file.
+### Into the kinds
+
+Always, once the constraints are known. A kind is such as a website,
+a phone app, a tool a person runs on a computer, or a job that runs
+on its own. Choose three to five that the project could be: those
+the material and the answers point to, and at least one less obvious
+idea, one a person would not name first, such as a chat in an app
+the owner uses already, an email each morning, or a shared sheet
+with a form. One subagent looks at each, in depth, and gives back
+about 20 lines at most:
+
+- the kind in a line, and where it runs;
+- its usual parts;
+- two or three real things of that kind, near to this one;
+- what those who built one learned the hard way;
+- what it costs to build and to run, in money and in upkeep;
+- how well it fits what the owner has said, and why.
+
+Then one message: each kind looked at, in two lines, with a real
+example and the hardest lesson. Then the question of the kind, with
+the two or three that fit best. The less obvious idea is among them
+where it holds up against the others. Where none fits well, say so
+and why, and shape it with the owner instead of asking.
+
+### Shaping it with the owner
+
+Where no kind fits well, or the owner taps "Shape it with me" or
+answers in their own words, the shape is worked out together over a
+few rounds, each one message and one tap question.
+
+- The message holds the shape so far in three or four lines: what a
+  person does with it, where it runs, and its main parts. It may mix
+  kinds, as a website that also sends a weekly email, or build on
+  the owner's words, kept as near to them as it can be.
+- The question, "Is this the shape?", offers "Yes, this is it"
+  (recommended, with its reason) and one or two variants, each in a
+  line with its trade-off: a kind mixed in, a part added or taken
+  away, or the owner's words taken further. "Other" takes the
+  owner's words again, and the next round builds on them.
+- A kind brought in that research has not looked at is looked at,
+  as above, before it is offered.
+- After the third round, ask "Go on shaping?", with "Take this
+  shape" (recommended: the architecture is shown to the owner next,
+  and can still change it) and "Keep going".
+
+The shape the owner says yes to is the kind's answer.
+
+### Into the stack
+
+Where the stack or the domain is unfamiliar, or the material names
+no stack, once the kind is known. One subagent gives back about 40
+lines at most: the choices that fit the kind and the constraints,
+what each costs to build and to run, what people who built such
+things learned the hard way, and the source of each.

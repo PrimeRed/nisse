@@ -1,6 +1,6 @@
 ---
 name: nisse-start
-description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, keeps the owner's material whole on the shelf, writes the plan, the architecture and a stub for every module, then the checks, CI and the kit, lands them, and has helpers design the first phase. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
+description: Sets a new project up for the nisse, from an idea or a rough plan, so that a keeper can build it unattended. For the owner's own conversation, when the owner says "start a project", "set up a new project", "plan this idea" or "turn this plan into a project". It interviews the owner with tap questions, researches the kinds of thing it could be, keeps the owner's material whole on the shelf, writes the plan, the architecture and a stub for every module, then the checks, CI and the kit, lands them, and has helpers design the first phase. Never for a helper of the nisse, never for a keeper, and never for a conversation that works on a nisse/ branch.
 ---
 
 # nisse-start: a new project, ready to be built
@@ -33,9 +33,9 @@ line, and that the skill `nisse-adapt` brings what exists into line.
 
 | Step | What | Where |
 |---|---|---|
-| Interview | what it is, who it is for, what done looks like, what matters most, the constraints, the stack, whether the owner codes, and its nisse's name | [`interview.md`](interview.md) |
+| Interview | what it is, who it is for, what done looks like, what matters most, the constraints, whether the owner codes, what kind of thing it is, the stack, and its nisse's name | [`interview.md`](interview.md) |
 | The shelf | everything the owner gave, kept whole in `docs/sources/` | [`interview.md`](interview.md) |
-| Research | where the stack or the domain is unfamiliar | [`interview.md`](interview.md) |
+| Research | always into the kinds of thing it could be, with the shape worked out with the owner where none fits; into the stack where it or the domain is unfamiliar | [`interview.md`](interview.md) |
 | Architecture | the components, the contract every module meets, what the build refuses, the phases and the decisions | [`structure.md`](structure.md) |
 | Modules | the list, and a stub for each | [`structure.md`](structure.md) |
 | Checks | the commands in `CLAUDE.md`, CI, and the two scans | [`checks.md`](checks.md) |
