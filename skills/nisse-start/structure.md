@@ -35,12 +35,12 @@ each shown whole in one message, before a stub is written.
 - **The components:** the parts and how they talk, as a table or a
   small diagram. A part has a job of its own, and data crosses a
   boundary to reach it. They begin from the usual parts of the kind
-  of thing it is, or of each kind its shape mixes, as research found
-  them.
-- **What others learned the hard way,** as research found it for
-  that kind: each lesson this project must heed becomes a decision,
-  a line of what the build refuses, or a draft acceptance line of
-  the module it touches.
+  of thing it is, or of each kind its shape mixes, which the
+  interview wrote there.
+- **What others learned the hard way,** the lessons in the kind's
+  decision: each that a check can hold becomes a line of what the
+  build refuses, naming that decision. The rest wait for the stubs,
+  below.
 - **The contract every module meets,** whatever it does: where its
   code and its tests live, so that its `files` are a glob or two;
   what its done-check is, its own tests run alone; how it reports a
@@ -131,10 +131,12 @@ The body is the template's. Write its heading,
 `# <module>: <what it is, in a few words>`; its Purpose, in the
 owner's words where they gave them, with what it does not do; and
 two to four draft lines of Acceptance, each something the module can
-be seen to do. Leave the other sections as the template has them:
-each says what its design will write there. Where the owner's words
-hold `TODO`, `TBD`, `FIXME` or `XXX`, that word goes in backticks:
-the docs check reads it bare as a slot left open.
+be seen to do, with a line for each lesson of the kind's decision
+that no check holds and that falls to this module. Leave the other
+sections as the template has them: each says what its design will
+write there. Where the owner's words hold `TODO`, `TBD`, `FIXME` or
+`XXX`, that word goes in backticks: the docs check reads it bare as
+a slot left open.
 
 Then, in `docs/NISSE.md`: `sensitive` takes the `files` of each
 module that handles sign-in, payments, stored personal data or

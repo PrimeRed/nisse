@@ -2,8 +2,8 @@
 
 Steps 1 to 3. In practice they interleave: what the owner gives goes
 on the shelf as soon as it is given, the interview drafts its
-answers from it, and research comes before the kind of thing it is
-is asked, and again before the stack.
+answers from it, and research comes before the question of the
+kind, and again before the stack where it is needed.
 
 ## What the owner gives
 
@@ -67,7 +67,7 @@ is needed, the stack and the name.
 | Who it is for | "Who will use it?" | drafted: the owner alone; people the owner knows; anyone who finds it | the same paragraphs |
 | What done looks like | "What should the first version let you do?" | the smallest whole thing a person could try, drafted, and a larger one | the phases, and the first phase's walkthrough |
 | What matters most | "What matters most?" | drafted from the material: that it is quick to use, cheap to run, private, ready by a date | a decision in `docs/PLAN.md` |
-| The constraints | "What must it keep to?" | drafted: where it runs, what it may cost, an account it must use | decisions, and rules where a check can hold them |
+| The constraints | "What must it keep to?" | drafted: what it may cost, an account it must use, where its data may be kept; a device it must run on only where the material names one, since where it runs is the kind's to settle | decisions, and rules where a check can hold them |
 | Whether the owner codes | "Do you read code?" | no; a little; yes | "Who decides" in `CLAUDE.md` |
 | What kind of thing it is | "What kind of thing should it be?" | two or three kinds that research found to fit, each with its trade-off in a line, the closest first with its reason; and "Shape it with me", which works it out together, as below | a decision in `docs/PLAN.md`, and where the components of `docs/ARCHITECTURE.md` begin |
 | The stack | "What should it be built with?" | the one that fits best, with its reason: research's, the material's, or else the one you know fits the kind and the constraints; one other; "You choose", which takes the first | a decision in `docs/PLAN.md` |
@@ -78,10 +78,16 @@ is needed, the stack and the name.
   use, as `<Name>-keeper` and `<Name>-start`. The owner can change
   it at any run's settings.
 - **The kind** is asked even where the material names one: that
-  kind is among those research looks at, and is offered first where
-  it fits best. Its decision gives as its reason the trade-off, the
-  kinds weighed beside it, and the sources research read. A shape
-  that mixes kinds names each of them.
+  kind is among those research looks at and those offered, first
+  where it fits best, and otherwise with its trade-off beside the
+  ones that fit better. A stack the material names for another kind
+  is then asked, not taken.
+- **The kind's decision** gives as its reason the trade-off, the
+  kinds weighed beside it, the lessons the project must heed, and
+  the sources research read. A shape that mixes kinds names each of
+  them. Its usual parts are written at once as the first lines of
+  the components in `docs/ARCHITECTURE.md`, so that nothing step 4
+  needs is held only here.
 - **The decisions** each go once into the table of `docs/PLAN.md`,
   numbered from D1, with the reason and the day. Other docs point to
   them by their tags.
@@ -131,7 +137,9 @@ answers in their own words, the shape is worked out together over a
 few rounds, each one message and one tap question.
 
 - The message holds the shape so far in three or four lines: what a
-  person does with it, where it runs, and its main parts. It may mix
+  person does with it, where it runs, and its main parts. The first
+  round begins from the owner's words where they gave some, and
+  otherwise from the kind research found closest. It may mix
   kinds, as a website that also sends a weekly email, or build on
   the owner's words, kept as near to them as it can be.
 - The question, "Is this the shape?", offers "Yes, this is it"
@@ -141,16 +149,18 @@ few rounds, each one message and one tap question.
   owner's words again, and the next round builds on them.
 - A kind brought in that research has not looked at is looked at,
   as above, before it is offered.
-- After the third round, ask "Go on shaping?", with "Take this
-  shape" (recommended: the architecture is shown to the owner next,
-  and can still change it) and "Keep going".
+- Where the third round ends with no yes, show the shape as the
+  owner's last answer leaves it and ask "Go on shaping?", with
+  "Take this shape" (recommended: the architecture is shown to the
+  owner next, and can still change it) and "Keep going". At "Keep
+  going", ask it again after each round.
 
-The shape the owner says yes to is the kind's answer.
+The shape the owner says yes to, or takes, is the kind's answer.
 
 ### Into the stack
 
 Where the stack or the domain is unfamiliar, or the material names
-no stack, once the kind is known. One subagent gives back about 40
-lines at most: the choices that fit the kind and the constraints,
-what each costs to build and to run, what people who built such
-things learned the hard way, and the source of each.
+no stack for the kind chosen, once the kind is known. One subagent
+gives back about 40 lines at most: the choices that fit the kind and
+the constraints, what each costs to build and to run, what people
+who built such things learned the hard way, and the source of each.

@@ -167,6 +167,22 @@ class Skill(unittest.TestCase):
                 name, = re.findall(r"\]\(([a-z]+\.md)\)", where[step])
                 self.assertIn(FOLDER / name, FILES)
 
+    def test_its_interview_and_research_rows_are_the_interviews(self):
+        where = dict(zip(keeper.rows(self.body, "Step"),
+                         keeper.cells(self.body, "Step", 1)))
+        asked, at = where["Interview"].lower(), -1
+        for topic in TOPICS:
+            with self.subTest(topic):
+                words = {"The name": "name"}.get(topic, topic.lower())
+                found = asked.find(words, at + 1)
+                self.assertGreater(found, at)
+                at = found
+        self.assertIn("always into the kinds of thing it could be, with "
+                      "the shape worked out with the owner where none fits",
+                      where["Research"])
+        self.assertIn("researches the kinds of thing it could be",
+                      self.fields["description"])
+
     def test_its_steps_are_the_module_docs_in_their_order(self):
         steps = re.findall(r"^\d\. \*\*(.+?)[.*]", part(text(DOC),
                            "2. Behaviour"), re.M)
@@ -326,8 +342,8 @@ class Interview(unittest.TestCase):
         self.assertIn("Into the kinds Always, once the constraints are "
                       "known", research)
         self.assertIn("Into the stack Where the stack or the domain is "
-                      "unfamiliar, or the material names no stack, once "
-                      "the kind is known", research)
+                      "unfamiliar, or the material names no stack for the "
+                      "kind chosen, once the kind is known", research)
         self.assertIn("Subagents do it, with the `Agent` tool", research)
         self.assertIn("reads the sources, not only what a search says of "
                       "them", research)
@@ -352,6 +368,9 @@ class Interview(unittest.TestCase):
             self.assertIn(words, kinds)
         self.assertIn("The less obvious idea is among them where it holds "
                       "up against the others", kinds)
+        # The owner sees what research found before choosing.
+        self.assertIn("Then one message: each kind looked at, in two lines, "
+                      "with a real example and the hardest lesson", kinds)
         self.assertIn("Where none fits well, say so and why, and shape it "
                       "with the owner instead of asking", kinds)
 
@@ -368,9 +387,27 @@ class Interview(unittest.TestCase):
         # decision keeps where research looked.
         said = flat(part(self.text, "The interview"))
         self.assertIn("**The kind** is asked even where the material "
-                      "names one", said)
-        self.assertIn("the kinds weighed beside it, and the sources "
-                      "research read", said)
+                      "names one: that kind is among those research looks "
+                      "at and those offered, first where it fits best, and "
+                      "otherwise with its trade-off", said)
+        self.assertIn("A stack the material names for another kind is then "
+                      "asked, not taken", said)
+        # What step 4 needs is written as the kind is answered, since the
+        # summaries are not kept.
+        self.assertIn("the kinds weighed beside it, the lessons the project "
+                      "must heed, and the sources research read", said)
+        self.assertIn("A shape that mixes kinds names each of them", said)
+        self.assertIn("Its usual parts are written at once as the first "
+                      "lines of the components in `docs/ARCHITECTURE.md`",
+                      said)
+        self.assertIn("The summaries are not kept as files",
+                      flat(part(self.text, "Research")))
+        # Where it runs is the kind's: a tap among the constraints could
+        # settle it before research.
+        constraints = self.answers("The constraints")
+        self.assertNotIn("where it runs,", constraints)
+        self.assertIn("since where it runs is the kind's to settle",
+                      constraints)
         written = dict(zip(keeper.rows(self.text, "Topic"),
                            keeper.cells(self.text, "Topic", 3)))
         self.assertIn("a decision in `docs/PLAN.md`",
@@ -386,23 +423,34 @@ class Interview(unittest.TestCase):
         # Mixing kinds, or building on the owner's words.
         self.assertIn("It may mix kinds", shaping)
         self.assertIn("build on the owner's words", shaping)
-        self.assertIn('"Is this the shape?"', shaping)
+        self.assertIn("The first round begins from the owner's words where "
+                      "they gave some, and otherwise from the kind research "
+                      "found closest", shaping)
+        self.assertIn('"Is this the shape?", offers "Yes, this is it" '
+                      '(recommended, with its reason)', shaping)
         self.assertIn("the next round builds on them", shaping)
         self.assertIn("A kind brought in that research has not looked at "
                       "is looked at", shaping)
-        self.assertIn('After the third round, ask "Go on shaping?"',
+        self.assertIn("Where the third round ends with no yes, show the "
+                      "shape as the owner's last answer leaves it and ask "
+                      '"Go on shaping?", with "Take this shape" '
+                      "(recommended:", shaping)
+        self.assertIn('At "Keep going", ask it again after each round',
                       shaping)
-        self.assertIn("The shape the owner says yes to is the kind's "
-                      "answer", shaping)
+        self.assertIn("The shape the owner says yes to, or takes, is the "
+                      "kind's answer", shaping)
 
     def test_the_architecture_begins_from_what_research_found(self):
         architecture = flat(part(text(STRUCTURE), "The architecture"))
         self.assertIn("They begin from the usual parts of the kind of "
-                      "thing it is, or of each kind its shape mixes",
-                      architecture)
-        self.assertIn("each lesson this project must heed becomes a "
-                      "decision, a line of what the build refuses, or a "
-                      "draft acceptance line", architecture)
+                      "thing it is, or of each kind its shape mixes, which "
+                      "the interview wrote there", architecture)
+        self.assertIn("the lessons in the kind's decision: each that a "
+                      "check can hold becomes a line of what the build "
+                      "refuses, naming that decision", architecture)
+        self.assertIn("with a line for each lesson of the kind's decision "
+                      "that no check holds and that falls to this module",
+                      flat(part(text(STRUCTURE), "A stub for each")))
 
     def test_anything_long_comes_as_a_file(self):
         gives = flat(part(self.text, "What the owner gives"))

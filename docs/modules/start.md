@@ -42,9 +42,9 @@ ends when a run could begin.
 
 1. **Interview.** What it is, who it is for, what kind of thing it
    is (D44), what done looks like, what matters most, the
-   constraints, the stack (or "you choose"), whether the owner codes. And the name its nisse will carry: a
-   folklore name that fits (three are offered) or the project's own
-   plain name (D19).
+   constraints, the stack (or "you choose"), whether the owner
+   codes. And the name its nisse will carry: a folklore name that
+   fits (three are offered) or the project's own plain name (D19).
 2. **The owner's material goes on the shelf, whole** (D18). A rough
    plan, however long, is saved to `docs/sources/` as given and read
    once. Nothing in it is lost if it does not fit a module doc.
@@ -242,7 +242,7 @@ what the steps rest on.
 | Superseded by the next row, with slice 3. (Until its landing is built, start stops at an open pull request that holds its work, and nothing is merged) | A landing is `nisse land --setup`, which comes with the rubric, and a merge by any other road skips the gate. The pull request keeps the owner's answers and is where a later version goes on | Merging the docs by hand; keeping them only on a branch |
 | The structure lands, through `nisse land --setup`, after a first pass of the rubric and before the designs; the rubric is scored again on the whole once they have landed | A helper's branch is cut from main, so the designs need the structure there. Scoring before the landing keeps an unscored structure off main | Designs on the start branch, landed with it; the rubric once, at the end |
 | The kind is asked in a round of its own, after the constraints and before the stack | Research into the kinds needs what the project must keep to, and the stack is chosen for the kind (D44) | The kind in the first round, with what it is |
-| The kind is asked even where the owner's material names one: that kind is looked at and offered beside the others | The owner asked for kinds a person would not name first, and a kind named in passing may not be the one that fits best (D44) | Taking the kind named, as the material settles other topics |
+| The kind is asked even where the owner's material names one: that kind is looked at and always offered beside the others | The owner asked for kinds a person would not name first, and a kind named in passing may not be the one that fits best (D44) | Taking the kind named, as the material settles other topics |
 | Two or three kinds are offered, with "Shape it with me" beside them | A tap question holds four answers, and the shaping is then one tap away. "Other" still takes the owner's words, and the shaping builds on them | Four kinds, with the shaping reached through "Other" alone |
 | The designs are a run that the start conversation keeps with the keeper's own skill. It may only design, and leaves alone every module past the phases the owner chose | One mechanism: the keeper's wake, close and questions as they are, and nothing new in the kit | A loop of its own in the start skill; a toolkit command for a design run |
 | The models and the effort of the designs' run are asked, and its other settings are the keeper's recommended ones, so the first run shows them as last time; that run gives back "may do" and "leave alone" their recommended answers | A run assigned straight after start begins building with no further setup (acceptance 5) | Asking the first run's settings afresh |
@@ -289,12 +289,14 @@ design had left open:
 - Three to five kinds are looked at, each by a subagent of its own
   that gives back about 20 lines with its sources. The shaping shows
   the shape so far and asks "Is this the shape?" with one or two
-  variants beside it; after three rounds the owner is asked whether
-  to go on. The summaries are not kept, so the kind's decision names
-  the kinds weighed and the sources. The architecture begins from
-  the kind's usual parts, and each lesson the project must heed
-  becomes a decision, a line of what the build refuses, or an
-  acceptance line.
+  variants beside it; after three rounds with no yes the owner is
+  asked whether to go on. The summaries are not kept, so what step 4
+  needs is written as the kind is answered: its usual parts as the
+  first lines of the components, and the kinds weighed, the lessons
+  and the sources in its decision. A lesson a check can hold becomes
+  a line of what the build refuses, and the rest acceptance lines
+  of the stubs. "Where it runs" left the constraints' drafts, since
+  one tap there could settle the kind before research.
 - Steps 4 and 5 fill every slot of the templates but those the
   checks fill, and the docs check fails while any is left. A stub
   opens with a design slice, and owns neither its doc nor what the
@@ -312,8 +314,7 @@ design had left open:
   full check, but a push to main never does, and a product built
   from `docs/` has no quick path.
 - The end tells the owner that checks by hand on the design are
-  best made now (D47), which came after slice 3 and with no slice
-  of its own, so slice 4 brought it.
+  best made now (D47).
 - The rubric's first pass is scored on the branch, its second on
   main once the designs' answers have landed. "Automatically delete
   head branches" and a rule on main are asked and read back before
@@ -356,5 +357,5 @@ Left for others:
   need from a session, what the research into the kinds costs, and
   every acceptance line above, are the Phase 4 trial's to prove.
 
-Sized M, M, M and M: about 370, 230, 300 and 110 lines of skill,
-and 590, 380, 310 and 120 of tests.
+Sized M, M, M and M: about 370, 230, 300 and 140 lines of skill,
+and 590, 380, 310 and 170 of tests.
