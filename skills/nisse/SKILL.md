@@ -111,6 +111,7 @@ same three steps.
    | there is none: no helper was started in this run | `none` |
    | `rate_limit_info.status` is given and does not begin `allowed`, and `status_bucket` does not end in `WORKING`: a usage limit cut it off | `limit` |
    | `status_bucket` ends in `WORKING` | `working` |
+   | `status_bucket` ends in `COMPLETED` or `REVIEW_READY`, and its session was created under ten minutes ago: it may not have begun its first turn (F24) | `working` |
    | `status_bucket` ends in `COMPLETED` or `REVIEW_READY` | `idle` |
    | `status_bucket` ends in `BLOCKED` | `stuck` |
    | `status_bucket` ends in `FAILED` | `failed` |

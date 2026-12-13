@@ -193,7 +193,22 @@ class Skill(unittest.TestCase):
     def test_every_state_of_a_helper_it_gives_is_one_next_takes(self):
         given = [cell.strip("`") for cell in
                  cells(self.body, "Its session", 1)]
-        self.assertEqual(sorted(given), sorted(decide.HELPERS))
+        self.assertEqual(set(given), set(decide.HELPERS))
+
+    def test_a_helper_not_yet_begun_is_not_taken_for_one_stopped(self):
+        # F24: a session just created reads as idle until its first
+        # turn. Read as stopped, it would be given a second helper.
+        rows = list(zip(cells(self.body, "Its session", 0),
+                        [cell.strip("`") for cell in
+                         cells(self.body, "Its session", 1)]))
+        young = [n for n, (seen, state) in enumerate(rows)
+                 if "created under ten minutes ago" in seen]
+        self.assertEqual(len(young), 1)
+        seen, state = rows[young[0]]
+        self.assertEqual(state, "working")
+        self.assertIn("`REVIEW_READY`", seen)
+        idle = [n for n, (_, state) in enumerate(rows) if state == "idle"]
+        self.assertLess(young[0], idle[0])
 
     def test_it_reads_every_state_a_session_can_be_in(self):
         # The five the platform gives a session seen from outside (F13).

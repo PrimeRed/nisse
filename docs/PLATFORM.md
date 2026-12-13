@@ -40,6 +40,7 @@ When a spike is run, its yes or no is recorded here with the date.
 | F21 | A helper's first request is about 83 k tokens before it has read anything of the project's: the platform's instructions, the tool list, the account's skills and the owner's connectors. A session with no connectors started at about 41 k. In the first run, on 9 Dec 2026, three helpers of four began at about 51 k and held about 87 k by their second request, once the session tools' descriptions had arrived. A helper has every connector the owner's account has, and its starter cannot give or withhold one | observed 8 Dec 2026 | none |
 | F22 | A session can ask for a notification to the owner's phone, and the tool answers that it was requested. None arrived when it was tried with the owner in the app, where the tool's own description says it holds back. One arrived on 9 Dec 2026: the keeper, which was the owner's own conversation, asked for it some minutes after the first run closed, with the owner away from the conversation. The tool is `PushNotification`: one line of under 200 characters, sent as `proactive`. By its own description, read 9 Dec 2026, it is skipped when the owner is at the conversation, and says so | tried 8 Dec 2026; seen to arrive 9 Dec 2026 | S16 |
 | F23 | A tap question may be shown on the owner's phone without the message sent before it. The tool's own description, read 13 Dec 2026, says the owner may see only the question while it is open. In the Phase 4 trial a start conversation asked three times whether a summary or a plan was right, pointing each time to a message "above" that it never sent, and the owner tapped yes each time. Whether an answer's preview shows on the phone is not known: the owner could not say | documented; observed 13 Dec 2026 | none |
+| F24 | A session just created reads from outside as idle until its first turn begins. On 13 Dec 2026 a helper read ten seconds after `create_session` as `SESSION_STATUS_IDLE`, in the bucket `REVIEW_READY`, and seven seconds later as running, in `WORKING`. Its `updated_at` stayed at its creation while it worked, so it does not tell the two apart | observed 13 Dec 2026 | none |
 
 ## What these facts decided
 
@@ -81,6 +82,9 @@ When a spike is run, its yes or no is recorded here with the date.
 - **F23** is why a question to the owner stands on its own: it
   carries what it asks the owner to agree, and "I can't see it" is
   among its answers.
+- **F24** is why the keeper reads a helper that looks idle, and was
+  created under ten minutes ago, as at work: read as stopped, it
+  would be given a second helper on the same slice.
 
 ## Spike results
 
