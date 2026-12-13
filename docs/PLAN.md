@@ -14,9 +14,9 @@ Phase 4 trial, which proves every acceptance line of `start`, the
 kind and the sketch among them. The idea and rough-plan fixtures
 are in `fixtures/`. The owner uploaded the three skills again, and
 on 13 December 2026 they matched this repository byte for byte,
-archives included. The owner made `PrimeRed/nisse-idea`, still
-empty, and `PrimeRed/nisse-plan`, whose first commit is the rough
-plan as `plan.md`. Next the owner opens a conversation on each and
+archives included. The owner made `PrimeRed/nisse-idea` and
+`PrimeRed/nisse-plan`, and at the owner's word each has a README,
+and `nisse-plan` the rough plan as `plan.md`. Next the owner opens a conversation on each and
 says "plan this idea" with the idea's three sentences, or "turn this
 plan into a project", and a run is assigned straight after each;
 last, a first real small project of the owner's. When the slice has
