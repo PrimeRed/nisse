@@ -31,6 +31,7 @@ SETTINGS = ["name", "setup", "quick_check", "full_check", "screenshot",
             "module_docs"]
 # In KB of 1000 bytes, or in lines. `module` is every module doc, and
 # `must-read` is CLAUDE.md, docs/RULES.md and one module doc together.
+# A module doc's open questions are not counted (see `asked`).
 LIMITS = {"CLAUDE.md": "200 lines", "docs/PLAN.md": "12 KB",
           "docs/ARCHITECTURE.md": "16 KB", "docs/RULES.md": "8 KB",
           "docs/NISSE.md": "4 KB", "module": "24 KB", "must-read": "40 KB"}
@@ -242,6 +243,30 @@ def sections(body):
         elif found:
             found[-1][1].append(line)
     return [(title, "\n".join(lines).strip()) for title, lines in found]
+
+
+def asked(data):
+    """The bytes and the lines of a module doc's open questions, answered
+    or not: from the first `### ` of its Open questions section to the
+    section's end. A cap does not count them, so that `nisse park` can
+    always ask, and `nisse answer` answer, however full the doc is."""
+    text = data.decode("utf-8", "surrogateescape")
+    size = lines = 0
+    inside = counting = False
+    parts = text.split("\n")
+    for at, (line, bare) in enumerate(zip(parts, blank(FENCE, text).split(
+            "\n"))):
+        heading = re.match(r"## (?:\d+\. )?(.+)", bare)
+        if heading:
+            inside, counting = heading.group(1).strip() == "Open questions", \
+                False
+        elif inside and bare.startswith("### "):
+            counting = True
+        ends = at < len(parts) - 1
+        if counting and (line or ends):
+            size += len(line.encode("utf-8", "surrogateescape")) + ends
+            lines += 1
+    return size, lines
 
 
 def numbered(text):
@@ -697,11 +722,18 @@ class Check:
     # Sizes (acceptance 4).
 
     def sizes(self):
-        def size(files, unit):
-            data = [self.data(file) for file in files]
-            if unit == "lines":
-                return sum(len(part.splitlines()) for part in data)
-            return sum(len(part) for part in data)
+        docs = [file for file, _, _ in self.docs.values()]
+
+        def size(files, unit, questions=False):
+            used = 0
+            for file in files:
+                data = self.data(file)
+                whole = len(data.splitlines()) if unit == "lines" \
+                    else len(data)
+                left = asked(data)[unit == "lines"] \
+                    if file in docs and not questions else 0
+                used += whole - left
+            return used
 
         def shown(used, unit):
             if unit == "lines":
@@ -719,8 +751,15 @@ class Check:
                 self.fail(file, f"{what} {shown(used, unit)} of a cap of "
                           f"{label}", "Nothing fails until it is over. "
                           + fix, warning=True)
+            elif files == [file] and size(files, unit, True) > most:
+                self.fail(file, f"{what} {shown(size(files, unit, True), unit)}"
+                          f" with its open questions, over the cap of "
+                          f"{label}", "Nothing fails: a cap does not count "
+                          "open questions, so that one can always be asked "
+                          "and answered. At the module's next slice, write "
+                          "each answered one into Decisions, and condense "
+                          "its Built entries", warning=True)
 
-        docs = [file for file, _, _ in self.docs.values()]
         for file in self.limits:
             if file not in docs + ["module", "must-read"]:
                 if present(self.root / file, Path.is_file):

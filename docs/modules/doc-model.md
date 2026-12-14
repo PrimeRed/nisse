@@ -59,7 +59,10 @@ modules share a concern).
 is reached through a module's Map when the work needs it.
 
 A KB is 1000 bytes. A doc at nine tenths of its cap brings a
-warning, and one over it fails the docs check.
+warning, and one over it fails the docs check. A module doc's open
+questions, answered or not, are not counted toward its cap or the
+must-read's: a question can always be asked and answered, and one
+that takes a doc past its cap brings a warning.
 
 ### The shelf (D18)
 
@@ -258,8 +261,9 @@ report says what is held and by what.
 3. WHEN a module is `built`, every acceptance line SHALL name a check
    that exists or be marked "by hand". Proved by
    `tests.test_docs_check.Built`.
-4. WHEN a doc is over its cap, `nisse check` SHALL fail; at 90% it
-   SHALL warn. Proved by `tests.test_docs_check.Caps`.
+4. WHEN a doc is over its cap, its open questions left out,
+   `nisse check` SHALL fail; at 90% it SHALL warn. Proved by
+   `tests.test_docs_check.Caps`.
 5. WHEN `docs/INDEX.md` differs from what `nisse index` would write,
    `nisse check` SHALL fail. Proved by `tests.test_docs_check.Index`.
 6. WHEN an open question lacks two answers, a recommended answer, a
@@ -292,6 +296,7 @@ Each is proved by unit tests on a copy of the structured fixture.
 | Stubs for all, designs one phase ahead | Seventy designs written before anything is built go stale and cost a week of the owner's answers. One phase ahead keeps designs fresh and still lets a run build without stopping (D15) | Every design up front (the earlier D8); strictly just in time |
 | In-flight state is not written anywhere | A file that says "in progress" is wrong the moment a helper dies | A `doing` slice state |
 | Caps on size, enforced | Size is what every step pays for | Guidance only |
+| A cap does not count a module doc's open questions, from its first question to the section's end | In the Phase 4 trial a look had to park on a question for the owner, its doc was 7 bytes under its cap, and the docs check stopped the parking: the run closed and the question reached the owner only in the run's log. An answer would have met the same wall. The questions are few, and the warning asks the module's next slice to write the answered ones into Decisions (14 December 2026, the owner's choice of a fix in the nisse) | The question in the queue or a file of its own; the parking carrying the slice's condensing, which there would still have been over; a doc over its cap failing only the branch that changed it |
 | The docs check is given the index writer, and holds none | The index says what is now and next, which is the toolkit's to decide. This module depends on nothing | An index writer inside the docs check |
 | When the diff against `origin/main` cannot be read, every file counts as changed | A check that cannot see the diff must not pass in silence. A first setup has no `main` yet, and there every file is new | Failing outright; skipping the rules that need a diff |
 | A state must fit the slices, and the sections | `built` with a slice not landed, or `designed` with a section unwritten, would send `nisse next` the wrong way | Trusting whoever wrote the state |
@@ -356,6 +361,11 @@ Left for others:
   `docs/modules/toolkit.md` to 36 KB. Both are named under `limits`
   in this repository's [`docs/NISSE.md`](../NISSE.md), and its CI
   runs the check.
+
+On 14 December 2026, in the Phase 4 trial, a cap stopped a parking
+(Decisions): open questions are left out of a cap since, with a
+warning where they take a doc past it, and a test of `park` on a
+doc at its cap.
 
 The second slice was sized M and came to about 1,650 lines, half of
 them tests. No other figures: this repository is built by hand,
