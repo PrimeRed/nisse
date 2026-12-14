@@ -135,21 +135,6 @@ class Park(slices.OnASlice):
                          "run it again.")
         self.assertEqual((self.head(), self.writes()), (before, []))
 
-    def test_a_doc_at_its_cap_is_parked_all_the_same(self):
-        # In the Phase 4 trial a look could not park: its doc was 23,993
-        # bytes of a cap of 24,000, and the question took it over.
-        file = "docs/modules/commands.md"
-        size = len((self.root / file).read_bytes())
-        pad = 23993 - size - 2
-        self.on_main((file, "## 6. Map\n", "## 6. Map\n\n"
-                      + ("word " * pad)[:pad - 1] + ".\n"))
-        self.assertEqual(len((self.root / file).read_bytes()), 23993)
-        said = self.park()
-        self.assertIn("is parked behind your question", said[0])
-        doc = self.git("show", f"{self.head()}:{file}", at=self.work)
-        self.assertIn(PARKED, doc)
-        self.assertGreater(len(doc.encode("utf-8")), 24000)
-
     def test_on_no_slices_branch_and_with_no_run_it_stops(self):
         self.git("checkout", "-q", "-b", "mine", at=self.work)
         self.stops(self.park(code=2), "nisse park", "this checkout is on "

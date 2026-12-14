@@ -11,18 +11,18 @@ as its trial in `trials/phase-3.md` records.
 
 **The one next step:** Phase 4, its ninth step: `trials` 6, the
 Phase 4 trial, which proves every acceptance line of `start`, the
-kind and the sketch among them. The fixtures are in `fixtures/`.
-Start planned the idea on `PrimeRed/nisse-idea` on 13 December 2026,
-F23 and F24 were fixed on the way, and two runs built there. The
-second closed on 14 December, when a cap stopped a parking, so a cap
-no longer counts open questions (doc-model). Next the fix goes into
-`nisse-idea`'s kit, and the owner assigns a run there, whose look
-over `deploy` can now ask its question. Start planned the rough plan on
-`PrimeRed/nisse-plan` on 14 December, and its designs' run is going;
-a run is assigned there after it. Last, a first real small project
-of the owner's, once `nisse-start` is uploaded again with this kit.
-When the slice has landed, replace this line with the next slice in
-the order given in §7.
+kind and the sketch among them. The idea and rough-plan fixtures are
+in `fixtures/`. On 13 December 2026 start planned the idea on
+`PrimeRed/nisse-idea`, and its designs' run is going there. It asked
+the owner to agree a summary and a plan that it never sent, so
+start's questions now carry what they ask (F23). The keeper read a
+helper just started as stopped, and now reads one as at work (F24).
+The owner uploads `nisse-start` and `nisse` again. Next the owner
+opens a conversation on `PrimeRed/nisse-plan`, which holds the rough
+plan as `plan.md`, and says "turn this plan into a project". A run
+is assigned straight after each start; last, a first real small
+project of the owner's. When the slice has landed, replace this line
+with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour and S8
 at the first real limit. S15 and S16 have their yes: the owner

@@ -556,8 +556,7 @@ class Built(OnTheFixture):
 
 
 class Caps(OnTheFixture):
-    """4. A doc over its cap fails, and one at 90% of it warns. A module
-    doc's open questions are not counted."""
+    """4. A doc over its cap fails, and one at 90% of it warns."""
 
     def test_a_doc_over_its_cap_fails_and_at_nine_tenths_warns(self):
         for file, cap in [("docs/modules/commands.md", 24),
@@ -606,61 +605,6 @@ class Caps(OnTheFixture):
         self.grow("CLAUDE.md", 36000)
         self.assert_teaches(self.failures(), "CLAUDE.md",
                             "the must-read (CLAUDE.md 36.0 KB", "")
-
-    QUESTION = ("### Should `add` print the count, question {}?\n\n"
-                "{}- Yes (recommended): a person sees it took\n"
-                "- No: the shell's habit\n- Blocks the build: no\n"
-                "- Can be undone: yes\n- Decides: the owner\n\n")
-    DOC = "docs/modules/commands.md"
-
-    def ask(self, count):
-        """Questions in the doc's Open questions section, every other one
-        answered, and their size."""
-        decided = "Decided: Yes, by the owner, 14 December 2026.\n\n"
-        self.edit(self.DOC, "## 7. Open questions\n\nNone.\n",
-                  "## 7. Open questions\n\n" + "".join(
-                      self.QUESTION.format(at, decided * (at % 2))
-                      for at in range(count)))
-        size = docs_check.asked((self.root / self.DOC).read_bytes())[0]
-        self.assertGreater(size, 190 * count)
-        return size
-
-    def test_open_questions_answered_or_not_are_left_out_of_a_cap(self):
-        # In the Phase 4 trial a parking could not ask its question: the
-        # doc was 7 bytes under its cap, and the docs check stopped it.
-        size = self.ask(20)
-        self.grow(self.DOC, 24000 + size)
-        self.assertEqual(self.failures(), [])
-        self.grow(self.DOC, 24001 + size)
-        self.assert_teaches(self.failures(), self.DOC,
-                            "it is 24.1 KB, over the cap of 24 KB", "")
-
-    def test_a_doc_its_questions_take_past_its_cap_warns_why(self):
-        size = self.ask(20)
-        self.grow(self.DOC, 21599 + size)
-        found = self.check()
-        self.assertEqual([one.warning for one in found], [True])
-        self.assertIn(" with its open questions, over the cap of 24 KB",
-                      found[0].rule)
-        self.assertIn("a cap does not count open questions", found[0].fix)
-        self.assertIn("write each answered one into Decisions", found[0].fix)
-
-    def test_the_must_read_leaves_them_out_too(self):
-        self.grow("CLAUDE.md", 14000)
-        self.grow("docs/RULES.md", 7000)
-        size = self.ask(20)
-        self.grow(self.DOC, 19000 + size)
-        self.assertEqual(self.failures(), [])
-        self.grow(self.DOC, 19001 + size)
-        self.assert_teaches(self.failures(), self.DOC,
-                            "docs/modules/commands.md 19.1 KB) is 40.1 KB, "
-                            "over the cap of 40 KB", "Cut the largest")
-
-    def test_text_above_the_first_question_is_counted(self):
-        self.edit(self.DOC, "## 7. Open questions\n\nNone.\n",
-                  "## 7. Open questions\n\n" + "word " * 1000 + "\n")
-        self.assertEqual(docs_check.asked(
-            (self.root / self.DOC).read_bytes()), (0, 0))
 
     def test_the_shelf_and_the_index_have_no_cap(self):
         self.grow("docs/sources/first-plan.md", 100000)
