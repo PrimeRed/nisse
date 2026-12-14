@@ -29,7 +29,8 @@ Look for three things:
    each section holds what its heading asks for, each acceptance
    line is something a test, a trial or a person can observe, and
    each choice that is the owner's stands as an open question and is
-   not taken.
+   not taken. A module a person sees lists every line it shows, fault
+   lines among them, with one blocking question on their words.
 2. **Rules.** Any rule in `docs/RULES.md` that the diff breaks. And
    these, in every project: a test weakened or deleted; a check
    skipped; a change to the kit (`tools/nisse/`, `.claude/`), the CI

@@ -606,6 +606,41 @@ class Caps(OnTheFixture):
         self.assert_teaches(self.failures(), "CLAUDE.md",
                             "the must-read (CLAUDE.md 36.0 KB", "")
 
+    def test_no_cap_counts_a_module_docs_open_questions(self):
+        # A question for the owner, and the answer under it, are never
+        # stopped by a doc's size: parking one on a full doc lands.
+        file = "docs/modules/commands.md"
+        text = (self.root / file).read_text(encoding="utf-8")
+        asked = ("### Should a count below zero be shown?\n\n"
+                 "- No, it stops at zero (recommended): "
+                 + "a list of minus numbers is noise. " * 120
+                 + "\n- Yes: it shows a mistake at once.\n"
+                 "- Blocks the build: no\n- Can be undone: yes\n"
+                 "- Decides: the owner\n")
+        self.write(file, text.replace("## 7. Open questions\n\nNone.\n",
+                                      "## 7. Open questions\n\n" + asked))
+        self.grow(file, len((self.root / file).read_bytes()) + 24000
+                  - len(text.encode("utf-8")) - 2500)
+        self.assertGreater(len((self.root / file).read_bytes()), 24000)
+        self.assertEqual([one.rule for one in self.failures()], [])
+        # The rest of the doc is still capped, questions or none.
+        self.grow(file, len((self.root / file).read_bytes()) + 2600)
+        self.assert_teaches(self.failures(), file, "over the cap of 24 KB",
+                            "Only the owner raises a cap")
+
+    def test_the_must_read_counts_no_open_questions_either(self):
+        file = "docs/modules/commands.md"
+        text = (self.root / file).read_text(encoding="utf-8")
+        self.write(file, text.replace(
+            "## 7. Open questions\n\nNone.\n",
+            "## 7. Open questions\n\n### Is it right?\n\n- Yes "
+            "(recommended): " + "it is. " * 3000 + "\n- No: it is not.\n"
+            "- Blocks the build: no\n- Can be undone: yes\n"
+            "- Decides: the owner\n"))
+        self.grow("CLAUDE.md", 14000)
+        self.grow("docs/RULES.md", 7000)
+        self.assertEqual([one.rule for one in self.failures()], [])
+
     def test_the_shelf_and_the_index_have_no_cap(self):
         self.grow("docs/sources/first-plan.md", 100000)
         self.grow("docs/QUEUE.md", 100000)

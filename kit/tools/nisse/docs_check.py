@@ -244,6 +244,26 @@ def sections(body):
     return [(title, "\n".join(lines).strip()) for title, lines in found]
 
 
+def unasked(data):
+    """A module doc's bytes without the questions of its Open questions
+    section, each from its `### ` heading on, which no cap counts: a
+    question for the owner is never stopped by a doc's size, and nor
+    is the owner's answer under it."""
+    text = data.decode("utf-8", "replace")
+    kept, section, asked = [], False, False
+    for line, bare in zip(text.split("\n"), blank(FENCE, text).split("\n")):
+        heading = re.match(r"## (?:\d+\. )?(.+)", bare)
+        if heading:
+            section = heading.group(1).strip() == "Open questions"
+            asked = False
+        elif section and bare.startswith("### "):
+            asked = True
+        if not asked:
+            kept.append(line)
+    return "\n".join(kept).encode("utf-8") if len(kept) < len(
+        text.split("\n")) else data
+
+
 def numbered(text):
     """Each numbered line of a section, up to the blank line that ends it."""
     return [(int(number), line.split("\n\n")[0]) for number, line in
@@ -697,8 +717,14 @@ class Check:
     # Sizes (acceptance 4).
 
     def sizes(self):
+        docs = [file for file, _, _ in self.docs.values()]
+
+        def counted(file):
+            data = self.data(file)
+            return unasked(data) if file in docs else data
+
         def size(files, unit):
-            data = [self.data(file) for file in files]
+            data = [counted(file) for file in files]
             if unit == "lines":
                 return sum(len(part.splitlines()) for part in data)
             return sum(len(part) for part in data)
@@ -720,7 +746,6 @@ class Check:
                           f"{label}", "Nothing fails until it is over. "
                           + fix, warning=True)
 
-        docs = [file for file, _, _ in self.docs.values()]
         for file in self.limits:
             if file not in docs + ["module", "must-read"]:
                 if present(self.root / file, Path.is_file):
@@ -734,10 +759,10 @@ class Check:
             # Said once, for the largest module doc, on the largest part.
             unit = self.limits["must-read"][1]
             three = ["CLAUDE.md", "docs/RULES.md",
-                     max(docs, key=lambda file: len(self.data(file)))]
+                     max(docs, key=lambda file: len(counted(file)))]
             parts = ", ".join(f"{file} {shown(size([file], unit), unit)}"
                               for file in three)
-            cap(max(three, key=lambda file: len(self.data(file))), three,
+            cap(max(three, key=lambda file: len(counted(file))), three,
                 "must-read", f"the must-read ({parts}) is",
                 "A helper reads these three before it builds. Cut the "
                 "largest of them. " + RAISE)

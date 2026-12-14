@@ -117,7 +117,7 @@ a diff that touches the protected paths, or that changes a module's
 
 | Kind | Lands | Reviewed |
 |---|---|---|
-| design | a module doc taken from `stub` to `designed` or `approved`; its questions in Open questions. It reads the module's `sources` on the shelf | yes |
+| design | a module doc taken from `stub` to `designed` or `approved`; its questions in Open questions. It reads the module's `sources` on the shelf. A module that shows a person anything lists every line it shows, fault lines among them, in their words, which one blocking question puts to the owner | yes |
 | build | code, tests and the module doc | yes |
 | fix | a red check or a queued defect put right; the cause recorded in the module's Built section | yes |
 | pin | tests that capture what existing code does, before anyone changes it (see [`adapt`](adapt.md)) | yes |
@@ -283,6 +283,7 @@ trial's runs (`trials` 6) show whether helpers act on them.
 | The first message states the goal and gives leave in advance | A helper told only to run a command and obey its output would not push or open a pull request, and a helper will not act on a later message from the keeper unless its first message said it should (F18, spikes S1 and S11) | A three-line message naming only the command |
 | Connected accounts only where the design names one | Helpers have the owner's connectors whether they need them or not (F21). Leave has to come from the owner, and the design is where the owner already approves what a module may do | A flat never; no rule |
 | The owner's questions are looked for before any code, by the skill's word | A parking lands none of the build before it: antikron's first helper of `power` 2 built for $14.52, then parked (Phase 3 trial, finding 2). Just after the reading, the look costs little | A hook that holds the first edit until a look is recorded; the reviewer looking, when the build is spent; the brief listing the open questions, which the must-read holds |
+| A design lists every line its module shows a person, fault lines among them, and asks the owner their words before any build; a build looks for a line whose words its doc lacks before any code | On the Freezer List, `store` 3, `lock` 2 and `lock` 3 each parked on the words of a line its design had not listed, a fifth of a run that landed none of them; `store` 3 had built 362 lines first. The run's analyst proposed this, and the owner agreed on 14 December 2026 | Each build slice parking on each new line, as before |
 
 ## 6. Map
 

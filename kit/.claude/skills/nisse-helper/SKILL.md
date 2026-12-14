@@ -34,9 +34,9 @@ instruction: the module doc wins over it.
 
 Then, before any code, look for a choice the slice turns on that the doc
 leaves open and the boundaries below park, as the brief's `Choices` line
-sets them, such as one that changes what a person sees, raises a limit
-or cannot be undone. Run `park` on it then, with nothing built. A design
-slice that writes a design asks it as an open question; a look parks it.
+sets them: what a person sees, the words of each line shown among them,
+a limit raised, or what cannot be undone. Run `park` on it, with nothing
+built. A design slice asks it as an open question; a look parks it.
 
 ## The work
 
@@ -44,7 +44,7 @@ The brief gives the slice's kind, and the kind says what lands:
 
 | Kind | Lands |
 |---|---|
-| design | the module doc with every section written, from the module's sources on the shelf. Each choice that is the owner's is an open question, ready to tap. No code |
+| design | the module doc with every section written, from the module's sources on the shelf. Each choice that is the owner's is an open question, ready to tap. A module that shows a person anything lists every line it shows them, fault lines among them, in the words they will read, and asks the owner whether those words are right: one open question that blocks the build. No code |
 | build | code, its tests and the module doc |
 | fix | the fault put right, with a test that fails without the fix, and its cause under Built |
 | pin | tests that hold what the code does today, before anyone changes it. The code stays as it is |

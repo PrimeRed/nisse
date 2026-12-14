@@ -59,7 +59,10 @@ modules share a concern).
 is reached through a module's Map when the work needs it.
 
 A KB is 1000 bytes. A doc at nine tenths of its cap brings a
-warning, and one over it fails the docs check.
+warning, and one over it fails the docs check. No cap counts the
+questions of a module doc's Open questions, each from its heading
+on, so a question for the owner, and the answer under it, are never
+stopped by a doc's size.
 
 ### The shelf (D18)
 
@@ -258,8 +261,9 @@ report says what is held and by what.
 3. WHEN a module is `built`, every acceptance line SHALL name a check
    that exists or be marked "by hand". Proved by
    `tests.test_docs_check.Built`.
-4. WHEN a doc is over its cap, `nisse check` SHALL fail; at 90% it
-   SHALL warn. Proved by `tests.test_docs_check.Caps`.
+4. WHEN a doc is over its cap, the questions of a module doc's Open
+   questions not counted, `nisse check` SHALL fail; at 90% it SHALL
+   warn. Proved by `tests.test_docs_check.Caps`.
 5. WHEN `docs/INDEX.md` differs from what `nisse index` would write,
    `nisse check` SHALL fail. Proved by `tests.test_docs_check.Index`.
 6. WHEN an open question lacks two answers, a recommended answer, a

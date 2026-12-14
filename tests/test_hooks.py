@@ -200,9 +200,30 @@ class Skill(unittest.TestCase):
             self.assertIn(words, said)
         # A design slice that writes a design asks the owner instead.
         self.assertIn("asks it as an open question", said)
+        # On the Freezer List, store 3 built 362 lines before it parked
+        # on a fault line's words; the owner agreed on 14 December 2026
+        # that each line shown is looked for first.
+        self.assertIn("what a person sees, the words of each line shown "
+                      "among them", said)
         # A look's brief says the same of a look.
         self.assertIn("A question for the owner parks the module",
                       cli.LOOK_MAY)
+
+    def test_a_design_lists_every_line_a_person_sees_for_the_owner(self):
+        # On the Freezer List three build slices parked on the words of
+        # a fault line no design had listed; the owner agreed on 14
+        # December 2026 that designs list them and ask their words.
+        design = " ".join(re.findall(
+            r"^\| design \|(.+)\|$", self.body, re.M))
+        for words in ("lists every line it shows them",
+                      "fault lines among them", "in the words they will read",
+                      "one open question that blocks the build"):
+            self.assertIn(words, design)
+        reviewer = " ".join((REPO / "kit" / ".claude" / "agents"
+                             / "nisse-reviewer.md").read_text(
+                                 encoding="utf-8").split())
+        self.assertIn("lists every line it shows, fault lines among them",
+                      reviewer)
 
     def test_every_project_file_it_names_is_one_a_project_has(self):
         named = set(re.findall(r"`((?:docs/)?[A-Z]+\.md)`", self.body))
