@@ -11,27 +11,22 @@ as its trial in `trials/phase-3.md` records.
 
 **The one next step:** Phase 4, its ninth step: `trials` 6, the
 Phase 4 trial, which proves every acceptance line of `start`, the
-kind and the sketch among them. The idea and rough-plan fixtures are
-in `fixtures/`. On 13 December 2026 start planned the idea on
-`PrimeRed/nisse-idea`, the Freezer List. It asked the owner to agree
-a summary and a plan that it never sent, so start's questions now
-carry what they ask (F23); its keeper read a helper just started as
-stopped, so the keeper now reads one as at work (F24). The owner
-uploaded both skills again. On 14 December two runs built 2 of its
-10 modules, and the owner agreed three of the analyst's proposals:
-no cap counts a module doc's open questions; a design lists every
-line its module shows a person, with its words asked; a build looks
-for a line without its words before any code. The kit has them, and
-since adapt's upgrade is not built, its four changed files were
-copied into the Freezer List by hand. On 14 December the owner began
-start on `PrimeRed/nisse-plan`, the tool shed, from the rough plan.
-Next its run, then a first real small project of the owner's;
-`nisse-start` and `nisse-adapt` are uploaded again first, since each
-carries the kit. When the slice has landed, replace this line with
-the next slice in the order given in §7.
+kind and the sketch among them. From 13 to 16 December 2026 start
+ran on the idea fixture, the Freezer List on `PrimeRed/nisse-idea`,
+and on the rough-plan fixture, Hob on `PrimeRed/nisse-plan`. What
+was seen is in `trials/phase-4.md`: the fixtures' half met the
+trial's line, and three of Hob's stubs point to no part of its plan.
+The Freezer List is built whole and waits for the owner's setup to
+go online. The owner chose to stop Hob after its run 51. Next a
+first real small project of the owner's, started with `nisse-start`
+once the owner has uploaded `nisse-start` and `nisse-adapt` again,
+since each carries the kit. When the slice has landed, replace this
+line with the next slice in the order given in §7.
 
-Left open by Phase 0, each with its place: S4 past the hour and S8
-at the first real limit. S15 and S16 have their yes: the owner
+Left open by Phase 0, each with its place: S4 past the hour. S8
+was seen at the weekly limit on 15 December 2026, and its fallback
+cannot be applied as written (`trials/phase-4.md`, finding 9). S15
+and S16 have their yes: the owner
 uploaded the skill from a phone, and the notification arrived. S17,
 added since, could not be run from a session and stays without an
 answer (D38).

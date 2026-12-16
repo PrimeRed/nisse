@@ -101,7 +101,7 @@ is run. A fact above whose spike says yes changes from "to try" to
 | S5 | yes | 8 Dec 2026 | The hooks stay as designed. The kit leaves no file in the checkout (F19, F20) |
 | S6 | yes | 8 Dec 2026 | Nothing. The reviewer's share can be read from the five-minute cache writes |
 | S7 | yes | 8 Dec 2026 | Yes when the first message asks for the push; a push it did not ask for is refused (F18) |
-| S8 | not run (at the first real limit) | | |
+| S8 | seen once, at the weekly limit | 15 Dec 2026 | Nothing yet. A helper started at the limit ended its turn with "You've hit your weekly limit" and read as failed. The keeper's check-in fired inside the limit, its turn failed at once with error 429, and it set no other, so the run stood still. Nine minutes after the reset the claude.ai client sent the keeper "Please continue from where you left off", by the owner's tap or by itself, not known, and the keeper recovered the slice. The fallback's wake after the reset cannot be set by a keeper whose turn fails, so finding 9 of `trials/phase-4.md` asks a check-in a limit cannot lose |
 | S9 | yes | 8 Dec 2026 | `nisse measure` reads the record as designed. A sample is in `fixtures/records/` |
 | S10 | yes | 8 Dec 2026 | The review record is written by the hook, as designed |
 | S11 | yes, with limits | 8 Dec 2026 | State can be read and a stuck helper told apart. A message is acted on only with leave given in the first message. An interrupted helper waits for the owner, so it is replaced, not reused. A helper cannot message the keeper, so the pull request is opened first and CI wakes the keeper (D34) |
