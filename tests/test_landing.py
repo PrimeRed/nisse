@@ -1261,6 +1261,24 @@ class Land(OnASlice):
             "commit": made, "merge": merge}])
         self.assertEqual(self.writes(), ["POST /issues/7/comments"])
 
+    def test_a_slice_that_landed_before_in_the_run_is_logged_again(self):
+        """A look lands twice in a run where its module is marked again
+        after its first landing. Each landing is logged by its own pull
+        request, or the run's guard (D38) takes the second merge for no
+        landing of the run's, as it did twice on the tool shed."""
+        made = self.finished()
+        self.log({"event": "landed", "slice": self.SLICE,
+                  "pr": self.number - 1, "commit": "1" * 40,
+                  "merge": "2" * 40},
+                 {"event": "landed", "slice": self.SLICE, "cost": 3.68},
+                 at=0)
+        self.land()
+        merge = self.main()
+        self.assertEqual(self.entries("landed")[-1], {
+            "event": "landed", "slice": self.SLICE, "pr": self.number,
+            "commit": made, "merge": merge})
+        self.assertNotIn("no landing", json.dumps(self.next()))
+
     def test_a_merge_the_log_lacks_is_no_landing_of_the_runs(self):
         """What the run's guard trusts (D38) is written only for the
         commit that was logged, with green checks."""

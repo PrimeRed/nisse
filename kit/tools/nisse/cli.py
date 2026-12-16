@@ -2121,10 +2121,12 @@ def land_(root, args):
     event = "parked" if parks else "landed"
 
     def logged():
-        """True when the log holds the landing. A parking that landed
-        is told apart from the helper's own entry by its merge."""
+        """True when the log holds this pull request's landing, which
+        names its merge. A slice may land twice in a run, as a look
+        whose module was marked again, and neither the helper's own
+        entry nor the keeper's line of its cost names a merge."""
         return any(entry["event"] == event and entry.get("slice") == asked
-                   and (entry.get("merge") or not parks)
+                   and entry.get("pr") == number and entry.get("merge")
                    for entry in entries)
 
     def logged_landing(merge):
