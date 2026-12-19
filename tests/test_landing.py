@@ -634,11 +634,13 @@ class Finish(OnASlice):
                       "S, state: todo", "remove and reset\", size: S, state: "
                       "landed"))
         self.take_in_main()
-        # A module that is built names the test of each acceptance line.
+        # A module that is built names the test of each acceptance line,
+        # and its doc is its reference, with no build note.
         doc = (self.work / "docs/modules/commands.md").read_text()
         self.put("docs/modules/commands.md", re.sub(
             r" A(\n +| )test\.", " Proved by\n   `tests.test_commands."
-            "Commands.test_what_is_not_understood_changes_nothing`.", doc))
+            "Commands.test_what_is_not_understood_changes_nothing`.", doc
+        ).replace(BUILT.split("\n\n", 1)[1], "Built on 19 December 2026.\n"))
         said = self.finish()
         self.assertIn("docs: `commands` 1 is landed and `commands` is "
                       "built. docs/INDEX.md is written.", said)
@@ -1759,6 +1761,32 @@ class Land(OnASlice):
         self.refused(self.land(code=1), "commands-1 has landed already, as "
                      "main has it")
         self.assertEqual(self.main(), before)
+
+
+class Reference(OnASlice):
+    """The slice that builds a module leaves its doc as the module's
+    reference: what its notes settled is in the doc's sections, and its
+    Built section is one short paragraph."""
+
+    def ground(self):
+        self.on_main(("docs/modules/commands.md", '  - {id: 2, kind: build, '
+                      'title: "remove and reset", size: S, state: todo}\n',
+                      ""))
+
+    def test_its_last_slice_folds_the_build_notes_into_the_doc(self):
+        said = "\n".join(self.finish(code=1))
+        self.assertIn("`commands` is built with this slice, and its Built "
+                      "section still holds build notes", said)
+        self.assertIn("fold what the notes settled into the section it "
+                      "belongs to", said)
+        self.assertEqual(self.head(), self.at(f"{self.branch}^0"))
+        # One short paragraph, and the rule is met. Here the acceptance
+        # lines still want the tests this slice did not write.
+        self.swap("docs/modules/commands.md", BUILT.split("\n\n", 1)[1],
+                  "Built on 19 December 2026.\n")
+        said = "\n".join(self.finish(code=1))
+        self.assertIn("names no check that exists", said)
+        self.assertNotIn("build notes", said)
 
 
 class Quiet(OnASlice):

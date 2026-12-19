@@ -88,6 +88,17 @@ RAISE = "Only the owner raises a cap, under `limits` in docs/NISSE.md"
 CUT = ("Cut it to what its readers need, and move what is reference to "
        "the shelf, docs/sources/, with a pointer. " + RAISE)
 
+# What a built module's Built section may hold, once the slice that
+# builds it has folded its notes into the doc: one short paragraph.
+REFERENCE = 600
+LISTED = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]", re.M)
+FOLD = ("Rewrite the doc for reference, so that no build note is needed: "
+        "fold what the notes settled into the section it belongs to, "
+        "behaviour into Behaviour, a choice and its reason into Decisions, "
+        "a command or a form into Interface, a proof into Acceptance and a "
+        "path into Map. Then put in the notes' place one short paragraph: "
+        "the date it was built, and the last slice's `affects:` line if it "
+        "has one")
 FENCE = re.compile(r"^(`{3,}|~{3,}).*?(?:^\1[^\n]*$|\Z)", re.M | re.S)
 SPAN = re.compile(r"`[^`]+`")
 LINK = re.compile(r"\[[^\]]*\]\(\s*(?:<([^>\n]*)>|([^)\s]+))[^)]*\)")
@@ -231,6 +242,15 @@ def read(text):
 def blank(code, text):
     """The text with every match of `code` emptied, line for line."""
     return code.sub(lambda found: "\n" * found.group().count("\n"), text)
+
+
+def notes(built):
+    """True for a Built section that still holds build notes: more than
+    one short paragraph, or a list. A built module's doc is its
+    reference, and needs none (see FOLD)."""
+    text = blank(FENCE, built).strip()
+    return ("\n\n" in text or len(text.encode()) > REFERENCE
+            or bool(LISTED.search(text)))
 
 
 def sections(body):
@@ -562,6 +582,10 @@ class Check:
         found = dict(found)
         if state == "built" and "Acceptance" in found:
             self.proofs(fail, found["Acceptance"])
+        if state == "built" and notes(found.get("Built", "")):
+            self.fail(file, "it is built, and its Built section still holds "
+                      "build notes", "A garden slice does it: " + FOLD,
+                      warning=True)
         if "Open questions" in found:
             self.questions(fail, state, found["Open questions"])
 

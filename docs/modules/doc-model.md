@@ -139,7 +139,7 @@ Sections, in this order:
 | 5 | Decisions | a table: the decision, why, what else was considered. A decision that is replaced is marked superseded, never rewritten (R14) |
 | 6 | Map | where to look when the need arises: the document and section, the shelf file, or the source file, and what it is good for. Also the built module to take the pattern from. Paths are relative to the doc, or start with `/` at the project's folder |
 | 7 | Open questions | each ready to tap, in the shape below. With nothing open: "None." |
-| 8 | Built | one short entry per slice: what landed, what the build settled that the design had not, measured figures, and `affects:` any other module whose ground it changed. At `built` the entries are condensed into an Outcome and the doc reads as the module's readme |
+| 8 | Built | one short entry per slice: what landed, what the build settled that the design had not, measured figures, and `affects:` any other module whose ground it changed. The slice that builds the module folds what the entries settled into the other sections and replaces them with one short paragraph, the date it was built and its `affects:` line: the doc is then the module's reference, and needs no build note |
 
 A project may add extra sections, each only where it applies: Data
 and state, Budget, Platform, Presentation, Legacy. `docs/NISSE.md`
@@ -291,6 +291,7 @@ Each is proved by unit tests on a copy of the structured fixture.
 | The scripts read front matter, not prose | A script can pick the next slice and build the index without a model. Order and phase are fields, so nothing is read out of `PLAN.md`'s prose | Parsing tables in the body |
 | The index is generated | No shared file for helpers to edit, collide on or let drift. Antikron needed a gate to keep its two status files in step | A hand-kept index with a consistency check |
 | History lives in the module's own Built section | No shared log (I16). Antikron's `ROUNDS.md` reached 197 KB | A log file per module beside its doc |
+| A built module's doc holds no build notes: the slice that builds it folds them into the sections and leaves one short paragraph under Built, which `finish` holds it to; a built doc that still has notes is to watch | The owner's decision of 19 December 2026: a finished module is read for reference, not as its history, and notes cost every reader | Condensing the notes into an Outcome kept under Built; keeping every entry |
 | A Map, not a reading list | Reading on demand costs less on every step than loading everything first (I39, R17) | "Read every listed document whole first" |
 | A shelf for the owner's fuller material | A long plan squeezed into the format loses what did not fit, and one left out is lost altogether. Kept whole and pointed to, it costs nothing until it is needed (D18) | Splitting a long plan across module docs; a bigger cap |
 | Stubs for all, designs one phase ahead | Seventy designs written before anything is built go stale and cost a week of the owner's answers. One phase ahead keeps designs fresh and still lets a run build without stopping (D15) | Every design up front (the earlier D8); strictly just in time |

@@ -155,6 +155,12 @@ def states(now, base, one, today):
               "is the name of its doc. Where there is none, leave the line "
               "out") for name in named
              if name == module.name or name not in now.named]
+    if state == "built" != (was.state if was else "") and \
+            docs_check.notes(dict(docs_check.sections(module.body)).get(
+                "Built", "")):
+        wrong.append((f"`{module.name}` is built with this slice, and its "
+                      "Built section still holds build notes",
+                      docs_check.FOLD))
     changes, review = {module.file: mine}, []
     for other in now.modules:
         before = base.named.get(other.name)

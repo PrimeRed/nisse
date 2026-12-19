@@ -54,12 +54,12 @@ The brief gives the slice's kind, and the kind says what lands:
 - **Tests first.** Each acceptance line gets its test before its
   code, and the test is seen to fail for the right reason.
 - **The module doc is written once, at the end,** in the same pull
-  request: the slice's entry under Built (what landed, and what the
-  build settled that the design had not), any decision you took,
-  anything in Interface or Acceptance that the build corrected, and
-  any Map entry that turned out wrong. If the slice changed the
-  ground another module stands on, the entry ends with the line
-  `affects: <module>, <module>`.
+  request: the slice's entry under Built (what landed, what the build
+  settled), any decision you took, and any Interface, Acceptance or
+  Map line the build corrected. A slice that changed another module's
+  ground ends its entry `affects: <module>, <module>`. The slice that
+  builds the module folds every Built entry into the sections they
+  settle, and leaves one paragraph there: the date and `affects:`.
 - **Front matter.** Of your own module's, a design slice sets what
   its design settles, `done_check` and `connectors` among it, and a
   build slice may correct `depends`, `files` and `sources`. The

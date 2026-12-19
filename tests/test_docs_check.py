@@ -497,6 +497,26 @@ class Built(OnTheFixture):
     FILE = "docs/modules/store.md"
     PROOF = "`tests.test_store.Load.test_a_missing_file_is_an_empty_tally`"
 
+    def test_build_notes_left_in_a_built_doc_are_to_watch(self):
+        """Its doc is its reference: one short paragraph under Built."""
+        outcome = "**Outcome.** `load`, `save` and `StoreError` landed"
+        for notes in ("- **Slice 1.** `load` and `save`.\n- **Slice 2.**",
+                      "Slice 1.\n\nSlice 2.", "Slice 1. " + "x" * 600):
+            with self.subTest(notes):
+                self.setUp()
+                self.edit(self.FILE, outcome, notes + "\n\n" + outcome
+                          if "\n" not in notes else notes)
+                found = self.check()
+                self.assertEqual(self.failures(), [])
+                self.assertEqual(
+                    [(one.file, one.warning) for one in found
+                     if "build notes" in one.rule], [(self.FILE, True)])
+                self.assertIn("fold what the notes settled", "".join(
+                    one.fix for one in found if "build notes" in one.rule))
+        self.setUp()
+        self.assertEqual([one for one in self.check()
+                          if "build notes" in one.rule], [])
+
     def test_a_line_whose_test_is_gone_fails(self):
         for proof in ("`tests.test_store.Load.test_no_such_test`",
                       "`tests.test_gone.Load`", "a test", "`load`",
@@ -955,8 +975,9 @@ class OwnFormat(OnTheFixture):
                      "docs/modules/store.md: 31 KB, CLAUDE.md: 15 KB, "
                      "must-read: 50 KB, docs/QUEUE.md: 2 KB}")
         self.assertEqual(self.failures(), [])
+        # What grows store.md, which is built, lands under its Built.
         self.assertEqual(
-            sorted(one.rule for one in self.check()),
+            sorted(one.rule for one in self.check() if "cap" in one.rule),
             ["it is 12.1 KB of a cap of 12.5 KB",
              "it is 30.0 KB of a cap of 30 KB",
              "it is 30.1 KB of a cap of 31 KB"])
