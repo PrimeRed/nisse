@@ -96,10 +96,12 @@ exceptions.
 A pull request whose every change lies under `docs/` takes the
 quick path: `tools/nisse/nisse check` runs the docs check and the
 quick check, the secret scan with it, and the full check is
-skipped. A push to main always
-runs it. Where the product is built from what lies under `docs/`, a
-site or a help text, there is no quick path: CI has no `docs only`
-step, and its full check no condition.
+skipped. A push to main always runs it, where it runs at all: a
+landing asks GitHub to start no check on main, as the head it lands
+was checked with the same files, unless `docs/NISSE.md` says
+`main_push: runs`. Where the product is built from what lies under
+`docs/`, a site or a help text, there is no quick path: CI has no
+`docs only` step, and its full check no condition.
 
 ## The screenshot
 
@@ -140,9 +142,13 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
@@ -178,6 +184,11 @@ jobs:
   green run. Both read the diff against main, which
   `fetch-depth: 0` gives.
 - The job's name, `checks`, is the check a rule on main asks for.
+- The owner pays for each minute a private repository's checks run.
+  A newer push to a pull request cancels the run it makes old, since
+  only the head's checks count, and a check that hangs stops at 30
+  minutes, not GitHub's six hours. Where the full check takes longer,
+  `timeout-minutes` is twice what it takes.
 
 ## The kit
 

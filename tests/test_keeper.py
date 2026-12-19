@@ -570,7 +570,10 @@ class Close(unittest.TestCase):
         # The wait is bounded, as an unchecked pull request is in a
         # run: checks that never come leave it open, and the report
         # still goes out.
-        self.assertRegex(said, r"under half\s+an hour old")
+        self.assertRegex(said, r"changed under\s+half an hour ago")
+        # An answers' head asked GitHub for no check: `land` asks.
+        self.assertIn("- None yet: `tools/nisse/nisse land <pr> --setup` "
+                      "all the same", said)
         self.assertIn("- Anything else, or `land` stopped: leave it open",
                       said)
         self.assertIn("the analyst's lines for the queue", said)

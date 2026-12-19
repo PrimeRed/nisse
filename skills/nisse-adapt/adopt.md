@@ -65,8 +65,9 @@ the adoption.
   them as `sections`, below; without them it holds every doc to the
   nisse's own eight.
 - Main's checks are red, as
-  `gh api repos/<owner>/<repo>/commits/main/check-runs` gives them.
-  The adoption's would be too.
+  `gh api repos/<owner>/<repo>/commits/main/check-runs` gives them,
+  or, once the kit is there, `tools/nisse/nisse main`. The
+  adoption's would be too.
 
 ## The project's own checks
 

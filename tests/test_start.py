@@ -767,7 +767,7 @@ class Designs(unittest.TestCase):
         self.assertIn("A helper's branch is cut from `main`", first)
         self.assertIn("[`rubric.md`](rubric.md)", first)
         # As the keeper does before a run: never on a red main.
-        self.assertIn("commits/main/check-runs", first)
+        self.assertIn("`tools/nisse/nisse main --json`", first)
 
     def test_it_asks_how_far_and_the_keepers_models_and_effort(self):
         settings = part(self.text, "The run's settings")
@@ -982,6 +982,10 @@ class Checks(unittest.TestCase):
         self.assertIn("on:\n  pull_request:\n  push:\n    branches: [main]",
                       self.ci)
         self.assertIn("\n  checks:\n", self.ci)
+        # What the owner pays for is only the checks that count.
+        self.assertIn("concurrency:\n  group: ci-${{ github.ref }}\n"
+                      "  cancel-in-progress: true\n", self.ci)
+        self.assertIn("    timeout-minutes: 30\n", self.ci)
         self.assertIn("The job's name, `checks`, is the check a rule on "
                       "main asks for", flat(self.text))
         # The setup and the full check are the settings, word for word.

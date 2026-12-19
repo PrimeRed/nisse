@@ -23,11 +23,10 @@ each run designs one phase ahead.
 A helper's branch is cut from `main`, so the structure lands before
 the first helper starts: the rubric's first pass, the landing and
 the settings on GitHub, as [`rubric.md`](rubric.md) says. A run
-lands nothing on a `main` that is red or unchecked, so then read the
-checks of `main`'s newest commit:
-`gh api repos/<owner>/<repo>/commits/main/check-runs --jq '[.check_runs[] | {name, status, conclusion}]'`.
-Go on when every one has ended, none failed and one at least passed.
-Still running: look again in five minutes, with `send_later`.
+lands nothing on a `main` that is red or unchecked, so then read
+main's checks with `tools/nisse/nisse main --json`. Its `verdict`
+`green`: go on. `running`: look again in five minutes, with
+`send_later`.
 
 ## The run's settings
 

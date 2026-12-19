@@ -44,14 +44,13 @@ plain words. The owner is on a phone and does not read code.
    gives `run`, `last_run`, `reminder` and `github`. A `github` that
    is not empty: GitHub could not be read. Say so, and stop. A run
    that is open, and kept by another session: take it over, as below,
-   on the owner's word. One kept by you: take a wake. Then read the
-   checks of main's newest commit:
-   `gh api repos/<owner>/<repo>/commits/main/check-runs --jq '[.check_runs[] | {name, status, conclusion}]'`.
-   Go on when every one has ended, none failed and one at least
-   passed. Still running: say so, and look again in five minutes.
-   Failed, or none at all: say in one line what is wrong and what
-   the owner can do, and stop. A run lands nothing on a main that is
-   red or unchecked.
+   on the owner's word. One kept by you: take a wake. Then read
+   main's checks: `tools/nisse/nisse main --json`, whose `verdict`
+   reads a landing through the head it landed, since GitHub checks
+   no landing twice. `green`: go on. `running`: say so, and look
+   again in five minutes. `red` or `none`: say in one line what is
+   wrong and what the owner can do, and stop. A run lands nothing on
+   a main that is red or unchecked.
 3. **Pass on a reminder.** If `reminder` is not null, ask its `say`
    as a question with the answers "Done" and "Later". Go on either
    way.

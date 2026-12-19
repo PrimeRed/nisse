@@ -51,15 +51,20 @@ landed stays landed, and what did not waits for the owner.
    pull request writes what the run leaves behind it: the states of
    the slices it deferred, and the analyst's lines for the queue.
    It lands through the gate like any other, with `--setup`, since
-   the run is closed. This gives its head and when it was opened:
-   `gh api repos/<owner>/<repo>/pulls/<pr> --jq '[.head.sha, .created_at]'`.
-   Read the head's checks as main's in step 2 of assigning a run.
+   the run is closed. This gives its head and when it last changed:
+   `gh api repos/<owner>/<repo>/pulls/<pr> --jq '[.head.sha, .updated_at]'`.
+   Read the head's checks:
+   `gh api repos/<owner>/<repo>/commits/<head>/check-runs --jq '[.check_runs[] | {name, status, conclusion}]'`.
    - Every one has ended, none failed and one at least passed:
      `tools/nisse/nisse land <pr> --setup`. Where it answers
      `updated`, the checks run again: do as for checks still running.
-   - Still running, or none yet, and the pull request is under half
-     an hour old: set the check-in ten minutes ahead, as the skill
-     says, and end your turn. That wake's `next` says
+   - None yet: `tools/nisse/nisse land <pr> --setup` all the same.
+     A head that asks GitHub for no check, as the answers' does,
+     gets one that does, and `land` answers `updated`. Either way,
+     do as for checks still running.
+   - Still running, or none yet, and the pull request changed under
+     half an hour ago: set the check-in ten minutes ahead, as the
+     skill says, and end your turn. That wake's `next` says
      `"closed": true`, which brings you back to this step.
    - Anything else, or `land` stopped: leave it open, and name it
      under Waiting below.
