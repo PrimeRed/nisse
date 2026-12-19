@@ -23,20 +23,20 @@ sys.dont_write_bytecode = True
 # The kit, from its own source, as its command runs it.
 runpy.run_path(str(Path(__file__).resolve().parents[1] / "nisse"),
                run_name="nisse")
-import cli  # noqa: E402
+import session  # noqa: E402
 import review  # noqa: E402
 
 
 def main():
-    data, root = cli.hooked(sys.stdin.read())
+    data, root = session.hooked(sys.stdin.read())
     if data.get("agent_type") != review.REVIEWER:
         return 0
-    asked = cli.guarded(root)
+    asked = session.guarded(root)
     if not asked:
         return 0
     answer = review.chosen(data.get("last_assistant_message"),
                            data.get("agent_transcript_path"))
-    review.keep(cli.scratch(), root, asked, data.get("agent_id"), answer)
+    review.keep(session.scratch(), root, asked, data.get("agent_id"), answer)
     return 0
 
 

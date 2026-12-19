@@ -22,6 +22,8 @@ slices:
   - {id: 8, kind: build, title: "the Phase 2 trial's asks: looks add slices, ceilings beside medians, parkings priced", size: S, state: landed, phase: 3}
   - {id: 9, kind: build, title: "the Phase 3 trial's asks: briefs after a parking and for a look, ceilings from the project", size: M, state: landed, phase: 4}
   - {id: 10, kind: build, title: "GitHub checks only what lands, and main", size: S, state: landed, phase: 4}
+  - {id: 11, kind: build, title: "one module to each job (D49)", size: M, state: landed, phase: 4}
+  - {id: 12, kind: build, title: "one job to each function (D49)", size: M, state: todo, phase: 4}
 ---
 
 # toolkit: the `nisse` command
@@ -478,23 +480,20 @@ None.
     A name that is no other module stops it.
   - `land` reads the diff with git, from the head commit back to
     where the branch left main.
-  - Front matter is compared as the scripts read it, so a comment
-    there is no change. A slice adds no module doc: nothing in the
-    design has one do so. A `review` mark that main still has is
-    not taken off, and `finish` sets each mark itself (D35).
-  - A design slice does not approve an account it names itself: its
-    module lands as `designed`, behind a question that blocks the
-    build, and no later slice takes it on from there. A helper's
-    first message gives a module's accounts as leave only once the
-    module is approved.
+  - Front matter is compared as the scripts read it: a comment is no
+    change. A slice adds no module doc. A `review` mark main still
+    has stays, and `finish` sets each mark itself (D35).
+  - A design slice does not approve an account it names: its module
+    lands `designed`, behind a blocking question. A helper's first
+    message gives a module's accounts as leave only once it is
+    approved.
   - A module doc that is a link counts as a doc that cannot be read.
   - A slice changes nothing in its module's list of slices but its
     own state (D37). What `park` and `blocked` write there lands
     by rules of its own, and so will `revert`'s.
-  - When main has moved, the commit GitHub makes is a merge of the
-    finished commit with main that holds just what git's own merge
-    gives, and `land` takes no other for it. The checks run again on
-    it before it lands.
+  - When main has moved, `land` takes only a merge of the finished
+    commit with main that holds just what git's own merge gives, and
+    its checks run again before it lands.
   - Docs that fail their check are put back as the helper had them,
     so a slice that is not finished never says `landed`.
   - Of a green run `land` asks its app, repository, job and commit,
@@ -508,9 +507,8 @@ None.
     keeps the green checks and the two steps of CI.
   - `begin` tells a slice still to build by main's docs: on its own
     branch a finished slice says `landed` already.
-  - Left for slice 7, with its two marks: the count of test lines a
-    diff removed, in step 8 of `land`. The three serve D24, an
-    extra (D26).
+  - Left for slice 7: the count of test lines a diff removed (D24,
+    D26).
 
   Sized M: about 1,290 lines of code, 2,170 of tests.
 - **Slice 5, 9 December 2026.** `park`, `blocked`, `answer`,
@@ -520,8 +518,8 @@ None.
     `interrupt` where the helper is `stuck`.
   - One `send_back` and one `rerun` for a commit, and no `rerun` for
     a merge with main that `land` made.
-  - A helper cut off by a limit that has lifted is recovered: S8's
-    fallback, applied.
+  - A helper cut off by a limit since lifted is recovered (S8's
+    fallback).
   - D38's guard: the `opened` entry names main, and a first-parent
     commit since that no landing of the run made closes the run. So
     `land` logs a merge it finds done only for the logged commit,
@@ -557,8 +555,8 @@ None.
   - `run close` keeps 25 landings a size, and writes deferred
     states in one pull request, landed with `--setup`. `open` puts
     back the work of a parking whose run closed first.
-  - The keeper gives a helper's cost on `deferred` and `recovered`
-    too, and on `priced` since slice 8.
+  - A helper's cost is logged on `deferred`, `recovered` and, since
+    slice 8, `priced`.
   - Whether a limit spends a try waits for S8.
 
   Sized M: about 1,230 lines of code, 1,000 of tests.
@@ -587,9 +585,7 @@ None.
     branch's docs and main's, `review` and `report` from main's.
 
   Sized M: about 200 lines of code, 130 of tests.
-
 - **Slice 10, 19 December 2026.** GitHub checks only what lands,
   as D48 says.
-
-This doc's cap is 36 KB, raised by the owner: see "Left for others"
-in [`doc-model`](doc-model.md).
+- **Slice 11, 19 December 2026.** One module to each job (D49).
+  Slice 12 splits the functions over 60 lines.

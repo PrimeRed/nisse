@@ -17,7 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_toolkit as base  # noqa: E402
-import cli  # noqa: E402
+import landing  # noqa: E402
+import slicing  # noqa: E402
 import finish  # noqa: E402
 import github  # noqa: E402
 import land  # noqa: E402
@@ -936,7 +937,7 @@ class AFix(OnASlice):
             self.SLICE)), lines)
         self.assertIn(plan.clean(
             "Defect, from docs/QUEUE.md: " + base.DEFECT + " "
-            + cli.FIXED + "."), lines)
+            + slicing.FIXED + "."), lines)
         self.assertNotIn("..", "\n".join(lines))
 
     def test_finish_takes_its_line_out_of_the_queue_and_no_more(self):
@@ -1028,8 +1029,8 @@ class ALook(OnASlice):
         # Main was marked by hand here, as start or adapt marks it.
         self.assertIn(plan.clean(
             "The look: `store` is marked `review: true`, by no landing that "
-            f"main's history names. {cli.LOOKING}."), lines)
-        self.assertIn(f"{cli.LOOK_MAY}.", lines)
+            f"main's history names. {slicing.LOOKING}."), lines)
+        self.assertIn(f"{slicing.LOOK_MAY}.", lines)
         self.assertEqual(json.loads(self.helper(
             "begin", self.SLICE, "--json")[0])["set_by"], [])
 
@@ -1122,7 +1123,7 @@ class ALookMarkedByLandings(ALook):
         lines = self.helper("begin", self.SLICE)
         self.assertIn(plan.clean(
             "The look: `store` is marked `review: true`, by the landing of "
-            f"`commands-1` and `commands-2`. {cli.LOOKING}."), lines)
+            f"`commands-1` and `commands-2`. {slicing.LOOKING}."), lines)
         self.assertEqual(json.loads(self.helper(
             "begin", self.SLICE, "--json")[0])["set_by"],
             ["commands-1", "commands-2"])
@@ -1145,7 +1146,7 @@ class ALookMarkedByLandings(ALook):
         self.git("checkout", "-q", "--detach", base)
         self.git("merge", "-q", "--no-ff", "-m", "Merge pull request", work)
         self.git("push", "-q", "-f", "origin", "HEAD:refs/heads/main")
-        self.assertEqual(cli.marked_by(self.root, "store"), (
+        self.assertEqual(slicing.marked_by(self.root, "store"), (
             ["commands-1", "commands-2", "commands-3"], True))
 
     def test_a_slice_that_took_its_own_modules_mark_off_is_no_look(self):
@@ -1154,7 +1155,7 @@ class ALookMarkedByLandings(ALook):
         file = "docs/modules/commands.md"
         self.on_main((file, "review: false", "review: true"))
         self.on_main((file, "review: true", "review: false"), *self.third())
-        self.assertEqual(cli.marked_by(self.root, "store"), (
+        self.assertEqual(slicing.marked_by(self.root, "store"), (
             ["commands-1", "commands-2", "commands-3"], True))
 
     def test_its_brief_says_what_each_landing_changed_of_the_module(self):
@@ -1183,22 +1184,22 @@ class ALookMarkedByLandings(ALook):
         files = [{"path": f"tally/{n}.py", "added": n, "removed": 0}
                  for n in range(6)]
         files[1].update(added=None, removed=None)
-        self.assertEqual(cli.said_touched("a-1", "0123456789", {
+        self.assertEqual(slicing.said_touched("a-1", "0123456789", {
             "files": files, "all": 9}),
             "  a-1, landed in 0123456: tally/0.py +0 -0, tally/1.py, not "
             "text, tally/2.py +2 -0, tally/3.py +3 -0, tally/4.py +4 -0, "
             "and 1 more")
 
     def test_a_mark_older_than_the_commits_read_is_said_to_be(self):
-        was = cli.MARKS_BACK
-        self.addCleanup(setattr, cli, "MARKS_BACK", was)
-        cli.MARKS_BACK = 1
-        marks = cli.marked_by(self.root, "store")
+        was = slicing.MARKS_BACK
+        self.addCleanup(setattr, slicing, "MARKS_BACK", was)
+        slicing.MARKS_BACK = 1
+        marks = slicing.marked_by(self.root, "store")
         self.assertEqual(marks, (["commands-2"], False))
         # The oldest commit read that carries the mark.
         self.assertEqual(marks.since, self.main())
-        cli.MARKS_BACK = 2
-        marks = cli.marked_by(self.root, "store")
+        slicing.MARKS_BACK = 2
+        marks = slicing.marked_by(self.root, "store")
         self.assertEqual(marks, (["commands-1", "commands-2"], True))
         # Where the mark was set.
         self.assertEqual(marks.since, self.at("refs/heads/main^"))
@@ -1684,7 +1685,7 @@ class Land(OnASlice):
         self.commit(self.root, "notes.txt", "A note.\n", push="main")
         before = self.main()
         self.github(slow=True)
-        self.edit("tools/nisse/cli.py", "MOVES = (0, 1, 2, 3, 4)",
+        self.edit("tools/nisse/landing.py", "MOVES = (0, 1, 2, 3, 4)",
                   "MOVES = (0, 0)")
         self.stops(self.land(code=3), "nisse land", "GitHub took the request "
                    f"to bring pull request {self.number} up to date with "
@@ -1865,12 +1866,12 @@ class Quiet(OnASlice):
     def test_a_release_and_a_main_that_runs_more_land_checked(self):
         release = type("Slice", (), {"kind": "release"})()
         build = type("Slice", (), {"kind": "build"})()
-        self.assertEqual((cli.quietly(self.root, build),
-                          cli.quietly(self.root, release),
-                          cli.quietly(self.root, None)), (True, False, True))
+        self.assertEqual((landing.quietly(self.root, build),
+                          landing.quietly(self.root, release),
+                          landing.quietly(self.root, None)), (True, False, True))
         self.on_main(("docs/NISSE.md", "sensitive:",
                       "main_push: runs\nsensitive:"))
-        self.assertFalse(cli.quietly(self.root, build))
+        self.assertFalse(landing.quietly(self.root, build))
 
 
 class Loud(OnASlice):

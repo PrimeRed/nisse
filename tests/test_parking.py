@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_landing as slices  # noqa: E402
 import test_toolkit as base  # noqa: E402
-import cli  # noqa: E402
+import slicing  # noqa: E402
 import plan  # noqa: E402
 import questions  # noqa: E402
 import repo  # noqa: E402
@@ -583,10 +583,10 @@ class ParkingLanded(slices.OnASlice):
         # set: one before is an earlier look's.
         one = plan.read(self.work).slice("commands-1")
         answered = self.main()
-        self.assertEqual(cli.parked_before(self.work, one, landing),
+        self.assertEqual(slicing.parked_before(self.work, one, landing),
                          said["parked"])
-        self.assertEqual(cli.parked_before(self.work, one, answered), {})
-        self.assertEqual(cli.parked_before(self.work, one, ""), {})
+        self.assertEqual(slicing.parked_before(self.work, one, answered), {})
+        self.assertEqual(slicing.parked_before(self.work, one, ""), {})
         # A branch with work of its own goes on from that.
         self.commit(self.work, "tally/commands.py", slices.CODE)
         self.assertNotIn(self.told(landing, kept, left), self.helper(

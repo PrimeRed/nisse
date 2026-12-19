@@ -24,7 +24,8 @@ sys.dont_write_bytecode = True
 # The kit, from its own source, as its command runs it.
 runpy.run_path(str(Path(__file__).resolve().parents[1] / "nisse"),
                run_name="nisse")
-import cli  # noqa: E402
+import finishing  # noqa: E402
+import session  # noqa: E402
 import plan  # noqa: E402
 import repo  # noqa: E402
 
@@ -41,7 +42,7 @@ ENDS = (f"Finish it with {FINISH}. A choice that is the owner's is parked "
 def unfinished(root, asked):
     """Why the helper may not end its turn yet, as a rule and its fix,
     or nothing."""
-    said = cli.ending(asked)
+    said = session.ending(asked)
     word = said.get("word")
     if word in ("parked", "blocked", "nothing"):
         return None
@@ -62,25 +63,25 @@ def unfinished(root, asked):
 
 
 def main():
-    data, root = cli.hooked(sys.stdin.read())
-    asked = cli.guarded(root)
+    data, root = session.hooked(sys.stdin.read())
+    asked = session.guarded(root)
     if not asked:
         return 0
     try:
         why = unfinished(root, asked)
     except Exception:   # A fault of the hook's own never holds a turn.
         why = None
-    held = cli.kept(STOPS)
+    held = session.kept(STOPS)
     blocks = held.get("blocks", 0) if held.get("slice") == asked else 0
     if data.get("stop_hook_active") is False or not isinstance(blocks, int):
         blocks = 0      # A stop of a turn of its own: a new count.
     blocks = blocks + 1 if why and blocks < LIMIT else 0
-    cli.keep_json(STOPS, {"slice": asked, "blocks": blocks})
+    session.keep_json(STOPS, {"slice": asked, "blocks": blocks})
     # The figures, on every stop, after the decision and in the time
     # the hook can spare, so that a slow GitHub cannot cost the decision.
     record = data.get("transcript_path")
     try:
-        cli.bounded(MEASURED, lambda: cli.measure_(root, [
+        session.bounded(MEASURED, lambda: finishing.measure_(root, [
             "--record", record] if isinstance(record, str) and record
             else []), "the figures took too long")
     except Exception:

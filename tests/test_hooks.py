@@ -28,7 +28,8 @@ SETTINGS = KIT / ".claude" / "settings.json"
 sys.dont_write_bytecode = True      # These tests leave no bytecode.
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(REPO / "tests"))
-import cli  # noqa: E402
+import session  # noqa: E402
+import slicing  # noqa: E402
 import decide  # noqa: E402
 import test_landing as landing  # noqa: E402
 import test_toolkit as base  # noqa: E402
@@ -166,8 +167,7 @@ class Skill(unittest.TestCase):
     def test_it_gives_the_reviewer_the_runs_setting_for_choices(self):
         # The brief gives it on a line of its own: the first landing's
         # reviewers were not told it (trials/first-landing.md, 5).
-        import cli
-        self.assertTrue(cli.CHOICES)
+        self.assertTrue(slicing.CHOICES)
         self.assertIn("the brief's `Choices` line", " ".join(
             self.body.split()))
 
@@ -226,7 +226,7 @@ class Skill(unittest.TestCase):
                       "among them", said)
         # A look's brief says the same of a look.
         self.assertIn("A question for the owner parks the module",
-                      cli.LOOK_MAY)
+                      slicing.LOOK_MAY)
 
     def test_a_design_lists_every_line_a_person_sees_for_the_owner(self):
         # On the Freezer List three build slices parked on the words of
@@ -320,7 +320,7 @@ class Reviewer(unittest.TestCase):
                       "where the run parks such a choice or the setting was "
                       "not given", said)
         # The brief's line says which, in words the reviewer can match.
-        self.assertTrue(cli.CHOICES["park"].startswith(
+        self.assertTrue(slicing.CHOICES["park"].startswith(
             "this run parks a choice about what the user sees"))
 
     def test_its_line_is_the_sources_and_not_the_diffs(self):
@@ -351,10 +351,9 @@ class Settings(unittest.TestCase):
             "Bash(tools/nisse/nisse:*)", "Bash(git:*)", "Bash(gh api:*)"]})
 
     def test_each_hook_is_the_kits_own_script_run_with_no_bytecode(self):
-        import cli
         hooks = self.settings["hooks"]
-        self.assertEqual(set(hooks), set(cli.HOOKS))
-        for event, script in cli.HOOKS.items():
+        self.assertEqual(set(hooks), set(session.HOOKS))
+        for event, script in session.HOOKS.items():
             with self.subTest(event):
                 group, = hooks[event]
                 # No matcher: it runs for every one of its kind.

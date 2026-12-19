@@ -222,7 +222,7 @@ class Adopt(unittest.TestCase):
         source = (base.TOOLS / "pulls.py").read_text(encoding="utf-8")
         self.assertIn('"merge_method": "merge"', source)
         self.assertIn('about.get("has_issues")', (
-            base.TOOLS / "cli.py").read_text(encoding="utf-8"))
+            base.TOOLS / "running.py").read_text(encoding="utf-8"))
         for setting in ("allow_merge_commit", "delete_branch_on_merge",
                         "has_issues"):
             self.assertIn(f"`{setting}`", self.text + SKILL.read_text(

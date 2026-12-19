@@ -373,7 +373,7 @@ class Skill(unittest.TestCase):
         self.assertIn('`"closed": true`', self.body)
         self.assertIn('`"closed": true`', CLOSE.read_text(encoding="utf-8"))
         self.assertIn('"closed": bool(written)', (
-            helper.TOOLS / "cli.py").read_text(encoding="utf-8"))
+            helper.TOOLS / "slicing.py").read_text(encoding="utf-8"))
 
     def test_a_wait_keeps_a_check_in_that_is_due_by_then(self):
         # The first landing: most wakes ended in `wait`, and each one
@@ -395,7 +395,7 @@ class Skill(unittest.TestCase):
                          r"session's")
 
     def test_a_run_another_keeper_took_is_left_alone(self):
-        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        source = (helper.TOOLS / "slicing.py").read_text(encoding="utf-8")
         self.assertIn("Only the keeper a run's issue names acts on the run.",
                       source)
         self.assertIn("nothing more for it.", source)
@@ -409,7 +409,7 @@ class Skill(unittest.TestCase):
                          r"turn of yours ends\s+without one pending")
 
     def test_what_it_reads_of_the_status_is_what_the_kit_writes(self):
-        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        source = (helper.TOOLS / "checking.py").read_text(encoding="utf-8")
         for name in ("run", "last_run", "reminder", "github", "project"):
             self.assertIn(f"`{name}`", self.body, name)
             self.assertIn(f'"{name}": ', source, name)
@@ -463,7 +463,7 @@ class Skill(unittest.TestCase):
         # sessions this conversation started.
         self.assertIn("`tools/nisse/nisse status --json` names it, at "
                       "`run.flight`", self.body)
-        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        source = (helper.TOOLS / "checking.py").read_text(encoding="utf-8")
         self.assertIn('"flight": ', source)
 
     def test_a_helper_is_given_its_message_word_for_word(self):
@@ -559,7 +559,7 @@ class Close(unittest.TestCase):
         self.assertIn("`tools/nisse/nisse land <pr> --setup`", said)
         # `--setup` refuses while a run is open: the close comes first.
         self.assertIn("the run is closed", said)
-        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        source = (helper.TOOLS / "running.py").read_text(encoding="utf-8")
         words = "--setup`, once the run is closed."
         self.assertTrue(words in source, words)
         # Green is what it is for main, and nothing less.
@@ -609,7 +609,7 @@ class Close(unittest.TestCase):
         self.assertIn("answer `none`", part)
         # The two kinds the analyst gives are the two `run close` takes,
         # each as `run close` is told it.
-        source = (helper.TOOLS / "cli.py").read_text(encoding="utf-8")
+        source = (helper.TOOLS / "running.py").read_text(encoding="utf-8")
         self.assertIn('PROPOSED = ("queue", "ask")', source)
         self.assertIn("MOST_PROPOSED = 3", source)
         for kind in ("queue", "ask"):

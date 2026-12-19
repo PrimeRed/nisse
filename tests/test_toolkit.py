@@ -937,7 +937,7 @@ class Command(Installed):
                           "what is parked", lines)
 
     def test_a_fault_of_the_kits_own_stops_and_says_what_to_do(self):
-        self.edit("tools/nisse/cli.py", "    now = plan.read(root)\n",
+        self.edit("tools/nisse/checking.py", "    now = plan.read(root)\n",
                   "    now = plan.read(root).nothing\n")
         lines = self.nisse("status", code=2)
         self.assertIn("nisse status: stopped on a fault in the kit, not in "

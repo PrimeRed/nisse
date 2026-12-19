@@ -23,7 +23,9 @@ sys.dont_write_bytecode = True
 # The kit, from its own source, as its command runs it.
 runpy.run_path(str(Path(__file__).resolve().parents[1] / "nisse"),
                run_name="nisse")
-import cli  # noqa: E402
+import checking  # noqa: E402
+import session  # noqa: E402
+import shell  # noqa: E402
 import plan  # noqa: E402
 
 LONGEST = 9000          # Characters printed: the platform takes 10,000.
@@ -42,24 +44,24 @@ def setup(root):
                 "so it was not run."]
     if not command:
         return []
-    done = cli.kept(SETUP)
+    done = session.kept(SETUP)
     if done.get("command") == command and done.get("exit") == 0:
         return ["setup: ran already in this session."]
-    result, _, said = cli.checked(
+    result, _, said = shell.checked(
         root, "setup", command, "it is the `setup` of docs/NISSE.md, which "
         "readies a fresh clone. Until it passes, the checks may not start "
         "here", limit=LIMIT)
-    cli.keep_json(SETUP, {"command": command, "exit": result["exit"]})
+    session.keep_json(SETUP, {"command": command, "exit": result["exit"]})
     return said
 
 
 def main():
-    data, root = cli.hooked(sys.stdin.read())
-    cli.keep_json(cli.LIVE, {
+    data, root = session.hooked(sys.stdin.read())
+    session.keep_json(session.LIVE, {
         "source": str(data.get("source") or ""),
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     lines = []
-    for part in (lambda: cli.bounded(STATUS, lambda: cli.status(root)[1], (
+    for part in (lambda: session.bounded(STATUS, lambda: checking.status(root)[1], (
             f"GitHub did not answer in {STATUS} s, so the state is not "
             "shown. `tools/nisse/nisse status` gives it")),
             lambda: setup(root)):
