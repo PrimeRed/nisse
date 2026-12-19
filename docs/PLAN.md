@@ -312,6 +312,7 @@ Dated 7 December 2026 unless a row gives another date.
 | D45 | Before the owner agrees the plan, start has a rough, throwaway version of the main thing made for the owner to try, so that a wrong shape is found and scrapped before anything is designed. It costs more on every new project, which the owner accepted over trying the shape only after the first phase (12 December 2026) |
 | D46 | The nisse aims, in time, at enterprise software. It is proved once, after roll-out: start plans a large, business-sized system, a run builds its first phase, and a coder the owner names reviews the plan and the code. Nothing is built into the nisse for that trial. Until then, a design that would close the door on large systems says so among its decisions (12 December 2026) |
 | D47 | At the end of start, before anything is built, the owner is told that any last checks by hand on the design, such as showing it to a coder, are best made now (12 December 2026) |
+| D48 | GitHub checks only what is to land: a slice's finished push, a parking, and the answers' pull request once, as it lands. Every other commit the nisse makes asks for no check (F25), and so does a landing, whose files passed on its head; `nisse main` reads main's checks through it. A project whose push to main deploys sets `main_push: runs`. In December two projects spent about 3,600 of GitHub's minutes, past the account's allowance, half on repeats and on commits nothing landed (19 December 2026) |
 
 ## 9. Risks
 

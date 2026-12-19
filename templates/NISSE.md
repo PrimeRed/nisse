@@ -19,6 +19,10 @@ run's issue, not here.
 - `sensitive`: the paths where a change is worth showing a coder,
   such as sign-in, payments, stored data and deletion.
 - `extra_sections`: the extra sections this project's module docs use.
+- `main_push: runs`, where it is given: a push to main runs more than
+  the checks, such as a deploy, so every landing has GitHub run it.
+  Left out, a landing asks GitHub to start nothing on main, whose
+  files it checked on the pull request.
 
 ## Publishing
 

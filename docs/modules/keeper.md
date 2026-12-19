@@ -149,17 +149,15 @@ A wake is a GitHub event or a check-in. Each one is the same:
 CI results reach the keeper as events on the pull request (F8).
 Because the keeper opened and subscribed to the pull request before
 the helper started, the helper's finished push is what wakes it.
-The green run on the empty first commit arrives too; `next` answers
-it with `wait`. A rerun was not seen to send an event, so after
-`rerun` the wake is the check-in.
+The empty first commit starts no check (D48). A rerun was not seen
+to send an event, so after `rerun` the wake is the check-in.
 
 **The check-in** is the net under everything else. It is scheduled
 15 minutes ahead when a helper starts, or a fresh one replaces it
 (D41): a slice takes minutes. It is set again at a wake that ends in
 `wait`, for the time `next` gives, unless one still to come already
 falls in the five minutes before then. Under a helper at work `next`
-gives 15 minutes after it began, and 50 after that, so a wake on the
-empty first commit keeps the first check-in. One is pending at a
+gives 15 minutes after it began, and 50 after that. One is pending at a
 time: setting it replaces the one before, and a keeper touches no
 check-in but its own. That catches a helper that died, an event that
 never came, and a keeper that was restarted. It also falls inside

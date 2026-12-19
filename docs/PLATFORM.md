@@ -41,11 +41,16 @@ When a spike is run, its yes or no is recorded here with the date.
 | F22 | A session can ask for a notification to the owner's phone, and the tool answers that it was requested. None arrived when it was tried with the owner in the app, where the tool's own description says it holds back. One arrived on 9 Dec 2026: the keeper, which was the owner's own conversation, asked for it some minutes after the first run closed, with the owner away from the conversation. The tool is `PushNotification`: one line of under 200 characters, sent as `proactive`. By its own description, read 9 Dec 2026, it is skipped when the owner is at the conversation, and says so | tried 8 Dec 2026; seen to arrive 9 Dec 2026 | S16 |
 | F23 | A tap question may be shown on the owner's phone without the message sent before it. The tool's own description, read 13 Dec 2026, says the owner may see only the question while it is open. In the Phase 4 trial a start conversation asked three times whether a summary or a plan was right, pointing each time to a message "above" that it never sent, and the owner tapped yes each time. Whether an answer's preview shows on the phone is not known: the owner could not say | documented; observed 13 Dec 2026 | none |
 | F24 | A session just created reads from outside as idle until its first turn begins. On 13 Dec 2026 a helper read ten seconds after `create_session` as `SESSION_STATUS_IDLE`, in the bucket `REVIEW_READY`, and seven seconds later as running, in `WORKING`. Its `updated_at` stayed at its creation while it worked, so it does not tell the two apart | observed 13 Dec 2026 | none |
+| F25 | GitHub starts no Actions workflow for a push, or for a pull request's opening or new push, whose newest commit's message holds `[skip ci]` (or `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`, or a line `skip-checks: true`). No run is made, so none is counted or billed, and the commit has no check runs. Only the newest commit of a push counts: one whose earlier commit holds it and whose newest does not is checked. A merge through the REST API whose `commit_message` holds it starts nothing on main. A private repository's minutes are billed past the account's monthly allowance, and on 19 Dec 2026 GitHub stopped starting the checks of two of the owner's projects, about 3,600 minutes into December | documented; tried 19 Dec 2026 on `PrimeRed/nisse-test` | none |
 
 ## What these facts decided
 
 - **F1** makes the kit possible: a helper's instructions arrive with
   the clone.
+- **F25** is why a commit that nothing lands says so (D48): the
+  empty first commit, work kept by `park` and `blocked`, and each
+  answer. So does a landing, whose files passed on its pull
+  request's head.
 - **F7** is why a helper may end its turn after opening its pull
   request: waking it inside the hour is cheap (seen: a wake and a
   fix for about 540 k cached tokens and little else). It is also why the

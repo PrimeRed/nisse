@@ -923,7 +923,7 @@ class Command(Installed):
                          ["check", "index", "status", "manifest", "run open",
                           "run close", "run take", "log", "next", "open",
                           "begin", "finish", "measure", "report", "land",
-                          "park", "blocked", "answer", "done-checks"])
+                          "park", "blocked", "answer", "done-checks", "main"])
         self.assertEqual(self.nisse(code=2), lines)
 
     def test_a_subcommand_this_kit_lacks_stops_and_says_what_it_has(self):
@@ -2100,8 +2100,8 @@ class Schema(OnGitHub):
     def test_each_json_form_is_as_shown(self):
         self.assertEqual(sorted(shown()), [
             "answer", "begin", "blocked", "check", "done-checks", "finish",
-            "index", "land", "log", "manifest", "measure", "next", "open",
-            "park", "report", "run close", "run open", "run take",
+            "index", "land", "log", "main", "manifest", "measure", "next",
+            "open", "park", "report", "run close", "run open", "run take",
             "status"])
         self.github(delete_branch_on_merge=False)
         self.park("history")
@@ -4179,7 +4179,8 @@ OPENS = ("The slice `commands` 1 of Tally: add and show (build). Its helper "
          "once its checks are green. The run's log is #7." + FOOT)
 FIRST = ("commands 1: add and show\n\nThe first commit of this slice's "
          "branch. It changes nothing, so that the slice's pull request is "
-         "open before the work starts.\n")
+         "open before the work starts. GitHub starts no check for it: the "
+         "checks run on the work once `finish` pushes it.\n\n[skip ci]\n")
 
 
 class Open(InARun):

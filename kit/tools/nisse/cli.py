@@ -900,7 +900,8 @@ SWITCHED_OFF = "the run was switched off"
 # request's title and body.
 FIRST = ("{title}\n\nThe first commit of this slice's branch. It changes "
          "nothing, so that the slice's pull request is open before the "
-         "work starts.")
+         "work starts. GitHub starts no check for it: the checks run on "
+         "the work once `finish` pushes it.")
 TAKEN_UP = ("{title}\n\nThe work in hand again, as `nisse park` kept it. "
             "A parking of this slice did not land before its run closed, "
             "so the slice goes on from its work. The question it asked is "
@@ -1214,7 +1215,8 @@ def open_(root, args):
         head = head * bool(repo.lacks(root, f"origin/{repo.MAIN}", head))
     made, taken = not head, ""
     if made:
-        head = repo.start(root, branch, FIRST.format(title=title))
+        head = repo.start(root, branch, repo.quiet(FIRST.format(
+            title=title)))
     opened = not pull
     body = PULL.format(
         module=one.module, id=one.id, project=plan.clean(now.name),
@@ -1258,7 +1260,7 @@ def taken_up(root, name, issue, pull, branch, head, title, body):
     kept = repo.parents(root, head)[0]
     commit = repo.made(root, repo.git(root, "rev-parse",
                                       f"{kept}^{{tree}}").strip(),
-                       [head], TAKEN_UP.format(title=title))
+                       [head], repo.quiet(TAKEN_UP.format(title=title)))
     repo.send(root, commit, branch)
     pulls.describe(name, pull, body)
     return commit
@@ -1798,7 +1800,9 @@ def finish_(root, args=()):
     lines += [f"docs: {plan.clean(docs)}. {INDEX} is written.",
               "docs check: ok"]
     title = plan.clean(f"{one.module} {one.id}: {one.title}")
-    head, _ = repo.commit(root, COMMIT.format(title=title))
+    # The head GitHub checks is never one that asks it to start no check.
+    head, _ = repo.commit(root, COMMIT.format(title=title),
+                          empty=repo.unchecked(root, "HEAD"))
     pushed = head != there
     if pushed:
         repo.push(root, on)
@@ -2028,6 +2032,44 @@ def refused(number, rules, fix, about):
         about, result="refused", refused=rules, fix=fix)
 
 
+# What `land --setup` puts on a branch whose head asked GitHub to start
+# no check, as `nisse answer` writes each answer.
+READY = ("Ready for its checks\n\nThe commit before this one asked GitHub "
+         "to start no check. This one changes nothing, and GitHub checks "
+         "it, so that what lands has been checked.")
+
+
+def ready(root, number, pull, there, about, it):
+    """A commit on top of a head that asked GitHub to start no check:
+    its files, so that GitHub checks them. Nothing merges unchecked."""
+    commit = repo.made(root, repo.git(root, "rev-parse",
+                                      f"{there}^{{tree}}").strip(),
+                       [there], READY)
+    try:
+        repo.send(root, commit, pull["branch"])
+    except repo.Failed:
+        return refused(number, [
+            f"its branch {pull['branch']} has moved since GitHub was asked "
+            "for its head commit"], BY_SETUP, about)
+    return 0, [f"land: wait. The head of pull request {number} asked "
+               "GitHub to start no check, so its checks start now, on "
+               f"{commit[:7]}, a commit that changes nothing. Nothing is "
+               "merged yet." + (" `tools/nisse/nisse next` says when to "
+                                "look again." if it else " Run it again "
+                                "once they are green.")], dict(
+        about, result="updated", commit=commit)
+
+
+def quietly(root, one):
+    """Whether a landing asks GitHub to start no check on main: unless
+    the project's main runs more than its checks on a push, as
+    docs/NISSE.md's `main_push: runs` says, or the slice is a release,
+    which main's push may be what cuts."""
+    said = plan.word(plan.front(root / "docs" / "NISSE.md")[0].get(
+        "main_push"))
+    return said != "runs" and not (one and one.kind == "release")
+
+
 def moved(root, branch, old):
     """The commit a branch has once GitHub has moved it on from `old`,
     or nothing when it has not in ten seconds."""
@@ -2192,6 +2234,8 @@ def land_(root, args):
             fix, about)
     checked_ = pulls.runs(name, there)
     said, red = decide.verdict(checked_)
+    if said == "none" and setup and repo.unchecked(root, there):
+        return ready(root, number, pull, there, about, it)
     if said != "green":
         return refused(number, (
             [f"its check `{check}` failed" for check in red[:8]] + [
@@ -2237,7 +2281,7 @@ def land_(root, args):
                              "are green.")], dict(
             about, result="updated", commit=new)
     merge, why, status = pulls.merge(name, pull, plan.clean(
-        f"{pull['title']} (#{number})"))
+        f"{pull['title']} (#{number})"), quiet=quietly(root, one))
     if not merge and status != 409 and not repo.lacks(
             root, there, repo.fetch(root)):
         # Nothing has moved, so asking again would get the same answer.
@@ -2261,6 +2305,34 @@ def land_(root, args):
                   "waits for the owner's answer." if parks else
                   f", and {asked} has landed." if it else ".")], dict(
         about, result=event if parks else "landed", merge=merge)
+
+
+# nisse main
+
+MAIN_SAYS = {"green": "green", "red": "red", "running": "being checked",
+             "none": "unchecked"}
+
+
+def main_(root):
+    """What main's checks say, for a run to start on it: those of its
+    newest commit, or, where that commit is a landing that asked GitHub
+    to start no check, those of the head it landed, whose files it
+    holds (F25). Writes nothing."""
+    step = "nisse main"
+    name = github.repository(root)
+    if not name:
+        return stop(step, NO_ORIGIN, 3)
+    head = repo.fetch(root)
+    checked = repo.counted(root, head)
+    said, red = decide.verdict(pulls.runs(name, checked))
+    landed = checked != head
+    lines = [f"main: {head[:7]} is {MAIN_SAYS[said]}" + (
+        f", by the checks of {checked[:7]}, the head its landing holds the "
+        "files of" if landed else "") + "."]
+    lines += [plan.clean(f"  The check `{one}` failed.") for one in red[:8]]
+    lines += [f"  And {len(red) - 8} more failed."] * (len(red) > 8)
+    return 0, lines, {"commit": head, "checked": checked, "verdict": said,
+                      "failed": red, "landed": landed}
 
 
 # nisse park, nisse blocked
@@ -2373,7 +2445,8 @@ def park(root, args):
                 f"{module.file} has a question of that name already",
                 "Word the question so that it is told apart from those the "
                 "doc holds, and run it again")])
-        head, _ = repo.commit(root, KEPT.format(slice=asked, by="park"))
+        head, _ = repo.commit(root, repo.quiet(KEPT.format(
+            slice=asked, by="park")))
         with repo.aside(root, main) as folder:
             path = folder / module.file
             text = questions.added(finish.field(path.read_bytes().decode(
@@ -2463,7 +2536,8 @@ def blocked(root, args):
     # A broken environment may not take a commit or a push: the report
     # is what counts.
     try:
-        head, _ = repo.commit(root, KEPT.format(slice=asked, by="blocked"))
+        head, _ = repo.commit(root, repo.quiet(KEPT.format(
+            slice=asked, by="blocked")))
         uncommitted = False
     except repo.Failed:
         head, uncommitted = repo.sha(root, "HEAD"), True
@@ -2615,9 +2689,9 @@ def waits(name, lines, about, written, waiting):
     return 0, lines + [
         f"  It waits in pull request {pull['number']}, on the branch "
         f"{ANSWERS}, with any other answer given since the last landing. "
-        f"Land it with `tools/nisse/nisse land {pull['number']} --setup` "
-        f"once its checks are green. {pull['url']}"], dict(
-        about, pr=pull["number"], url=pull["url"], opened=opened)
+        f"GitHub checks it once `tools/nisse/nisse land {pull['number']} "
+        f"--setup` asks, and lands it when they are green. {pull['url']}"
+    ], dict(about, pr=pull["number"], url=pull["url"], opened=opened)
 
 
 def checked_in(root, folder, base, message):
@@ -2631,7 +2705,7 @@ def checked_in(root, folder, base, message):
         return None, (1, report + [
             "answer: stopped at the docs, as the answer would leave them. "
             "Nothing was written."])
-    commit = repo.made(root, repo.tree(folder), [base], message)
+    commit = repo.made(root, repo.tree(folder), [base], repo.quiet(message))
     repo.send(root, commit, ANSWERS)
     return commit, None
 
@@ -2957,6 +3031,8 @@ COMMANDS = {
                "yes to. Given nothing, lists what waits on the owner"),
     "done-checks": (done_checks, "runs the done-check of every module "
                     "whose files the branch changed. For CI"),
+    "main": (main_, "what main's checks say: those of its newest commit, "
+             "or of the head a landing holds the files of. Writes nothing"),
 }
 # These take arguments.
 TAKES = ("run open", "run close", "run take", "log", "next", "open", "begin",

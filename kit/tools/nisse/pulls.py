@@ -205,15 +205,20 @@ def reruns(name, checked):
                                if run["run"]})]
 
 
-def merge(name, pull, title):
+def merge(name, pull, title, quiet=False):
     """Merge a pull request whose head is still the commit that was
     checked: GitHub refuses any other. Gives the commit main has for
     it, or nothing with GitHub's reason and the status it answered:
-    409 for a head that has moved."""
+    409 for a head that has moved. A `quiet` merge asks GitHub to start
+    no check on main for it: it holds just the files of the head that
+    was checked, since the head is up to date with main (F25)."""
+    sent = {"sha": pull["head"], "merge_method": "merge",
+            "commit_title": title}
+    if quiet:
+        sent["commit_message"] = repo.quiet(pull["title"])
     try:
-        said = github.call(name, "PUT", f"/pulls/{pull['number']}/merge", {
-            "sha": pull["head"], "merge_method": "merge",
-            "commit_title": title})
+        said = github.call(name, "PUT", f"/pulls/{pull['number']}/merge",
+                           sent)
     except github.Refused as error:
         if error.status not in (405, 409, 422):
             raise

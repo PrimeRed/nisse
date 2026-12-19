@@ -23,6 +23,7 @@ import github  # noqa: E402
 import land  # noqa: E402
 import plan  # noqa: E402
 import pulls  # noqa: E402
+import repo  # noqa: E402
 
 KEEPER = ("--me", "session_keeper")
 CODE = '''"""commands: what a person types. See docs/modules/commands.md."""
@@ -1226,7 +1227,8 @@ class Land(OnASlice):
         self.assertEqual(self.held("sent")[0], [
             f"PUT /pulls/{self.number}/merge", {
                 "sha": made, "merge_method": "merge", "commit_title":
-                f"commands 1: add and show (#{self.number})"}])
+                f"commands 1: add and show (#{self.number})",
+                "commit_message": "commands 1: add and show\n\n[skip ci]"}])
         self.assertEqual(self.head(), made)
         self.assertEqual(self.entries("landed"), [{
             "event": "landed", "slice": "commands-1", "pr": self.number,
@@ -1759,6 +1761,113 @@ class Land(OnASlice):
         self.assertEqual(self.main(), before)
 
 
+class Quiet(OnASlice):
+    """D48: GitHub checks what is to land, once. The commits nothing
+    lands ask it to start no check, and so does a landing, whose files
+    were checked on the head it lands (F25)."""
+
+    def message(self, commit):
+        return base.subprocess.run(
+            ["git", "--git-dir", str(self.remote), "log", "-1",
+             "--format=%B", commit], capture_output=True,
+            text=True).stdout.rstrip("\n")
+
+    def test_only_the_work_and_never_the_opening_is_checked(self):
+        made = self.finished()
+        self.assertTrue(repo.quiets(self.message(f"{made}^")))
+        self.assertFalse(repo.quiets(self.message(made)))
+
+    def test_a_landing_asks_for_no_check_on_main(self):
+        made = self.finished()
+        self.land()
+        merge = self.main()
+        self.assertEqual(self.message(merge), "commands 1: add and show "
+                         f"(#{self.number})\n\ncommands 1: add and show"
+                         "\n\n[skip ci]")
+        self.assertEqual(self.at(f"{merge}^{{tree}}"),
+                         self.at(f"{made}^{{tree}}"))
+
+    def test_main_is_read_by_the_checks_of_the_head_it_landed(self):
+        made = self.finished()
+        self.land()
+        merge = self.main()
+        self.assertEqual(self.nisse("main"), [
+            f"main: {merge[:7]} is green, by the checks of {made[:7]}, the "
+            "head its landing holds the files of."])
+        said = json.loads(self.nisse("main", "--json")[0])
+        self.assertEqual(said, {
+            "commit": merge, "checked": made, "verdict": "green",
+            "failed": [], "landed": True})
+        self.assertEqual(base.shape(said), base.shape(base.shown()["main"][0]))
+        self.checks(made, base.RED)
+        self.assertEqual(self.nisse("main"), [
+            f"main: {merge[:7]} is red, by the checks of {made[:7]}, the "
+            "head its landing holds the files of.",
+            "  The check `checks` failed."])
+
+    def test_a_main_that_asked_for_no_check_and_holds_more_is_unchecked(self):
+        self.finished()
+        self.land()
+        merge = self.main()
+        self.git("fetch", "-q", "origin", at=self.work)
+        self.git("checkout", "-q", "--detach", "origin/main", at=self.work)
+        later = self.commit(self.work, "README.md", "Tally\n",
+                            "more\n\n[skip ci]", push="main")
+        self.assertNotEqual(later, merge)
+        self.assertEqual(self.nisse("main"), [
+            f"main: {later[:7]} is unchecked."])
+        self.assertEqual(json.loads(self.nisse("main", "--json")[0])[
+            "verdict"], "none")
+
+    def test_a_marked_head_is_never_what_finish_leaves_to_be_checked(self):
+        """A helper's own commit that asked for no check gets one on top
+        that does not ask, even where it changes nothing."""
+        first = self.finished()
+        self.git("commit", "-q", "--allow-empty", "-m", "wip [skip ci]",
+                 at=self.work)
+        self.git("push", "-q", "origin", f"HEAD:refs/heads/{self.branch}",
+                 at=self.work)
+        self.finish()
+        made = self.head()
+        self.assertFalse(repo.quiets(self.message(made)))
+        self.assertTrue(repo.quiets(self.message(f"{made}^")))
+        self.assertEqual(self.at(f"{made}^{{tree}}"),
+                         self.at(f"{first}^{{tree}}"))
+
+    def test_a_release_and_a_main_that_runs_more_land_checked(self):
+        release = type("Slice", (), {"kind": "release"})()
+        build = type("Slice", (), {"kind": "build"})()
+        self.assertEqual((cli.quietly(self.root, build),
+                          cli.quietly(self.root, release),
+                          cli.quietly(self.root, None)), (True, False, True))
+        self.on_main(("docs/NISSE.md", "sensitive:",
+                      "main_push: runs\nsensitive:"))
+        self.assertFalse(cli.quietly(self.root, build))
+
+
+class Loud(OnASlice):
+    """A project whose main does more on a push than its checks, such as
+    publishing, says so in docs/NISSE.md, and its landings are checked
+    on main as before."""
+
+    def ground(self):
+        self.on_main(("docs/NISSE.md", "sensitive:",
+                      "main_push: runs\nsensitive:"))
+
+    def test_its_landing_asks_for_main_to_be_checked(self):
+        made = self.finished()
+        self.land()
+        merge = self.main()
+        self.assertNotIn("commit_message", self.held("sent")[0][1])
+        self.assertEqual(self.nisse("main"), [
+            f"main: {merge[:7]} is unchecked."])
+        self.checks(merge, base.GREEN)
+        self.assertEqual(json.loads(self.nisse("main", "--json")[0]), {
+            "commit": merge, "checked": merge, "verdict": "green",
+            "failed": [], "landed": False})
+        self.assertNotEqual(merge, made)
+
+
 class Setup(OnASlice):
     """7. What start or adapt wrote lands with `--setup`, between runs."""
 
@@ -1813,6 +1922,30 @@ class Setup(OnASlice):
             "land", "20", "--setup", "--json")[0]), {
             "pr": 20, "slice": None, "commit": self.made,
             "result": "landed already", "merge": merge})
+
+    def test_a_head_that_asked_for_no_check_gets_one_that_does(self):
+        """As `nisse answer` leaves its branch: GitHub checked nothing
+        there, and `--setup` has it check the head's files."""
+        self.close_the_run()
+        before = self.main()
+        self.git("commit", "-q", "--allow-empty", "-m",
+                 "Answers\n\n[skip ci]", at=self.work)
+        self.git("push", "-q", "origin", "HEAD:refs/heads/adapt/kit",
+                 at=self.work)
+        marked = self.at("HEAD", self.work)
+        said = self.setup()
+        ready = self.at("refs/heads/adapt/kit")
+        self.assertEqual(said, [
+            "land: wait. The head of pull request 20 asked GitHub to start "
+            f"no check, so its checks start now, on {ready[:7]}, a commit "
+            "that changes nothing. Nothing is merged yet. Run it again once "
+            "they are green."])
+        self.assertEqual((self.at(f"{ready}^"), self.at(f"{ready}^{{tree}}")),
+                         (marked, self.at(f"{marked}^{{tree}}")))
+        self.assertEqual(self.main(), before)
+        self.checks(ready, base.GREEN)
+        self.setup()
+        self.assertEqual(self.at(f"{self.main()}^2"), ready)
 
     def test_it_still_wants_green_checks_and_the_two_steps(self):
         self.close_the_run()

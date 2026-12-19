@@ -808,7 +808,7 @@ with the `merge`, in place of `landed`: the slice has not landed.
 | `landed already` | 0 | merged before. The `landed` entry is written where the log lacks it, and only for the commit the log names with green checks: any other merge stops `land` with exit code 2, as no landing of the run's |
 | `parked` | 0 | a parking merged now |
 | `parked already` | 0 | a parking merged before. Its entry is written where the log lacks it |
-| `updated` | 0 | main had moved on, so GitHub was asked to bring the branch up to date. `commit` is its new head, there is no `merge`, and nothing is merged: the checks run again, and `nisse next` says when to look |
+| `updated` | 0 | main had moved on, so GitHub was asked to bring the branch up to date; or, with `--setup`, the head asked GitHub to start no check, as `nisse answer` leaves it, so a commit that changes nothing was put on top. `commit` is the new head, there is no `merge`, and nothing is merged: the checks run, and `nisse next` says when to look |
 | `refused` | 1 | the gate said no, or something moved under the merge, and nothing is merged |
 
 ```json
@@ -847,6 +847,11 @@ Where GitHub will not merge though nothing has moved, as with merge
 commits switched off or a rule on main, `land` stops with exit code
 3, and `stopped` and `fix`: asked again it would get the same
 answer.
+
+A merge asks GitHub to start no check on main (D48): its message
+ends with `[skip ci]`, as its head, up to date with main, holds the
+same files and was checked. A release slice's does not, nor any
+where docs/NISSE.md says `main_push: runs`.
 
 ## `nisse run take --json`
 
@@ -1049,6 +1054,24 @@ several modules share is run once. `not_run` holds a done-check that
 is a trial's or is not named. `gone` names a module that owned a
 changed path and whose doc the branch no longer has. That fails it,
 as a done-check that fails does, with exit code 1.
+
+## `nisse main --json`
+
+`nisse main`: what main's checks say, as a run reads them before it
+starts. It writes nothing, and its exit code is 0 whatever they say.
+
+```json
+{"commit": "4567def4567def4567def4567def4567def4567d",
+ "checked": "0123abc0123abc0123abc0123abc0123abc0123a",
+ "verdict": "green", "failed": [], "landed": true}
+```
+
+`commit` is main's newest. `checked` is the commit whose checks
+stand for it: itself, or, where it is a landing that asked GitHub to
+start no check and holds just the files of the head it landed, that
+head, and then `landed` is true. `verdict` is `green`, `red`,
+`running` or `none`, as `nisse next` reads a slice's checks, and
+`failed` names the checks that failed.
 
 ## `nisse manifest --json`
 

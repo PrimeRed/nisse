@@ -1025,7 +1025,9 @@ class OwnFormat(OnTheFixture):
                 ("extra_sections:\n  - [Budget]",
                  "`extra_sections` is not a list", "`[Budget]`"),
                 ("limits: {module 40 KB}", "line 8 cannot be read",
-                 "`name: value`")]:
+                 "`name: value`"),
+                ("main_push: always", "`main_push` is not one of `quiet` "
+                 "or `runs`", "Write it as one of `quiet` or `runs`")]:
             with self.subTest(line):
                 self.setUp()
                 self.setting(line)

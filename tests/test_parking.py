@@ -18,6 +18,7 @@ import test_toolkit as base  # noqa: E402
 import cli  # noqa: E402
 import plan  # noqa: E402
 import questions  # noqa: E402
+import repo  # noqa: E402
 import run as runs  # noqa: E402
 
 ASKED = ("Should `add` print the new count?",
@@ -53,7 +54,11 @@ class Park(slices.OnASlice):
             f"  Your work in hand is kept in the branch's history, as "
             f"{kept[:7]}. None of it is in what lands.", END])
         # The work in hand is the first parent: kept, and not landed.
+        # GitHub checks the parking, and not the work kept (D48).
         self.assertEqual(self.at(f"{kept}^1"), first)
+        self.assertEqual([repo.quiets(self.git(
+            "log", "-1", "--format=%B", one, at=self.work))
+            for one in (kept, made)], [True, False])
         self.assertEqual(self.git("show", f"{kept}:tally/commands.py",
                                   at=self.work), slices.CODE)
         # What the parking holds is main with the doc and the index.
@@ -396,9 +401,10 @@ class Answer(slices.OnASlice):
             "docs/modules/commands.md: Yes, as `apples: 3`.",
             "  `commands` goes from `parked` to `approved`.",
             f"  It waits in pull request {pr}, on the branch nisse/answers, "
-            "with any other answer given since the last landing. Land it "
-            f"with `tools/nisse/nisse land {pr} --setup` once its checks are "
-            f"green. https://github.com/tally/tally/pull/{pr}"])
+            "with any other answer given since the last landing. GitHub "
+            f"checks it once `tools/nisse/nisse land {pr} --setup` asks, and "
+            f"lands it when they are green. "
+            f"https://github.com/tally/tally/pull/{pr}"])
         doc = self.doc()
         self.assertRegex(doc, r"### Should `add` print the new count\?\n\n"
                          r"Decided: Yes, as `apples: 3`, by the owner, "
@@ -496,6 +502,9 @@ class Answer(slices.OnASlice):
         self.answer("commands", "Should `add` print", "1")
         pr = self.held("pulls")[-1]["number"]
         head = self.at("refs/heads/nisse/answers")
+        # GitHub checks nothing as answers are written (D48).
+        self.assertTrue(repo.quiets(self.git("log", "-1", "--format=%B",
+                                             head, at=self.remote)))
         self.checks(head, base.GREEN)
         said = self.nisse("land", str(pr), "--setup")
         self.assertIn(f"land: pull request {pr} is merged into main", said[0])

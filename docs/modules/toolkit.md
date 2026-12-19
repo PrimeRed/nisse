@@ -21,6 +21,7 @@ slices:
   - {id: 7, kind: build, title: "revert, the screenshot step, and the dependency and coder's-look marks", size: M, state: todo, phase: 5}
   - {id: 8, kind: build, title: "the Phase 2 trial's asks: looks add slices, ceilings beside medians, parkings priced", size: S, state: landed, phase: 3}
   - {id: 9, kind: build, title: "the Phase 3 trial's asks: briefs after a parking and for a look, ceilings from the project", size: M, state: landed, phase: 4}
+  - {id: 10, kind: build, title: "GitHub checks only what lands, and main", size: S, state: landed, phase: 4}
 ---
 
 # toolkit: the `nisse` command
@@ -58,13 +59,14 @@ every later step.
 | `nisse check` | helper, CI | the docs check (see [`doc-model`](doc-model.md)), the kit's checksums, then the project's quick checks. Writes nothing |
 | `nisse done-checks` | CI | runs the done-check of every module whose files the diff touches |
 | `nisse index` | `finish` | regenerates `docs/INDEX.md` from the module docs and the shelf |
-| `nisse status` | everyone; the session-start hook | one screen: the run, what is now and next, what is parked, the last landing |
+| `nisse status` | everyone; the session-start hook | one screen: the run, now and next, what is parked, the last landing |
 | `nisse run open` / `close` / `take` | keeper | opens the run issue; closes the run; hands the run to another keeper |
 | `nisse next` | keeper | decides the keeper's next action and prints it as JSON |
 | `nisse open <slice>` | keeper | makes the slice's branch with an empty first commit, pushes it and opens the slice's pull request, before the helper starts (D34) |
 | `nisse begin <slice>` | helper | checks out the slice's branch, confirms the hooks are live, and prints the brief |
 | `nisse finish` | helper | the checks, the doc updates, the measurement, the commit and the push to the slice's pull request |
 | `nisse land <pr>` | keeper | proves the pull request is safe to merge and merges it |
+| `nisse main` | keeper, start, adapt | main's checks (D48) |
 | `nisse park "<question>" "<answer>: <why>" … undo=<yes\|no>` | helper | pushes main with the module `parked`, the question and the index to the slice's pull request. The work in hand stays in the branch's history, out of what lands |
 | `nisse blocked "<what>"` | helper | keeps the work in hand on the branch and reports a broken task or environment to the run issue |
 | `nisse answer <module> <question> <choice>` | keeper, start, adapt, between runs | writes the owner's answer under a question or into a choice taken for review, takes the module on when no blocking question is left, and waits on the branch `nisse/answers` in one pull request, landed with `--setup`. Alone, it lists what waits; with `--process`, it keeps the owner's yes to an analyst's proposal |
@@ -91,10 +93,7 @@ issue labelled `nisse-run` is the current run; there is at most one.
 - `nisse next --me <session>` refuses any session but the keeper the
   issue names. `nisse run take` writes a new keeper in, so a second
   conversation can take over and two can never act at once.
-- **Who may write it** (D28). The issue and its entries count only
-  when their author can write to the repository. A comment from
-  anyone else is ignored, so a stranger on a public project cannot
-  write into the log.
+- **Who may write it**: only an author with write access (D28).
 - **Switching a run off.** The owner closes the run issue by hand,
   which GitHub's phone app can do, or says "stop the nisse" in any
   conversation with the skill, which logs `stop`. Either way the
@@ -116,7 +115,7 @@ open pull requests, and prints exactly one action:
 
 | Action | When |
 |---|---|
-| `land` | the slice's pull request has a green run on its head commit, and `finish` logged that commit. A green run on the empty first commit lands nothing |
+| `land` | the slice's pull request has a green run on its head commit, and `finish` logged that commit |
 | `send_back` | the pull request is red on its merits with attempts left, conflicts with `main`, or is green with a diff that `land` refuses. The reason and the failing lines are given |
 | `rerun` | a red run that passed locally and has not been rerun yet |
 | `wait` | the helper is working, a CI run is in progress, or usage is at a limit. A wake time is given |
@@ -141,10 +140,10 @@ slice, is not left alone by the settings, and:
   took in, for a module that is `building` or `built`;
 - **garden:** always.
 
-A `start` action names the model the slice gets: the lighter one
-for a garden slice, the owner's for every other kind (D25). It also
-carries the helper's first message, whole, for the keeper to pass
-on unchanged (see [`helper`](helper.md)).
+A `start` action names the slice's model, the lighter one for a
+garden slice and the owner's for the rest (D25), and carries the
+helper's first message whole, for the keeper to pass on unchanged
+(see [`helper`](helper.md)).
 
 Modules are taken by `phase`, then `order`, then name; a module's
 slices by id. Building comes first.
@@ -153,15 +152,13 @@ next phase follow (D15), and then `close`.
 
 ### `nisse begin`
 
-Run by the helper as its first step. The helper's first message
-gives the goal and names this command for the details, so the brief
-reaches the helper from the script, word for word. The brief adds
-detail to a task the first message gave. It cannot give the task
-(F18).
+Run by the helper first. Its first message gives the goal and names
+this command, so the brief comes from the script word for word. It
+adds detail to the task the first message gave, and cannot give the
+task (F18).
 
-1. Checks out `nisse/<module>-<slice id>`, the branch the keeper
-   opened with `nisse open`, with whatever an earlier helper pushed
-   to it.
+1. Checks out `nisse/<module>-<slice id>`, the branch `nisse open`
+   made, with what an earlier helper pushed to it.
 2. Confirms the hooks are installed and ran in this session, and
    that the checks start. Otherwise: `nisse blocked`.
 3. Prints the brief, copied and never composed: the slice (module,
@@ -245,7 +242,8 @@ main has changed by anything but a landing of its own.
    moved without conflict: it updates the branch through the API,
    logs the new head commit as the finished one, and prints `wait`.
 7. Merges with the head commit's hash as a guard, so a commit pushed
-   after the checks ran cannot be merged. It leaves the branch: a
+   after the checks ran cannot be merged, and asks for no check on
+   main (D48). It leaves the branch: a
    session cannot delete one (F16). GitHub deletes it instead, once
    the owner has turned on "Automatically delete head branches".
 8. Logs the landing with three things for the return report: the
@@ -589,6 +587,9 @@ None.
     branch's docs and main's, `review` and `report` from main's.
 
   Sized M: about 200 lines of code, 130 of tests.
+
+- **Slice 10, 19 December 2026.** GitHub checks only what lands,
+  as D48 says.
 
 This doc's cap is 36 KB, raised by the owner: see "Left for others"
 in [`doc-model`](doc-model.md).

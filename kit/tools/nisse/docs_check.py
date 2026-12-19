@@ -28,7 +28,11 @@ SECTIONS = ["Purpose", "Behaviour", "Interface", "Acceptance", "Decisions",
             "Map", "Open questions", "Built"]
 SETTINGS = ["name", "setup", "quick_check", "full_check", "screenshot",
             "sensitive", "extra_sections", "sections", "limits",
-            "module_docs"]
+            "module_docs", "main_push"]
+# What a push to main runs: only the checks, so that a landing asks
+# GitHub to start none (`quiet`, as where the setting is not given), or
+# more than the checks, such as a deploy, so that every landing runs it.
+MAIN_PUSH = ["quiet", "runs"]
 # In KB of 1000 bytes, or in lines. `module` is every module doc, and
 # `must-read` is CLAUDE.md, docs/RULES.md and one module doc together.
 LIMITS = {"CLAUDE.md": "200 lines", "docs/PLAN.md": "12 KB",
@@ -424,6 +428,8 @@ class Check:
                 self.fail(file, f"`{name}` is not a setting",
                           f"The settings are {listed(SETTINGS)}. Take it "
                           "out, or give it the name that was meant")
+        self.setting(fields, "main_push", lambda said: said in MAIN_PUSH,
+                     f"one of {listed(MAIN_PUSH, 'or')}")
         self.sections = self.setting(
             fields, "sections", words, "a list, as `[Purpose, Design]`")
         self.own_sections = bool(self.sections)

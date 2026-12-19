@@ -10,7 +10,7 @@ again.
 |---|---|---|---|---|---|
 | [`trials`](modules/trials.md) | test | building | 0 |  | 4 of 10 |
 | [`doc-model`](modules/doc-model.md) | format | built | 1 |  | 2 of 2 |
-| [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 8 of 9 |
+| [`toolkit`](modules/toolkit.md) | tool | building | 1 | `doc-model` | 9 of 10 |
 | [`helper`](modules/helper.md) | kit | building | 2 | `toolkit` | 3 of 4 |
 | [`keeper`](modules/keeper.md) | skill | building | 2 | `toolkit`, `helper` | 4 of 5 |
 | [`adapt`](modules/adapt.md) | skill | building | 3 | `doc-model`, `toolkit`, `helper`, `keeper` | 3 of 7 |

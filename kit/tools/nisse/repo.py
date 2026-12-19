@@ -19,6 +19,13 @@ from pathlib import Path
 
 MAIN = "main"
 BRANCHES = "nisse/"         # A slice's branch is `nisse/<module>-<id>`.
+# What a commit's message holds where GitHub is to start no check for
+# it: a push, or a pull request whose head it is (F25). Only the
+# newest commit of a push counts.
+QUIET = "[skip ci]"
+# Every way of saying it that GitHub reads.
+QUIETS = re.compile(r"\[(skip ci|ci skip|no ci|skip actions|actions skip)\]"
+                    r"|^skip-checks: *true$", re.I | re.M)
 # Git never stops to ask for a name or a password, and it answers in
 # the words this file looks for.
 ASKS_NOTHING = {"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
@@ -113,6 +120,37 @@ class At:
             if about.split()[1:2] == ["blob"] and file.endswith(".md"):
                 found.append(file)
         return sorted(found)
+
+
+def quiet(message):
+    """A commit's message with the line that asks GitHub to start no
+    check for it, at its end."""
+    return message.rstrip("\n") + "\n\n" + QUIET
+
+
+def quiets(message):
+    """True for a commit's message that asks GitHub to start no check
+    for it."""
+    return bool(QUIETS.search(message or ""))
+
+
+def unchecked(root, commit):
+    """True for a commit that GitHub starts no check for, by its
+    message."""
+    return quiets(git(root, "log", "-1", "--format=%B", commit))
+
+
+def counted(root, commit):
+    """The commit whose checks stand for a commit: itself, or, for a
+    landing that asked GitHub to start no check, the head of the pull
+    request it landed. Such a landing is a merge whose files are just
+    its second parent's, so those checks were run on what it holds."""
+    two = parents(root, commit)
+    if len(two) != 2 or not unchecked(root, commit):
+        return commit
+    trees = [git(root, "rev-parse", f"{one}^{{tree}}").strip()
+             for one in (commit, two[1])]
+    return two[1] if trees[0] == trees[1] else commit
 
 
 def made(root, tree, parents, message):
@@ -278,14 +316,14 @@ def merges_to(root, head, one, other):
         root, "rev-parse", f"{head}^{{tree}}").strip()
 
 
-def commit(root, message):
+def commit(root, message, empty=False):
     """Commit everything the working tree holds that git does not
     ignore. Gives the commit the branch is at, and whether one was
-    made."""
+    made. With `empty`, a commit is made where nothing changed too."""
     git(root, "add", "-A")
-    made = bool(git(root, "status", "--porcelain").strip())
+    made = bool(git(root, "status", "--porcelain").strip()) or empty
     if made:
-        git(root, "commit", "--quiet", "-m", message)
+        git(root, "commit", "--quiet", "--allow-empty", "-m", message)
     return sha(root, "HEAD"), made
 
 

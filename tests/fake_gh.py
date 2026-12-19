@@ -266,7 +266,9 @@ def answer(state, method, path, query, sent):
                 return 405, {"message": "Base branch was modified. Review "
                              "and try the merge again."}
             made = merged(state, one.get("base", "main"), one["ref"],
-                          sent.get("commit_title", "Merge"))
+                          "\n\n".join(sent[key] for key in (
+                              "commit_title", "commit_message")
+                              if key in sent) or "Merge")
             if not made:
                 return 405, {"message": "Pull Request is not mergeable"}
             one.update(sha=head(state, one), state="closed", merged=True,
