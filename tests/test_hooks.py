@@ -39,7 +39,7 @@ COMMAND = re.compile(r"tools/nisse/nisse ([a-z][a-z-]*)")
 # A finding, as the reviewer writes one: its number, its rating, what
 # it is about, and its file and line.
 FINDING = re.compile(r"\d+\. (high|medium|low), "
-                     r"(acceptance \d+|rule|correctness), `[^`:]+:\d+`: \S")
+                     r"(acceptance \d+|rule|design|correctness), `[^`:]+:\d+`: \S")
 # What starts a value that YAML reads as more than words.
 MORE_THAN_WORDS = tuple("[{\"'|>*&!%@`#")
 
@@ -177,6 +177,25 @@ class Skill(unittest.TestCase):
                       "`files`", "`sources`", "`approved`", "`affects:`"):
             self.assertIn(field, said)
 
+    def test_it_designs_and_builds_to_the_five_principles(self):
+        # D49: in a design, the Interface and its seams; in code, the
+        # five, and among what is always done.
+        said = " ".join(self.body.split())
+        for words in ("**The five principles (SOLID)**, in a design and in "
+                      "code", "one job to each module, file and function",
+                      "behaviour added at a seam, not by editing what others "
+                      "rely on", "a stand-in keeps the whole contract",
+                      "each user gets the narrowest interface",
+                      "higher-level code depends on interfaces, never on a "
+                      "lower part's insides"):
+            self.assertIn(words, said)
+        design = " ".join(re.findall(r"^\| design \|(.+)\|$", self.body,
+                                     re.M))
+        self.assertIn("Its Interface is the narrowest each user needs, and "
+                      "names its seams", design)
+        always, = re.findall(r"^\| Always \|(.+)\|$", self.body, re.M)
+        self.assertIn("keep the five principles", always)
+
     def test_it_has_each_command_run_alone(self):
         # A pipe hides the exit code a stop is told by.
         self.assertIn("as written and alone", " ".join(self.body.split()))
@@ -259,9 +278,24 @@ class Reviewer(unittest.TestCase):
         self.assertEqual(set(self.fields),
                          {"name", "description", "tools", "model"})
 
-    def test_it_is_told_the_three_things_to_look_for(self):
-        for word in ("Acceptance", "Rules", "Correctness"):
+    def test_it_is_told_the_four_things_to_look_for(self):
+        for word in ("Acceptance", "Rules", "Correctness", "Design"):
             self.assertRegex(self.body, rf"(?m)^\d\. \*\*{word}")
+
+    def test_it_finds_a_break_of_the_five_principles(self):
+        # The owner's decision of 19 December 2026 (D49): the nisse
+        # designs and builds to SOLID, and the review finds a break.
+        said = " ".join(self.body.split())
+        for words in ("the five principles (SOLID)",
+                      "a second job for a module, file or function",
+                      "where a seam would take it",
+                      "a stand-in that accepts or promises less",
+                      "a user tied to more than it uses",
+                      "code reaching past an interface",
+                      "In a design, an Interface wider than needed",
+                      "`rule`, `design` or `correctness`",
+                      "or a design break"):
+            self.assertIn(words, said)
 
     def test_it_reads_the_rules_and_the_module_doc(self):
         self.assertIn("`docs/RULES.md`", self.body)

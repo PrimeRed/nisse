@@ -55,7 +55,8 @@ ends when a run could begin.
    summaries. Shallow research is the commonest cause of a bad plan
    (R7).
 4. **Architecture.** The components, the contract every module
-   meets, what the build refuses. Project-wide decisions go to
+   meets, the seams the five principles need (D49), what the build
+   refuses. Project-wide decisions go to
    `docs/PLAN.md`, each once. Before the owner agrees it, a rough
    version of the main thing is made for the owner to try, and
    thrown away whatever the answer: a wrong shape is found and
@@ -89,7 +90,10 @@ ends when a run could begin.
 ### What makes a good breakdown
 
 - **One sentence, no "and".** A module that needs "and" is two
-  modules (R1).
+  modules (R1): each has one reason to change.
+- **Calls go one way.** A module uses what it builds on through
+  that module's Interface, the narrowest it needs, and never its
+  insides (D49).
 - **A slice is about half a day of an expert's work**, to begin
   with: S or M, rarely L. The project's own medians replace that
   guess once slices land (R22).
@@ -140,8 +144,8 @@ A structure passes when:
 
 1. every module has a doc in a valid state, and `nisse check` is
    green;
-2. every module passes the one-sentence test and its doc is within
-   its cap;
+2. every module passes the one-sentence test, the architecture
+   names its seams, and each doc is within its cap;
 3. every phase ends with a walkthrough module; every module of the
    first phase is `approved`, with observable
    acceptance lines and a done-check; every other module is at least

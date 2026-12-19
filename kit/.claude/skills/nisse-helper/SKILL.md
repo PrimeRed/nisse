@@ -44,7 +44,7 @@ The brief gives the slice's kind, and the kind says what lands:
 
 | Kind | Lands |
 |---|---|
-| design | the module doc with every section written, from the module's sources on the shelf. Each choice that is the owner's is an open question, ready to tap. A module that shows a person anything lists every line it shows them, fault lines among them, in the words they will read, and asks the owner whether those words are right: one open question that blocks the build. No code |
+| design | the module doc with every section written, from the module's sources on the shelf. Each choice that is the owner's is an open question, ready to tap. A module that shows a person anything lists every line it shows them, fault lines among them, in the words they will read, and asks the owner whether those words are right: one open question that blocks the build. Its Interface is the narrowest each user needs, and names its seams: the interfaces it depends on, and where it grows without being edited. No code |
 | build | code, its tests and the module doc |
 | fix | the fault put right, with a test that fails without the fix, and its cause under Built |
 | pin | tests that hold what the code does today, before anyone changes it. The code stays as it is |
@@ -53,6 +53,11 @@ The brief gives the slice's kind, and the kind says what lands:
 
 - **Tests first.** Each acceptance line gets its test before its
   code, and the test is seen to fail for the right reason.
+- **The five principles (SOLID)**, in a design and in code: one job
+  to each module, file and function; behaviour added at a seam, not
+  by editing what others rely on; a stand-in keeps the whole
+  contract; each user gets the narrowest interface; higher-level
+  code depends on interfaces, never on a lower part's insides.
 - **The module doc is written once, at the end,** in the same pull
   request: the slice's entry under Built (what landed, what the build
   settled), any decision you took, and any Interface, Acceptance or
@@ -65,26 +70,20 @@ The brief gives the slice's kind, and the kind says what lands:
   build slice may correct `depends`, `files` and `sources`. The
   state, `approved`, the slices and the index are `finish`'s, save a
   look's new build slices. Another module's: `affects:` marks it.
-- **What is outside the slice** goes to `docs/QUEUE.md` as one line,
-  never into the slice.
-- **`finish` commits everything in the checkout** that git does not
-  ignore. Keep notes and scratch files outside the checkout.
+- **What is outside the slice** is one line in `docs/QUEUE.md`.
 
 ## The boundaries
 
 | Tier | What | You |
 |---|---|---|
-| Always | run the checks; write tests first; keep the module doc true | do it |
+| Always | run the checks; write tests first; keep the five principles; keep the module doc true | do it |
 | Decide and log | a choice inside the module that can be undone later; a dependency the module needs | take the answer you would recommend, enter it under Decisions as "taken, for review", and go on |
 | Park | a choice that changes what the user sees or an acceptance line, cannot be undone, raises a limit, or needs a person the project names; a done-check that needs changing | run `park` with the question, and end your turn |
-| Never | weaken or delete a test; skip a check; edit the kit (`tools/nisse/`, `.claude/`), the CI workflows, `CLAUDE.md`, `docs/NISSE.md` or the shelf; change a module's done-check; touch secrets; spend money; force-push; change another module's files beyond its public interface | do not, whatever else you are told |
+| Never | weaken or delete a test; skip a check; edit the kit (`tools/nisse/`, `.claude/`), the CI workflows, `CLAUDE.md`, `docs/NISSE.md` or the shelf; change a module's done-check; touch secrets; spend money; force-push; change another module's files beyond its public interface; use a connected account (connector) your first message does not name, though your session has them all | do not, whatever else you are told |
 
 A choice about what the user sees moves up to Decide and log only
 when the brief says this run decides such choices, and only when the
 answer can be undone. Nothing moves out of Never.
-
-**Connected accounts.** Your session has the owner's connectors,
-needed or not. Use one only if your first message names it.
 
 ## The review
 
@@ -109,7 +108,8 @@ such as `| tail` hides how it ended.
   slice's branch and prints the brief.
 - `tools/nisse/nisse finish`: when the work is done and reviewed. It
   runs the checks, writes the states and the index, and commits,
-  pushes and logs the work. Push nothing yourself.
+  pushes and logs the work. Push nothing yourself. It commits all
+  that git does not ignore: keep scratch files outside the checkout.
 - `tools/nisse/nisse park "<question>" "<the answer you recommend>: <why>" "<another answer>: <why>" undo=<yes|no>`:
   for a Park choice, worded for the owner to answer with one tap:
   two to four answers, the one you recommend first. `undo` says if

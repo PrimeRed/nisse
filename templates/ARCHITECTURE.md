@@ -9,6 +9,13 @@ table or a small diagram.
 
 TODO: what every module provides or obeys, whatever it does.
 
+## The seams
+
+TODO: where the parts are joined, so that the five principles in
+`docs/RULES.md` hold: the interfaces higher-level code depends on,
+where new behaviour is added without editing what is there, and
+where the concrete parts are passed in.
+
 ## What the build refuses
 
 TODO: what the checks reject, so that nobody has to remember it.

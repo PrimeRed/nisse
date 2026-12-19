@@ -86,6 +86,28 @@ class Templates(unittest.TestCase):
                       or SLICE.match(line))
                 self.assertTrue(ok, f"{name}: {line!r}")
 
+    def test_a_project_designs_and_builds_to_the_five_principles(self):
+        # The owner's decision of 19 December 2026 (D49 of the nisse):
+        # a rule the reviewer enforces, the seams the architecture
+        # names, and an Interface each design keeps narrow.
+        rule, = [line for line in read("RULES.md").split("\n")
+                 if "five SOLID principles" in line]
+        self.assertIn("`docs/ARCHITECTURE.md` names the seams", rule)
+        self.assertTrue(rule.endswith("| the review of each slice, by "
+                                      "`.claude/agents/nisse-reviewer.md` |"))
+        self.assertTrue((REPO / "kit" / ".claude" / "agents"
+                         / "nisse-reviewer.md").is_file())
+        architecture = read("ARCHITECTURE.md")
+        seams = architecture.split("## The seams\n")[1].split("\n## ")[0]
+        self.assertIn("TODO: where the parts are joined", seams)
+        self.assertIn("five principles in\n`docs/RULES.md`", seams)
+        interface = " ".join(sections(read("module.md"))[
+            "3. Interface"].split())
+        for words in ("the narrowest each user needs",
+                      "the interfaces it depends on, never another module's "
+                      "insides", "where it grows without being edited"):
+            self.assertIn(words, interface)
+
     def test_a_module_doc_starts_as_a_stub(self):
         lines = front_matter(read("module.md"))
         self.assertIn("state: stub", lines)

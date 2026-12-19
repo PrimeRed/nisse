@@ -12,7 +12,7 @@ lands by any road but the gate.
 | # | A structure passes when | Shown by |
 |---|---|---|
 | 1 | every module has a doc in a valid state, and `nisse check` is green | `tools/nisse/nisse check` |
-| 2 | every module passes the one-sentence test and its doc is within its cap | the first sentence of each Purpose, read: one thing, with no "and" that joins two. The cap is the docs check's |
+| 2 | every module passes the one-sentence test, the architecture names its seams, and each doc is within its cap | the first sentence of each Purpose, read: one thing, with no "and" that joins two; the seams of `docs/ARCHITECTURE.md`, read: each interface named, with the place that passes the concrete parts in. The cap is the docs check's |
 | 3 | every phase ends with a walkthrough module; every module of the first phase is `approved`, with observable acceptance lines and a done-check; every other module is at least a stub | the front matter, and each acceptance line read: something a person or a test can see happen |
 | 4 | the commands in `CLAUDE.md` run, and CI runs exactly the full check | the proof of [`checks.md`](checks.md), in a fresh clone; the full check step of `.github/workflows/ci.yml` beside `full_check` in `docs/NISSE.md`, word for word |
 | 5 | the must-read is within its cap, and `CLAUDE.md` within 200 lines | the docs check |

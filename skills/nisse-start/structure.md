@@ -13,8 +13,8 @@ written.
 | File | From the template | Holds | Its slots left |
 |---|---|---|---|
 | `docs/PLAN.md` | `PLAN.md` | what it is for and what done looks like; the phases, each with what ends it; the decisions, each once | none |
-| `docs/ARCHITECTURE.md` | `ARCHITECTURE.md` | the components and how they talk; the contract every module meets; what the build refuses | none |
-| `docs/RULES.md` | `RULES.md` | the template's rules, then the project's own, each with its check or "prose only". The slot's row is taken out where it has none | none |
+| `docs/ARCHITECTURE.md` | `ARCHITECTURE.md` | the components and how they talk; the contract every module meets; the seams; what the build refuses | none |
+| `docs/RULES.md` | `RULES.md` | the template's rules, the five principles among them, then the project's own, each with its check or "prose only". The slot's row is taken out where it has none | none |
 | `docs/QUEUE.md` | `QUEUE.md` | a line for each part of the shelf that belongs to no module yet | none |
 | `CLAUDE.md` | `CLAUDE.md` | what it is and who it is for, who decides, where things are, the boundaries | the four commands, which the checks fill |
 | `docs/NISSE.md` | `NISSE.md` | the name, `sensitive`, `extra_sections`; under "Risky changes", "Nobody yet."; under "Publishing", "None." where nothing is published | `setup`, `quick_check`, `full_check`, `screenshot`, and the publishing where something is published, which the checks fill |
@@ -49,6 +49,13 @@ written.
   code and its tests live, so that its `files` are a glob or two;
   what its done-check is, its own tests run alone; how it reports a
   failure; what it may use.
+- **The seams,** so that the five principles in `docs/RULES.md`
+  hold from the first module: the interfaces higher-level code
+  depends on, each defined beside the code that uses it; where new
+  behaviour is added without editing what is there; and the one
+  place, where the program starts, that passes the concrete parts
+  in. A seam a test needs, to put a fake in a real part's place, is
+  one of them.
 - **What the build refuses:** each line a check that the checks step
   will write, or the kit's docs check. A rule of the project's own
   goes into `docs/RULES.md` with its check, or "prose only" where no
@@ -74,7 +81,10 @@ the new shape is tried before the architecture is shown again.
 ## What makes a good breakdown
 
 - **One sentence, no "and".** A module that needs "and" is two
-  modules.
+  modules: each has one reason to change.
+- **Calls go one way.** A module uses what it builds on through
+  that module's Interface, the narrowest it needs, and never its
+  insides.
 - **Each module can be proved by a command.** If no done-check can
   be written, the module is not understood yet.
 - **A slice is about half a day of an expert's work**, to begin

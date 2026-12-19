@@ -61,6 +61,12 @@ Each module doc's `files:` field is the exact list.
   em-dashes, "the owner" in the third person.
 - A module doc keeps the format in `docs/modules/doc-model.md`.
 
+## How the code is written
+
+- To the five SOLID principles of D49 in `docs/PLAN.md`, as the kit
+  asks of every project: the nisse's own code is held to what it
+  holds others to.
+
 ## Boundaries
 
 - Antikron (the owner's other project) is never changed from here.

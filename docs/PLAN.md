@@ -1,13 +1,8 @@
 # The plan to build the nisse
 
 Status: approved by the owner on 7 December 2026. Phase 0 was run
-on 8 December 2026. Phase 1 closed on 9 December 2026: its seven
-slices landed, its walkthrough runs with no model involved, and CI
-checks these docs. Phase 2 closed on 10 December 2026: its trial,
-written up in `trials/phase-2.md`, met the phase's line, and the
-keeper's skill is on the owner's account. Phase 3 closed on 11
-December 2026: antikron was adopted and a run built `power` there,
-as its trial in `trials/phase-3.md` records.
+on 8 December 2026, and Phases 1 to 3 closed on 9, 10 and 11
+December, each on its line in §7, as its trial in `trials/` records.
 
 **The one next step:** Phase 4, its ninth step: `trials` 6, the
 Phase 4 trial, which proves every acceptance line of `start`, the
@@ -25,9 +20,7 @@ line with the next slice in the order given in §7.
 
 Left open by Phase 0, each with its place: S4 past the hour. S8
 was seen at the weekly limit on 15 December 2026, and its fallback
-cannot be applied as written (`trials/phase-4.md`, finding 9). S15
-and S16 have their yes: the owner
-uploaded the skill from a phone, and the notification arrived. S17,
+cannot be applied as written (`trials/phase-4.md`, finding 9). S17,
 added since, could not be run from a session and stays without an
 answer (D38).
 
@@ -313,6 +306,7 @@ Dated 7 December 2026 unless a row gives another date.
 | D46 | The nisse aims, in time, at enterprise software. It is proved once, after roll-out: start plans a large, business-sized system, a run builds its first phase, and a coder the owner names reviews the plan and the code. Nothing is built into the nisse for that trial. Until then, a design that would close the door on large systems says so among its decisions (12 December 2026) |
 | D47 | At the end of start, before anything is built, the owner is told that any last checks by hand on the design, such as showing it to a coder, are best made now (12 December 2026) |
 | D48 | GitHub checks only what is to land: a slice's finished push, a parking, and the answers' pull request once, as it lands. Every other commit the nisse makes asks for no check (F25), and so does a landing, whose files passed on its head; `nisse main` reads main's checks through it. A project whose push to main deploys sets `main_push: runs`. In December two projects spent about 3,600 of GitHub's minutes, past the account's allowance, half on repeats and on commits nothing landed (19 December 2026) |
+| D49 | The nisse designs and builds to the five SOLID principles, in each project and in its own code: one reason to change for each module, file and function; new behaviour added at a seam, not by editing what others rely on; a stand-in that keeps the whole contract; the narrowest interface each user needs; and higher-level code that depends on interfaces, with the concrete parts passed in where the program starts. A design names its seams, and the review of each slice finds a break (19 December 2026) |
 
 ## 9. Risks
 

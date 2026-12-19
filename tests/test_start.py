@@ -718,7 +718,25 @@ class Structure(unittest.TestCase):
             with self.subTest(lead):
                 self.assertIn(lead, theirs)
         self.assertEqual(len(leads(part(self.text,
-                                        "What makes a good breakdown"))), 8)
+                                        "What makes a good breakdown"))), 9)
+
+    def test_the_architecture_names_the_seams_of_the_five_principles(self):
+        # D49: a design names its seams, so the five principles hold
+        # from the first module.
+        built = flat(part(self.text, "The architecture"))
+        for words in ("**The seams,** so that the five principles in "
+                      "`docs/RULES.md` hold from the first module",
+                      "the interfaces higher-level code depends on",
+                      "where new behaviour is added without editing what "
+                      "is there", "passes the concrete parts in"):
+            self.assertIn(words, built)
+        breakdown = flat(part(self.text, "What makes a good breakdown"))
+        self.assertIn("each has one reason to change", breakdown)
+        self.assertIn("**Calls go one way.**", breakdown)
+        self.assertIn("the seams", flat(row(self.text,
+                                            "`docs/ARCHITECTURE.md`")[2]))
+        self.assertIn("the five principles among them",
+                      flat(row(self.text, "`docs/RULES.md`")[2]))
 
     def test_a_walkthrough_closes_every_phase(self):
         doc_model = flat(text(REPO / "docs" / "modules" / "doc-model.md"))

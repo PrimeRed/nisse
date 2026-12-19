@@ -31,7 +31,9 @@ library.
 ## 3. Interface
 
 Not designed yet. This section will give its public surface in prose
-and signatures. It links to the source and does not copy it.
+and signatures, the narrowest each user needs; the interfaces it
+depends on, never another module's insides; and where it grows
+without being edited. It links to the source and does not copy it.
 
 ## 4. Acceptance
 

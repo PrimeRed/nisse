@@ -135,8 +135,10 @@ the run's own model. It gets the diff, the module doc and
 
 1. any acceptance line the diff does not meet;
 2. any rule broken;
-3. problems of correctness, ranked by severity. Style is left to the
-   linters.
+3. problems of correctness;
+4. a break of the five principles that the diff adds (D49).
+
+Each is ranked by severity. Style is left to the linters.
 
 The helper fixes what is real, and may call the reviewer once more
 after fixes. A hook records that the reviewer ran, and on which diff,
@@ -232,7 +234,7 @@ In the project's repository:
   may use. Its answer opens with
   the line `Findings: <n>`. Each finding is numbered and says its
   rating (high, medium or low), whether it is about an acceptance
-  line, a rule or correctness, and its file and line. An answer
+  line, a rule, design or correctness, and its file and line. An answer
   that opens `No review:` reviewed nothing, and says why.
 - `.claude/settings.json`: the SessionStart, Stop and SubagentStop
   hooks, and the list of commands a helper may run without being
@@ -284,6 +286,7 @@ trial's runs (`trials` 6) show whether helpers act on them.
 | Connected accounts only where the design names one | Helpers have the owner's connectors whether they need them or not (F21). Leave has to come from the owner, and the design is where the owner already approves what a module may do | A flat never; no rule |
 | The owner's questions are looked for before any code, by the skill's word | A parking lands none of the build before it: antikron's first helper of `power` 2 built for $14.52, then parked (Phase 3 trial, finding 2). Just after the reading, the look costs little | A hook that holds the first edit until a look is recorded; the reviewer looking, when the build is spent; the brief listing the open questions, which the must-read holds |
 | A design lists every line its module shows a person, fault lines among them, and asks the owner their words before any build; a build looks for a line whose words its doc lacks before any code | On the Freezer List, `store` 3, `lock` 2 and `lock` 3 each parked on the words of a line its design had not listed, a fifth of a run that landed none of them; `store` 3 had built 362 lines first. The run's analyst proposed this, and the owner agreed on 14 December 2026 | Each build slice parking on each new line, as before |
+| A design names its module's seams, and the reviewer finds a break of the five principles as a `design` finding, rated medium | The owner decided D49 on 19 December 2026. A break costs most once others build on it, so the design and each slice are where it is caught | Leaving the principles to each project's own rules |
 
 ## 6. Map
 
