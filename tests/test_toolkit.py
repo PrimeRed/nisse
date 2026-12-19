@@ -5,6 +5,7 @@ fixture with the kit installed over it. What comes next is also tried
 on module docs made up for each rule.
 """
 
+import ast
 import json
 import os
 import random
@@ -588,6 +589,28 @@ class Kit(Installed):
             kit.manifest(KIT), "Run `kit/tools/nisse/nisse manifest` and "
             "commit kit/tools/nisse/MANIFEST.")
         self.assertEqual(kit.verify(KIT), [])
+
+
+class OneJob(unittest.TestCase):
+    """D49: each function of the kit has one job, so none is over 60
+    lines, counted from its `def` to its last line."""
+
+    MOST = 60
+
+    def test_no_function_in_the_kit_is_over_60_lines(self):
+        long = []
+        for path in sorted(TOOLS.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.FunctionDef,
+                                         ast.AsyncFunctionDef)):
+                    continue
+                lines = node.end_lineno - node.lineno + 1
+                if lines > self.MOST:
+                    long.append(f"{path.relative_to(TOOLS)}: `{node.name}` "
+                                f"is {lines} lines")
+        self.assertEqual(long, [], "Split each into functions of one job "
+                         f"each, none over {self.MOST} lines (D49).")
 
 
 class Index(Installed):

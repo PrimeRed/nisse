@@ -271,50 +271,28 @@ def answer_(root, args):
             f"`{wanted}` is no module of this project", "Name the module "
             "by its doc, as `history`. `tools/nisse/nisse answer` lists what "
             "waits on the owner")])
-    about = {"module": wanted, "file": module.file}
+    return answer_question(root, name, base, waiting, module, title, choice)
+
+
+def answer_question(root, name, base, waiting, module, title, choice):
+    """Write the owner's answer under the open question of a module doc
+    that `title` names, or into the row of the choice taken for review
+    that it names, on the answers' branch."""
+    step = "nisse answer"
+    about = {"module": module.name, "file": module.file}
     with repo.aside(root, base) as folder:
         path = folder / module.file
         text = path.read_bytes().decode("utf-8", "surrogateescape")
-        held = questions.asked(text)
-        found = questions.named(held, title)
-        rows = questions.taken(text)
-        both = questions.reviewing(rows, title)
-        if found and both:
-            return stop(step, [(
-                f"\"{title}\" is in a question of {module.file} and in a "
-                "choice taken for review there", "Give more of its words, "
-                "so that they stand for the one meant and not the other")])
-        if not found and len(both) == 1:
+        question, row, stopped = asked_or_taken(step, module, text, title)
+        if stopped:
+            return stopped
+        if row:
             return review(root, folder, base, waiting, name, module, text,
-                          both[0], choice)
-        if len(found) != 1:
-            many = found or both
-            return stop(step, [(
-                f"{module.file} has " + ("more than one question" if found
-                                         else "more than one choice taken "
-                                         "for review" if many else
-                                         "no question and no choice taken "
-                                         "for review") + f" \"{title}\"",
-                "Give the question by its heading, or the choice by its "
-                "words. " + (
-                    "Its questions are: " + "; ".join(
-                        f"\"{one['title']}\"" for one in held)
-                    if held else "That doc has no question")
-                + (". Its choices taken for review are: " + "; ".join(
-                    f"\"{one['choice']}\"" for one in rows) if rows else ""))])
-        question = found[0]
-        answer, wrong = questions.chosen(question["rest"], choice)
-        if wrong:
-            return stop(step, [(wrong, ANSWER)])
-        accounts = questions.accounts(question["title"], module.connectors)
-        said = questions.YES_NO.match(answer)
-        if accounts and not said:
-            return stop(step, [(
-                f"the question asks for {land.accounts(accounts)}, and the "
-                f"answer `{answer}` does not begin with Yes or No",
-                "Give the owner's yes or no first, as `Yes` or `\"No, not "
-                "yet\"`. A No takes the account out of the module's "
-                "`connectors`")])
+                          row, choice)
+        answer, accounts, said, stopped = the_answer(step, module,
+                                                     question, choice)
+        if stopped:
+            return stopped
         about.update(question=question["title"], answer=answer)
         before = questions.decided(question["rest"])
         if before and not before.startswith(f"{answer}, by "):
@@ -323,29 +301,10 @@ def answer_(root, args):
                 "An answer is written once. To change one, the owner says "
                 "so, and the line in the module's doc is edited with the "
                 "owner present")])
-        state, dropped, commit = module.state, [], base
+        state, dropped, commit, after = module.state, [], base, None
         if not before:
-            text = questions.answered(text, question, answer, today())
-            after = plan.Module(module.name, module.file, *plan.parse(text))
-            # Approved on the answer it is given, never on a `Decided:`
-            # line it finds.
-            if questions.blocks(question["rest"]) and not after.blocking():
-                state = {"designed": "approved",
-                         "parked": questions.unparked(after)}.get(state, state)
-            if said and said[1].lower() == "no":
-                dropped = accounts
-            left = [one for one in module.connectors if one not in dropped]
-            if dropped:
-                text = finish.field(text, "connectors",
-                                    "[" + ", ".join(left) + "]")
-            if state != module.state:
-                text = finish.field(text, "state", state)
-            if state in docs_check.APPROVED and (
-                    module.state == "designed"
-                    or not finish.DATED.fullmatch(module.approved)):
-                text = finish.field(
-                    text, "approved",
-                    datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+            text, state, dropped, left = with_answer(
+                module, text, question, answer, accounts, said)
             after = plan.Module(module.name, module.file, *plan.parse(text))
             if after.state != state or after.connectors != left:
                 return stop(step, [(
@@ -356,13 +315,108 @@ def answer_(root, args):
                     "present, and run it again")])
             path.write_bytes(text.encode("utf-8", "surrogateescape"))
             commit, stopped = checked_in(root, folder, base, WRITTEN.format(
-                module=wanted, question=question["title"],
+                module=module.name, question=question["title"],
                 answer=questions.decided(questions.named(questions.asked(
                     text), question["title"])[0]["rest"])))
             if stopped:
                 return stopped[0], stopped[1], dict(about, failed="docs")
     about.update(state=state, written=not before, commit=commit,
                  connectors_removed=dropped)
+    return waits(name, answered_lines(module, question, answer, state,
+                                      before, after, dropped),
+                 about, not before, waiting)
+
+
+def asked_or_taken(step, module, text, title):
+    """The open question of a module doc that `title` names, or else
+    the row of the one choice taken for review that it names. Or, in
+    their place, the lines that stop `answer`: it names neither, or
+    more than one."""
+    held = questions.asked(text)
+    found = questions.named(held, title)
+    rows = questions.taken(text)
+    both = questions.reviewing(rows, title)
+    if found and both:
+        return None, None, stop(step, [(
+            f"\"{title}\" is in a question of {module.file} and in a "
+            "choice taken for review there", "Give more of its words, "
+            "so that they stand for the one meant and not the other")])
+    if not found and len(both) == 1:
+        return None, both[0], None
+    if len(found) != 1:
+        many = found or both
+        return None, None, stop(step, [(
+            f"{module.file} has " + ("more than one question" if found
+                                     else "more than one choice taken "
+                                     "for review" if many else
+                                     "no question and no choice taken "
+                                     "for review") + f" \"{title}\"",
+            "Give the question by its heading, or the choice by its "
+            "words. " + (
+                "Its questions are: " + "; ".join(
+                    f"\"{one['title']}\"" for one in held)
+                if held else "That doc has no question")
+            + (". Its choices taken for review are: " + "; ".join(
+                f"\"{one['choice']}\"" for one in rows) if rows else ""))])
+    return found[0], None, None
+
+
+def the_answer(step, module, question, choice):
+    """The owner's answer to a question, from the choice given: the
+    answer, the accounts the question asks for, and the owner's yes or
+    no to them. Or, in their place, the lines that stop `answer`."""
+    answer, wrong = questions.chosen(question["rest"], choice)
+    if wrong:
+        return None, None, None, stop(step, [(wrong, ANSWER)])
+    accounts = questions.accounts(question["title"], module.connectors)
+    said = questions.YES_NO.match(answer)
+    if accounts and not said:
+        return None, None, None, stop(step, [(
+            f"the question asks for {land.accounts(accounts)}, and the "
+            f"answer `{answer}` does not begin with Yes or No",
+            "Give the owner's yes or no first, as `Yes` or `\"No, not "
+            "yet\"`. A No takes the account out of the module's "
+            "`connectors`")])
+    return answer, accounts, said, None
+
+
+def with_answer(module, text, question, answer, accounts, said):
+    """A module doc with the owner's answer written under its question:
+    the module taken on where no question blocks its build any more,
+    and the accounts the owner said no to taken out of `connectors`.
+    The doc, the state it gives the module, the accounts taken out, and
+    those left."""
+    state, dropped = module.state, []
+    text = questions.answered(text, question, answer, today())
+    after = plan.Module(module.name, module.file, *plan.parse(text))
+    # Approved on the answer it is given, never on a `Decided:`
+    # line it finds.
+    if questions.blocks(question["rest"]) and not after.blocking():
+        state = {"designed": "approved",
+                 "parked": questions.unparked(after)}.get(state, state)
+    if said and said[1].lower() == "no":
+        dropped = accounts
+    left = [one for one in module.connectors if one not in dropped]
+    if dropped:
+        text = finish.field(text, "connectors",
+                            "[" + ", ".join(left) + "]")
+    if state != module.state:
+        text = finish.field(text, "state", state)
+    if state in docs_check.APPROVED and (
+            module.state == "designed"
+            or not finish.DATED.fullmatch(module.approved)):
+        text = finish.field(
+            text, "approved",
+            datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    return text, state, dropped, left
+
+
+def answered_lines(module, question, answer, state, before, after,
+                   dropped):
+    """What `answer` says of an answer to a question: where it is
+    written, what it does to the module's state, and the accounts it
+    took out."""
+    wanted = module.name
     lines = ["answer: " + ("written" if not before else "it was written "
                             "before") + f" under \"{question['title']}\" in "
              f"{module.file}: {answer}."]
@@ -376,7 +430,7 @@ def answer_(root, args):
     if dropped:
         lines.append(f"  Taken out of its `connectors`: "
                      f"{docs_check.listed(dropped)}.")
-    return waits(name, lines, about, not before, waiting)
+    return lines
 
 
 def review(root, folder, base, waiting, name, module, text, row, choice):

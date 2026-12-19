@@ -4,9 +4,11 @@ for, the figures of its work so far, and the words they end on.
 
 import measure
 import plan
+import pulls
 import repo
 from place import own
 from say import stop
+from session import ended
 
 
 END = ("End your turn now. Send nothing to anyone: the run's keeper sees "
@@ -70,3 +72,23 @@ def flags(over):
     return "; ".join(f"{measure.SAID[one['counter']]} {one['value']:,}, "
                      f"over {one['ceiling']:,}" for one in over)
 SAID = 2000     # The most characters of a helper's own words in an entry.
+
+
+def open_pull(step, root, name, on, asked):
+    """The slice's open pull request, once this checkout holds all that
+    GitHub's branch does. Or, in its place, the lines that stop it."""
+    behind = repo.lacks(root, "HEAD", f"origin/{on}")
+    if behind:
+        return None, stop(step, [(
+            f"GitHub's branch {on} has {behind} "
+            f"commit{'s' * (behind > 1)} that this checkout lacks",
+            f"Take in what was pushed there, with `git merge origin/{on}`, "
+            "and run it again")])
+    pull = next(iter(pulls.of(name, on, "open")), None)
+    if not pull:
+        ended(asked, "nothing")
+        return None, stop(step, [(
+            f"no pull request is open for the branch {on}",
+            "The run's keeper opens a slice's pull request before its "
+            f"helper starts. Do not open one yourself. {SAY}")])
+    return pull, None

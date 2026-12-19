@@ -330,18 +330,8 @@ def open_(root, args):
             "`start`, by its module and its id, as `commands-1`")])
     branch = repo.BRANCHES + asked
     title = plan.clean(f"{one.module} {one.id}: {one.title}")
-    head = repo.remote(root, branch)
-    pull = next(iter(pulls.of(name, branch, "open")), None) if head else None
-    if head and not pull:
-        # A branch that an earlier pull request left behind, with all of
-        # it in main already, starts again from main.
-        repo.fetch(root, branch)
-        head = head * bool(repo.lacks(root, f"origin/{repo.MAIN}", head))
-    made, taken = not head, ""
-    if made:
-        head = repo.start(root, branch, repo.quiet(FIRST.format(
-            title=title)))
-    opened = not pull
+    head, pull, made = slice_branch(root, name, branch, title)
+    taken = ""
     body = PULL.format(
         module=one.module, id=one.id, project=plan.clean(now.name),
         what=plan.clean(one.title), kind=one.kind, run=issue["number"])
@@ -349,14 +339,7 @@ def open_(root, args):
         taken = taken_up(root, name, issue, pull, branch, head, title,
                          body + runs.SIGNED)
         head = taken or head
-    if opened:
-        try:
-            pull = pulls.create(name, branch, title, body + runs.SIGNED)
-        except github.Refused as error:     # Opened in the meantime.
-            pull = next(iter(pulls.of(name, branch, "open")), None)
-            if error.status != 422 or not pull:
-                raise
-            opened = False
+    pull, opened = opened_pull(name, branch, title, body, pull)
     return 0, [
         f"open: pull request {pull['number']} is "
         f"{'open' if opened or made else 'open already'} for {asked}, on "
@@ -367,6 +350,39 @@ def open_(root, args):
         "slice": asked, "branch": branch, "pr": pull["number"],
         "url": pull["url"], "commit": taken or pull["head"] or head,
         "opened": opened or made, "taken_up": bool(taken)}
+
+
+def slice_branch(root, name, branch, title):
+    """The slice's branch on GitHub, made from main where it is not
+    there, and its open pull request: the head of the branch, the pull
+    request or nothing, and whether the branch was made now."""
+    head = repo.remote(root, branch)
+    pull = next(iter(pulls.of(name, branch, "open")), None) if head else None
+    if head and not pull:
+        # A branch that an earlier pull request left behind, with all of
+        # it in main already, starts again from main.
+        repo.fetch(root, branch)
+        head = head * bool(repo.lacks(root, f"origin/{repo.MAIN}", head))
+    made = not head
+    if made:
+        head = repo.start(root, branch, repo.quiet(FIRST.format(
+            title=title)))
+    return head, pull, made
+
+
+def opened_pull(name, branch, title, body, pull):
+    """The slice's pull request, opened where none is open yet: the
+    pull request, and whether it was opened now."""
+    opened = not pull
+    if opened:
+        try:
+            pull = pulls.create(name, branch, title, body + runs.SIGNED)
+        except github.Refused as error:     # Opened in the meantime.
+            pull = next(iter(pulls.of(name, branch, "open")), None)
+            if error.status != 422 or not pull:
+                raise
+            opened = False
+    return pull, opened
 
 
 def taken_up(root, name, issue, pull, branch, head, title, body):
@@ -488,7 +504,13 @@ def begin(root, args):
     broken = unhooked(root) + unstarted(root)
     if broken:
         return stop(step, [(rule, UNGUARDED) for rule in broken])
-    module = now.named[one.module]
+    return brief(root, asked, branch, head, built, now.named[one.module], one)
+
+
+def brief(root, asked, branch, head, built, module, one):
+    """A helper's brief, copied from its module doc and from what main's
+    history says of its slice: the lines `begin` prints, and the same
+    as data."""
     must = [file for file in ("CLAUDE.md", module.file, "docs/RULES.md")
             if docs_check.present(root / file, Path.is_file)]
     sources = module.sources if one.kind == "design" else []
@@ -505,33 +527,9 @@ def begin(root, args):
     # A branch with work of its own goes on from that: its helper was
     # told of the work kept, and took it up or left it.
     kept = {} if built else parked_before(root, one, marks.since)
-    short = "" if whole else (
-        f", and perhaps earlier ones, past the newest {MARKS_BACK} changes "
-        "to main's docs" if set_by else
-        f" that the newest {MARKS_BACK} changes to main's docs name")
     lines = [
-        f"begin: on the branch {branch}" + (
-            "." if built is None else ", with nothing built on it yet."
-            if not built else
-            f", with {built} commit{'s' * (built > 1)} of work on it "
-            "already."),
-        f"Slice: {plan.line(one)}",
-        "Done-check: " + (NO_PROOF if one.kind == "design" else plan.clean(
-            module.done_check) or "none is named"),
-        f"Choices: {CHOICES[choose]}.",
-        *([plan.clean(f"Defect, from {plan.QUEUE}: {one.module}: "
-                      f"{one.title.rstrip('.')}. {FIXED}.")]
-          if one.kind == "fix" else []),
-        *([plan.clean(
-            f"The look: `{one.module}` is marked `review: true`, " + (
-                f"by the landing of {docs_check.listed(set_by)}{short}"
-                if set_by else "by no landing"
-                + (short or " that main's history names"))
-            + f". {LOOKING}."), f"{LOOK_MAY}."] if looking else []),
-        *([f"What each landing changed of `{one.module}`'s files, as "
-           "`git diff <its commit>^1 <its commit>` shows it:"] + [
-            said_touched(each["slice"], each["commit"], each)
-            for each in changed] if changed else []),
+        *opening(branch, built, one, module, choose),
+        *looked(one, looking, set_by, whole, changed),
         *([plan.clean(
             f"Parked before: a parking of this slice landed in "
             f"{kept['landed'][:7]}, with none of the work in hand. That "
@@ -556,3 +554,43 @@ def begin(root, args):
         "choices": choose, "must_read": must, "sources": sources,
         "set_by": set_by, "changed": changed, "parked": kept,
         "acceptance": accept}
+
+
+def opening(branch, built, one, module, choose):
+    """The first lines of a brief: the branch and the work on it, the
+    slice, its done-check, the run's way with choices, and the defect
+    that a fix puts right."""
+    return [
+        f"begin: on the branch {branch}" + (
+            "." if built is None else ", with nothing built on it yet."
+            if not built else
+            f", with {built} commit{'s' * (built > 1)} of work on it "
+            "already."),
+        f"Slice: {plan.line(one)}",
+        "Done-check: " + (NO_PROOF if one.kind == "design" else plan.clean(
+            module.done_check) or "none is named"),
+        f"Choices: {CHOICES[choose]}.",
+        *([plan.clean(f"Defect, from {plan.QUEUE}: {one.module}: "
+                      f"{one.title.rstrip('.')}. {FIXED}.")]
+          if one.kind == "fix" else [])]
+
+
+def looked(one, looking, set_by, whole, changed):
+    """A look's lines of its brief: which landings marked its module to
+    be looked over, and what each of them changed of the module's
+    files. None for a slice that is no look."""
+    short = "" if whole else (
+        f", and perhaps earlier ones, past the newest {MARKS_BACK} changes "
+        "to main's docs" if set_by else
+        f" that the newest {MARKS_BACK} changes to main's docs name")
+    return [
+        *([plan.clean(
+            f"The look: `{one.module}` is marked `review: true`, " + (
+                f"by the landing of {docs_check.listed(set_by)}{short}"
+                if set_by else "by no landing"
+                + (short or " that main's history names"))
+            + f". {LOOKING}."), f"{LOOK_MAY}."] if looking else []),
+        *([f"What each landing changed of `{one.module}`'s files, as "
+           "`git diff <its commit>^1 <its commit>` shows it:"] + [
+            said_touched(each["slice"], each["commit"], each)
+            for each in changed] if changed else [])]

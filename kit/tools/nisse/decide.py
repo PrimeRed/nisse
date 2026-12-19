@@ -200,11 +200,26 @@ def choose(project, settings, entries):
     full = len(built) >= settings["modules"]
     ended = settings["stop_at_phase_end"] and began is not None and (
         project.phase is None or project.phase > began)
-    held = []
     # The defects the owner took into the run come first, whatever the
     # run has built. One the run deferred is left for the next.
     left = {entry.get("slice") for entry in entries
             if entry["event"] == "deferred"}
+    one, fixes_held = first_fix(project, settings, left)
+    if one:
+        return one, "", []
+    one, ready_held = first_ready(project, settings, left, full, ended,
+                                  began)
+    if one:
+        return one, "", []
+    why, held = why_none(project, settings, full, ended, began,
+                         fixes_held + ready_held)
+    return None, why, held
+
+
+def first_fix(project, settings, left):
+    """The first defect the owner took into the run that it may fix,
+    and what holds each module whose fix it may not do."""
+    held = []
     for one, why in project.fixes(settings["queue"]):
         if plan.slug(one) in left:
             continue
@@ -214,7 +229,15 @@ def choose(project, settings, entries):
             held.append({"module": one.module, "why": why or (
                 "a fix of it waits, and this run may not do fix slices")})
         else:
-            return one, "", []
+            return one, held
+    return None, held
+
+
+def first_ready(project, settings, left, full, ended, began):
+    """The first ready slice the run may start, and what holds each
+    module whose slice it may not. Once the run's count of modules is
+    built, or its phase has ended, only a design one phase ahead."""
+    held = []
     for one in project.ready:
         if plan.virtual(one) and plan.slug(one) in left:
             held.append({"module": one.module, "why": "this run deferred "
@@ -228,23 +251,29 @@ def choose(project, settings, entries):
                          f"{one.kind} slice, which this run may not do"})
         elif not (full or ended) or (one.kind == "design"
                                      and one.phase <= began + 1):
-            return one, "", []
+            return one, held
+    return None, held
+
+
+def why_none(project, settings, full, ended, began, held):
+    """Why the run closes with no slice to start, and what holds each
+    module that waits: the modules the docs hold back first, then those
+    the run held."""
     if full:
         count = settings["modules"]
-        return None, (f"the {count} modules for this run are built"
-                      if count > 1 else
-                      "the 1 module for this run is built"), []
+        return (f"the {count} modules for this run are built"
+                if count > 1 else
+                "the 1 module for this run is built"), []
     if ended:
-        return None, f"the phase has ended: phase {began} is built", []
+        return f"the phase has ended: phase {began} is built", []
     if project.phase is None:
-        return None, ("every slice has landed" if project.modules else
-                      "the project has no module doc"), []
+        return ("every slice has landed" if project.modules else
+                "the project has no module doc"), []
     held = [{"module": name, "why": plain(why)}
             for name, why in project.waiting.items()] + held
     said = "; ".join(f"{one['module']}: {one['why']}" for one in held[:3])
     more = f"; and {len(held) - 3} more" if len(held) > 3 else ""
-    return None, "nothing is ready" + (f": {said}{more}" if said else ""), \
-        held
+    return "nothing is ready" + (f": {said}{more}" if said else ""), held
 
 
 def message(project, title, one, again=None):

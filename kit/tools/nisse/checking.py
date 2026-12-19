@@ -123,24 +123,52 @@ def the_run(root, now):
         return 0, "none is open. " + (
             f"The last was issue {last.number}, closed on "
             f"{last.closed[:10]}." if last else "None has been."), end, data
-    # A landing may be told in two entries: `nisse land` writes the
-    # first, and the keeper adds the cost. It is when the first was.
-    told_ = [one for one in entries if one["event"] == "landed"]
-    landed = {name: value for one in told_[::-1]
-              if one.get("slice") == told_[-1].get("slice")
-              for name, value in one.items()
-              if name not in ("event", "by")} or None
+    landed = last_landing(entries)
     stopped = any(one["event"] == "stop" for one in entries)
-    name, _, since = decide.flight(now, entries)
-    helper = next((one for one in reversed(since)
-                   if one["event"] in ("started", "recovered")), {})
-    flight = name and {"slice": name,
-                       "session": plan.word(helper.get("session")),
-                       "title": plan.word(helper.get("title"))}
+    name, flight = in_flight(now, entries)
     data["run"] = {
         "issue": it.number, "url": it.url, "keeper": it.keeper,
         "settings": it.settings, "stop": stopped, "others": others,
         "landed": landed, "flight": flight or None}
+    line = run_line(it, stopped, name, flight)
+    end.insert(0, "Last landing: " + (plan.clean(
+        f"{landed.get('slice')}"
+        + (f", pull request {landed['pr']}" if "pr" in landed else "")
+        + f", on {landed['at'][:10]}.")
+        if landed else "none yet in this run."))
+    if others:
+        end.insert(0, "More than one run issue is open: "
+                   + ", ".join(map(str, others)) + " too. The oldest is the "
+                   "run. Close the others by hand.")
+    return 0, line, end, data
+
+
+def last_landing(entries):
+    """The run's last landing, as its log tells it, or nothing. A
+    landing may be told in two entries: `nisse land` writes the first,
+    and the keeper adds the cost. It is when the first was."""
+    told_ = [one for one in entries if one["event"] == "landed"]
+    return {name: value for one in told_[::-1]
+            if one.get("slice") == told_[-1].get("slice")
+            for name, value in one.items()
+            if name not in ("event", "by")} or None
+
+
+def in_flight(now, entries):
+    """The slice in flight in the run, and its helper's session and
+    title, as the log names them, or nothing."""
+    name, _, since = decide.flight(now, entries)
+    helper = next((one for one in reversed(since)
+                   if one["event"] in ("started", "recovered")), {})
+    return name, name and {"slice": name,
+                           "session": plan.word(helper.get("session")),
+                           "title": plan.word(helper.get("title"))}
+
+
+def run_line(it, stopped, name, flight):
+    """What the line of an open run says: its issue, its keeper and its
+    count of modules, whether it was told to stop, and what is in
+    flight."""
     if it.settings:
         count = it.settings["modules"]
         line = (f"issue {it.number}, kept by {it.keeper}, for {count} "
@@ -153,16 +181,7 @@ def the_run(root, now):
         line += plan.clean(f" In flight: {name}" + (
             f", with {flight['title']} ({flight['session']})"
             if flight["session"] else "") + ".")
-    end.insert(0, "Last landing: " + (plan.clean(
-        f"{landed.get('slice')}"
-        + (f", pull request {landed['pr']}" if "pr" in landed else "")
-        + f", on {landed['at'][:10]}.")
-        if landed else "none yet in this run."))
-    if others:
-        end.insert(0, "More than one run issue is open: "
-                   + ", ".join(map(str, others)) + " too. The oldest is the "
-                   "run. Close the others by hand.")
-    return 0, line, end, data
+    return line
 
 
 def status(root):

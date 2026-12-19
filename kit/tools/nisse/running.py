@@ -34,15 +34,9 @@ def run_open(root, args):
     # Asked first: with its Issues switched off, a repository has no
     # listing of them to read.
     now, about = plan.read(root), github.call(repo)
-    cannot = ("its Issues are switched off" if about.get("has_issues")
-              is False else "this session may not write to it" if (
-                  about.get("permissions") or {}).get("push") is False
-              else "")
-    if cannot:
-        return stop(step, [(
-            f"the run issue cannot be opened in {repo}: {cannot}",
-            "Only the owner can change that, on github.com, in the "
-            "repository's Settings. A run's log is an issue there")], 3)
+    stopped = unopenable(step, repo, about)
+    if stopped:
+        return stopped
     seen = runs.Issues(repo, known(repo))
     issue, opened = seen.open()[0], False
     if issue and runs.Run(issue).keeper != me:
@@ -52,17 +46,10 @@ def run_open(root, args):
             "One run at a time. Its own keeper closes it with `tools/nisse/"
             "nisse run close`, or the owner closes the issue by hand")])
     if not issue:
-        # As last time: as the newest closed run that can be read had it.
-        last = next((runs.Run(one).settings for one in seen.closed()
-                     if runs.Run(one).settings), None)
-        settings, problems = runs.settle(pairs, last, list(now.named),
-                                         now.defects)
-        if problems:
-            return stop(step, problems)
-        issue, opened = runs.open_issue(repo, now.name, me, settings,
-                                        carried_over(root, seen)), True
-        keep("run.json", json.dumps({"repo": repo,
-                                     "issue": issue.get("number")}))
+        issue, stopped = new_run(step, root, repo, seen, now, me, pairs)
+        if stopped:
+            return stopped
+        opened = True
     it = runs.Run(issue)
     if not any(one["event"] == "opened" for one in seen.entries(it.number)):
         # Where main is now: `next` closes the run when main takes on
@@ -81,6 +68,39 @@ def run_open(root, args):
     return 0, lines + ([remind["say"]] if remind else []), {
         "issue": it.number, "url": it.url, "opened": opened,
         "keeper": me, "settings": it.settings, "reminder": remind}
+
+
+def unopenable(step, name, about):
+    """The lines that stop a run issue from being opened where the
+    repository has its Issues switched off, or this session may not
+    write to it. Nothing where it can be opened."""
+    cannot = ("its Issues are switched off" if about.get("has_issues")
+              is False else "this session may not write to it" if (
+                  about.get("permissions") or {}).get("push") is False
+              else "")
+    if not cannot:
+        return None
+    return stop(step, [(
+        f"the run issue cannot be opened in {name}: {cannot}",
+        "Only the owner can change that, on github.com, in the "
+        "repository's Settings. A run's log is an issue there")], 3)
+
+
+def new_run(step, root, name, seen, now, me, pairs):
+    """A new run's issue, opened with the settings it was given, and the
+    rest as the newest closed run that can be read had them. Or, in its
+    place, the lines that stop it: settings that are wrong."""
+    # As last time: as the newest closed run that can be read had it.
+    last = next((runs.Run(one).settings for one in seen.closed()
+                 if runs.Run(one).settings), None)
+    settings, problems = runs.settle(pairs, last, list(now.named),
+                                     now.defects)
+    if problems:
+        return None, stop(step, problems)
+    issue = runs.open_issue(name, now.name, me, settings,
+                            carried_over(root, seen))
+    keep("run.json", json.dumps({"repo": name, "issue": issue.get("number")}))
+    return issue, None
 
 
 def carried_over(root, seen):
@@ -169,18 +189,9 @@ def run_close(root, args):
     if not repo:
         return stop(step, NO_ORIGIN, 3)
     seen = runs.Issues(repo, known(repo))
-    issue = seen.open()[0] or next(iter(seen.closed()), None)
-    if not issue:
-        return stop(step, [("no run has been opened here, so there is none "
-                            "to close", "Nothing needs doing. `tools/nisse/"
-                            "nisse run open` opens a run")])
-    it = runs.Run(issue)
-    if it.keeper != me:
-        return stop(step, [(
-            f"the run in issue {it.number} is kept by "
-            f"{it.keeper or 'nobody its body names'}, not by {me}",
-            "Only a run's keeper closes it with this command. The owner "
-            "can close the issue by hand")])
+    it, stopped = closed_by(step, seen, me)
+    if stopped:
+        return stopped
     entries = seen.entries(it.number)
     done = [one for one in entries if one["event"] == "closed"]
     if done:        # What was written the first time stands.
@@ -204,13 +215,45 @@ def run_close(root, args):
                if any(proposed.values()) else {}),
             **({"published": published} if published else {}),
             **({"pr": pull["number"]} if pull else {})})
-    if it.number != seen.known:     # Until the listings name it as closed.
-        keep("run.json", json.dumps({"repo": repo, "issue": it.number}))
-    if it.open:
-        github.call(repo, "PATCH", f"/issues/{it.number}",
-                    {"state": "closed"})
+    closed_issue(repo, seen, it)
     said = plan.clean(done[0].get("reason", "")) if done else reason
-    changed = it.open or not done
+    return said_closed(it, said, it.open or not done, pull, kept, proposed,
+                       published)
+
+
+def closed_by(step, seen, me):
+    """The run to close: the open one, or else the newest closed. Or,
+    in its place, the lines that stop it: no run has been opened, or
+    another session keeps it."""
+    issue = seen.open()[0] or next(iter(seen.closed()), None)
+    if not issue:
+        return None, stop(step, [("no run has been opened here, so there "
+                                  "is none to close", "Nothing needs doing. "
+                                  "`tools/nisse/nisse run open` opens a "
+                                  "run")])
+    it = runs.Run(issue)
+    if it.keeper != me:
+        return it, stop(step, [(
+            f"the run in issue {it.number} is kept by "
+            f"{it.keeper or 'nobody its body names'}, not by {me}",
+            "Only a run's keeper closes it with this command. The owner "
+            "can close the issue by hand")])
+    return it, None
+
+
+def closed_issue(name, seen, it):
+    """The run's issue closed on GitHub, and kept as the session's run
+    until the listings name it as closed."""
+    if it.number != seen.known:     # Until the listings name it as closed.
+        keep("run.json", json.dumps({"repo": name, "issue": it.number}))
+    if it.open:
+        github.call(name, "PATCH", f"/issues/{it.number}",
+                    {"state": "closed"})
+
+
+def said_closed(it, said, changed, pull, kept, proposed, published):
+    """What `run close` says of the run it closed, and the same as
+    data."""
     return 0, [f"run: closed{'' if changed else ' already'}, issue "
                f"{it.number}: {said}."] + ([
         f"  What the run leaves behind it is written in pull request "

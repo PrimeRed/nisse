@@ -517,6 +517,15 @@ class Check:
         def fail(rule, fix):
             self.fail(file, rule, fix)
 
+        if fields is None:      # No front matter: that is said already.
+            return
+        self.front_matter(fail, name, fields)
+        self.sections_of(fail, file, fields.get("state"), body)
+
+    def front_matter(self, fail, name, fields):
+        """A module doc's front matter: every field there, each of its
+        shape, a date where it is approved, the modules it depends on,
+        and its slices."""
         def whole(word):
             return isinstance(word, str) and NUMBER.fullmatch(word)
 
@@ -533,8 +542,6 @@ class Check:
             "slices": lambda rows: isinstance(rows, list) and rows != []
             and all(isinstance(row, dict) for row in rows),
         }
-        if fields is None:      # No front matter: that is said already.
-            return
         lacking = [field for field in FIELDS if field not in fields]
         if lacking:
             fail(f"its front matter lacks {listed(lacking)}",
@@ -565,6 +572,11 @@ class Check:
                      f"its stub first")
         if valid["slices"](fields.get("slices")):
             self.slices(fail, state, fields["slices"])
+
+    def sections_of(self, fail, file, state, body):
+        """A module doc's sections: each one this project uses, in its
+        order and written for the module's state; a built module's
+        proofs and reference; and its open questions."""
         found = sections(body)
         self.headings(fail, [title for title, _ in found])
         for title, written in found:

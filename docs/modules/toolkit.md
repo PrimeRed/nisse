@@ -23,7 +23,7 @@ slices:
   - {id: 9, kind: build, title: "the Phase 3 trial's asks: briefs after a parking and for a look, ceilings from the project", size: M, state: landed, phase: 4}
   - {id: 10, kind: build, title: "GitHub checks only what lands, and main", size: S, state: landed, phase: 4}
   - {id: 11, kind: build, title: "one module to each job (D49)", size: M, state: landed, phase: 4}
-  - {id: 12, kind: build, title: "one job to each function (D49)", size: M, state: todo, phase: 4}
+  - {id: 12, kind: build, title: "one job to each function (D49)", size: M, state: landed, phase: 4}
 ---
 
 # toolkit: the `nisse` command
@@ -587,5 +587,5 @@ None.
   Sized M: about 200 lines of code, 130 of tests.
 - **Slice 10, 19 December 2026.** GitHub checks only what lands,
   as D48 says.
-- **Slice 11, 19 December 2026.** One module to each job (D49).
-  Slice 12 splits the functions over 60 lines.
+- **Slices 11 and 12, 19 December 2026.** One module to each job,
+  and no function over 60 lines, which a test holds (D49).
