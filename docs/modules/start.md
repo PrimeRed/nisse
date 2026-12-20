@@ -33,8 +33,8 @@ questions (D4). Human attention is worth most here: an error in a
 plan costs every slice that follows it (R7).
 
 Not its purpose: building features, or changing a project that
-already has code or a structure. That is [`adapt`](adapt.md). Start
-ends when a run could begin.
+already has code, module docs or the kit. That is
+[`adapt`](adapt.md). Start ends when a run could begin.
 
 ## 2. Behaviour
 
@@ -45,39 +45,79 @@ ends when a run could begin.
    constraints, the stack (or "you choose"), whether the owner
    codes. And the name its nisse will carry: a folklore name that
    fits (three are offered) or the project's own plain name (D19).
-2. **The owner's material goes on the shelf, whole** (D18). A rough
-   plan, however long, is saved to `docs/sources/` as given and read
-   once. Nothing in it is lost if it does not fit a module doc.
+   It runs in four rounds, each answer written into its place as it
+   is given. The constraints' drafts leave out where it runs, since
+   one tap there could settle the kind before research.
+2. **The owner's material goes on the shelf, whole** (D18), as soon
+   as it is given. A rough plan, however long, is saved to
+   `docs/sources/` as given and read once. Anything long comes as a
+   file added on GitHub, since words copied out of a conversation
+   cannot be checked byte for byte, and a shelf file over about
+   30 KB is read by a subagent. A plan or notes in the repository
+   are the owner's material too. Nothing in it is lost if it does
+   not fit a module doc.
 3. **Research**, when the stack or domain is unfamiliar, and always
-   for the kinds of thing it could be: several, in depth, one of them
-   a less obvious idea. Where none fits well, or the owner asks, the
-   shape is worked out with the owner (D44). Subagents return short
-   summaries. Shallow research is the commonest cause of a bad plan
-   (R7).
+   for the kinds of thing it could be: three to five, in depth, one
+   of them a less obvious idea, each by a subagent of its own that
+   gives back about 20 lines with its sources. Where none fits well,
+   or the owner asks, the shape is worked out with the owner (D44):
+   it shows the shape so far and asks "Is this the shape?" with one
+   or two variants beside it, and after three rounds with no yes
+   asks whether to go on. The summaries are not kept, so what step 4
+   needs is written as the kind is answered: its usual parts as the
+   first lines of the components, and the kinds weighed, the lessons
+   and the sources in its decision. A lesson a check can hold
+   becomes a line of what the build refuses, the rest acceptance
+   lines of the stubs. Shallow research is the commonest cause of a
+   bad plan (R7).
 4. **Architecture.** The components, the contract every module
    meets, the seams the five principles need (D49), what the build
    refuses. Project-wide decisions go to
    `docs/PLAN.md`, each once. Before the owner agrees it, a rough
    version of the main thing is made for the owner to try, and
    thrown away whatever the answer: a wrong shape is found and
-   scrapped here, before anything is designed (D45).
+   scrapped here, before anything is designed (D45). The sketch is
+   plain, sized for a phone, with made-up data. Where no page can be
+   published, the file is sent to render, and failing that the main
+   thing is shown in words. No answer to the owner's verdict is
+   recommended. A wrong shape supersedes the kind's decision and
+   goes back to the shaping, with the stack asked again where it was
+   the old kind's; the new shape is sketched in turn, asked first
+   from the third sketch. A change of shape at the architecture goes
+   back to the sketch too.
 5. **Modules.** The list, each with its kind, phase, order, what it
    depends on, the files it owns, its slices and its done-check.
    **Every module gets a stub**: purpose, draft acceptance lines, a
-   slice list, and a `sources:` pointer to its part of the owner's
-   material.
+   slice list that opens with a design slice, and a `sources:`
+   pointer to its part of the owner's material, a section at the
+   top level below the file's title. A stub owns neither its doc
+   nor what the checks step writes for the whole project. Steps 4
+   and 5 fill every slot of the templates but those the checks
+   fill, and the docs check fails while any is left. A part of the
+   shelf that belongs to no module yet is a line in
+   `docs/QUEUE.md`.
 6. **Checks first.** The commands in `CLAUDE.md` must run: setup,
-   quick check, one test, full check. CI runs the setup, the kit's
+   quick check, one test, full check. Each is one line that `sh`
+   runs, written word for word in `CLAUDE.md`, in `docs/NISSE.md`
+   and in CI. CI is one job, `checks`: the setup, the kit's
    `nisse check` and `nisse done-checks`, then exactly the full
-   check. A pull request that changes only docs takes a quick
-   path. Fast, clear checks are what let a helper correct itself
-   cheaply (R20). Every check is quiet when it passes: failures and
-   a short summary, nothing else.
-   The full check also gets two standard free scans, chosen for the
-   stack: one for secrets committed by mistake and one for
-   dependencies with known flaws (D23).
+   check. A pull request of docs alone skips the full check; a push
+   to main never does, where it runs at all (D48); a product built
+   from `docs/` has no quick path. Fast, clear checks are what let a
+   helper correct itself cheaply (R20). Every check is quiet when it
+   passes (failures and a short summary, nothing else) and leaves no
+   file that git sees (F19). Every line of "What the build refuses"
+   gets its check, tried once against a file that breaks it. The
+   full check ends with two standard free scans, chosen for the
+   stack, pinned and installed by the setup (D23): Gitleaks for
+   secrets committed by mistake, and the stack's own audit or
+   OSV-Scanner for dependencies with known flaws. The secret scan
+   ends the quick check too.
    Where the product has a screen, one screenshot command is
-   written and recorded in `docs/NISSE.md` (D20).
+   written and recorded in `docs/NISSE.md` (D20). The step that runs
+   it is for [`helper`](helper.md) slice 3 and
+   [`toolkit`](toolkit.md) slice 7 to build, on the contract in
+   [`checks.md`](../../skills/nisse-start/checks.md).
 7. **The kit** is installed and `nisse check` is green.
 8. **The first phase is designed** (D15), with the owner there to
    answer. See below.
@@ -86,6 +126,9 @@ ends when a run could begin.
    `nisse land --setup`, the designs with the keeper's landing. Last,
    the owner is told that any checks by hand on the design are best
    made now, before anything is built (D47).
+
+Each step ends with a commit, so a later conversation goes on from
+the open pull request, or from `main` once the structure has landed.
 
 ### What makes a good breakdown
 
@@ -118,9 +161,16 @@ stay as stubs until the run before they are needed (D15).
 - Designs are written by helpers, one design slice per module, in
   build order, so each design can see the ones it depends on. The
   start conversation acts as their keeper and stays small: it opens
-  a run that may only design, and the keeper's skill keeps it.
+  a run with `may_do=design`, and the keeper's skill keeps it. Its
+  close says that nothing is ready, which here means the designs
+  are done, and it publishes nothing, as no run that landed designs
+  alone does. The owner chooses how far, the models and the effort,
+  the models in two calls, since the lighter one is offered against
+  the first.
 - The structure lands before the first design starts, and the
-  rubric is scored on either side of the designs (see Decisions).
+  rubric is scored on either side of the designs: on the branch,
+  then on main once the designs' answers have landed (see
+  Decisions).
 - A design holds what and why: purpose, behaviour, interface,
   acceptance, decisions, the map, the open questions. It holds no
   build steps (principle 4). The design helper reads the module's
@@ -166,35 +216,50 @@ A structure passes when:
 11. everything the owner supplied is on the shelf, and every shelf
     file is pointed to by a module or a queue line;
 12. a fresh conversation, told only "continue", names the right next
-    step. This is tested with a subagent before landing.
+    step. This is tested before landing by a subagent on the scored
+    commit, told only that the owner said "continue", which answers
+    in a line and changes nothing.
+
+The second pass sends a design that fails a line to a look, on the
+owner's word, by `review: true`. A question left open is asked again
+with `nisse answer`. A deferred design is tried again on the owner's
+word: start sets its slice back to `todo` by hand, lands that, and
+opens the run again, since nothing in the kit does it; a way for any
+run is [`toolkit`](toolkit.md)'s to give. `nisse index`, the
+toolkit's, still names a shelf file that only a queue line points to
+as one that nothing points to, where line 11 takes a queue line as
+enough.
 
 ### What it cannot do
 
 A cloud session cannot change a repository's settings (F9).
-Whether it can create a repository has not been tried (F15), so
-the owner creates it. Where a setting would help,
-start gives the owner the steps for a browser and asks, as a tap
-question, whether it is done. One is always asked for: "Automatically
-delete head branches", since the nisse cannot delete a merged branch
-itself (F16). Protecting `main` is offered too. Neither is required,
-and the keeper reminds the owner at each run until the first is on.
-"Allow merge commits" is, where it is off: the landing makes one.
+Whether it can create a repository has not been tried (F15), so the
+owner creates it, with the steps for a browser and "Add a README
+file" ticked: start needs a `main`, which a pull request needs.
+Where a setting would help, start gives the owner the steps for a
+browser and asks, as a tap question, whether it is done. One is
+always asked for: "Automatically delete head branches", since the
+nisse cannot delete a merged branch itself (F16). Protecting `main`
+is offered too, and both are read back before the designs' run.
+Neither is required, and the keeper reminds the owner at each run
+until the first is on. "Allow merge commits" is, where it is off:
+the landing makes one.
 
 ## 3. Interface
 
-The skill `nisse-start` on the owner's account: `SKILL.md` under 200
-lines, with the interview questions and the rubric as separate
-files, and the kit's files to install. It is triggered by "start a
-project", "set up a new project", "plan this idea" and "turn this
-plan into a project". The source is
-[`skills/nisse-start/`](../../skills/nisse-start/): the interview,
-the shelf and research are
-[`interview.md`](../../skills/nisse-start/interview.md), the
-sketch [`sketch.md`](../../skills/nisse-start/sketch.md), the
-architecture and the modules
-[`structure.md`](../../skills/nisse-start/structure.md), the checks
-and the kit [`checks.md`](../../skills/nisse-start/checks.md), the
-first phase's designs
+The skill `nisse-start` on the owner's account. Its
+[`SKILL.md`](../../skills/nisse-start/SKILL.md), under 200 lines,
+says what the owner can ask for, how to find the project, how it
+works, the order after the checks, and what is never done. It is
+triggered by "start a project", "set up a new project", "plan this
+idea" and "turn this plan into a project". A file beside it in
+[`skills/nisse-start/`](../../skills/nisse-start/) holds each part
+of the work: the interview, the shelf and research are
+[`interview.md`](../../skills/nisse-start/interview.md), the sketch
+[`sketch.md`](../../skills/nisse-start/sketch.md), the architecture
+and the modules [`structure.md`](../../skills/nisse-start/structure.md),
+the checks and the kit [`checks.md`](../../skills/nisse-start/checks.md),
+the first phase's designs
 [`designs.md`](../../skills/nisse-start/designs.md), and the rubric,
 the landing and the settings on GitHub
 [`rubric.md`](../../skills/nisse-start/rubric.md).
@@ -231,9 +296,23 @@ packed, the skill takes them from `templates/` and `kit/`.
 Each is proved by the Phase 4 trial, which
 [`trials`](trials.md) runs. How a line proved by a trial names its
 check is not settled yet, so each ends "By hand.", as
-[`doc-model`](doc-model.md) leaves such a line. The unit tests in
-[`test_start.py`](../../tests/test_start.py) hold, with no model,
-what the steps rest on.
+[`doc-model`](doc-model.md) leaves such a line. The trial proves
+too whether the scans catch what they are for and reach what they
+need from a session, what the research into the kinds and the
+sketch cost, and whether the sketch's page, or the file sent in its
+place, can be opened and tried from a phone.
+
+The unit tests in [`test_start.py`](../../tests/test_start.py) hold,
+with no model, what the steps rest on: the skill's shape (its steps,
+its files, the commands it names, the rubric word for word, and the
+keeper's words where it borrows them). They set a small project up
+from the templates, carry it through the checks and the kit on a
+fresh clone, and run the kit's own choice of slices over the
+designs' run: the first phase designed in order and the run closed,
+both phases for "Everything now", nothing two phases ahead, and a
+first build slice for the run after it. The five slices, each sized
+M, came to about 370, 230, 300, 140 and 120 lines of skill, and 590,
+380, 310, 170 and 150 of tests.
 
 ## 5. Decisions
 
@@ -272,111 +351,4 @@ None.
 
 ## 8. Built
 
-**Outcome.** Five slices landed on 12 and 13 December 2026: the
-first five steps, then the checks and the kit, then the first
-phase's designs, the rubric and the landing, then the kind of thing
-a project is (D44), then the rough sketch (D45).
-[`SKILL.md`](../../skills/nisse-start/SKILL.md) says what the owner
-can ask for, how to find the project, how it works, the order after
-the checks, and what is never done; a file beside it holds each part
-of the work, as Interface lists them. The build settled what the
-design had left open:
-
-- Start needs a repository with a `main`, which a pull request
-  needs. Whether a session can create one is untried (F15), so the
-  owner does, with the steps for a browser and "Add a README file"
-  ticked. A repository with code, module docs or the kit is adapt's;
-  a plan or notes there are the owner's material.
-- The owner's material goes on the shelf as soon as it is given, and
-  anything long comes as a file added on GitHub, since words copied
-  out of a conversation cannot be checked byte for byte. A shelf file
-  over about 30 KB is read by a subagent. A part is a section at the
-  top level below the file's title.
-- The interview runs in four rounds, its answers drafted from the
-  material. Each answer is written into its place as it is given,
-  and each step ends with a commit, so a later conversation goes on
-  from the open pull request, or from `main` once the structure has
-  landed.
-- Three to five kinds are looked at, each by a subagent of its own
-  that gives back about 20 lines with its sources. The shaping shows
-  the shape so far and asks "Is this the shape?" with one or two
-  variants beside it; after three rounds with no yes the owner is
-  asked whether to go on. The summaries are not kept, so what step 4
-  needs is written as the kind is answered: its usual parts as the
-  first lines of the components, and the kinds weighed, the lessons
-  and the sources in its decision. A lesson a check can hold becomes
-  a line of what the build refuses, and the rest acceptance lines
-  of the stubs. "Where it runs" left the constraints' drafts, since
-  one tap there could settle the kind before research.
-- The sketch is plain, sized for a phone, with made-up data. Where
-  no page can be published, the file is sent to render, and failing
-  that the main thing is shown in words. No answer to the owner's
-  verdict is recommended. A wrong shape supersedes the kind's
-  decision and goes back to the shaping, with the stack asked again
-  where it was the old kind's; the new shape is sketched in turn,
-  asked first from the third sketch. A change of shape at the
-  architecture goes back to the sketch too.
-- Steps 4 and 5 fill every slot of the templates but those the
-  checks fill, and the docs check fails while any is left. A stub
-  opens with a design slice, and owns neither its doc nor what the
-  checks step writes for the whole project. A part of the shelf that
-  belongs to no module yet is a line in `docs/QUEUE.md`.
-- Each command is one line that `sh` runs, written word for word in
-  `CLAUDE.md`, in `docs/NISSE.md` and in CI. CI is one job,
-  `checks`: the setup, the gate's two steps, then the full check. A
-  check is quiet when it passes and leaves no file that git sees
-  (F19). Every line of "What the build refuses" gets its check, tried
-  once against a file that breaks it.
-- The full check ends with Gitleaks and the stack's own audit or
-  OSV-Scanner, pinned and installed by the setup; the secret scan
-  ends the quick check too. A pull request of docs alone skips the
-  full check, but a push to main never does, and a product built
-  from `docs/` has no quick path.
-- The end tells the owner that checks by hand on the design are
-  best made now (D47).
-- The rubric's first pass is scored on the branch, its second on
-  main once the designs' answers have landed. "Automatically delete
-  head branches" and a rule on main are asked and read back before
-  the designs' run.
-- The designs' run is opened with `may_do=design`; its close says
-  that nothing is ready, which here means the designs are done. The
-  owner chooses how far, the models and the effort, the models in
-  two calls, since the lighter one is offered against the first.
-- A run that landed designs alone publishes nothing: the keeper's
-  close says so, for any run.
-- The second pass sends a design that fails a line to a look, on
-  the owner's word, by `review: true`. A question left open is asked
-  again with `nisse answer`, and a deferred design is tried again on
-  the owner's word: its slice back to `todo`, landed, and the run
-  opened again. The fresh-conversation test is a subagent on the
-  scored commit, told only that the owner said "continue", which
-  answers in a line and changes nothing.
-- [`test_start.py`](../../tests/test_start.py) holds the skill's
-  shape: its steps, its files, the commands it names, the rubric
-  word for word, and the keeper's words where it borrows them. With
-  no model, it sets a small project up from the templates, carries
-  it through the checks and the kit on a fresh clone, and runs the
-  kit's own choice of slices over the designs' run: the first
-  phase designed in order and the run closed, both phases for
-  "Everything now", nothing two phases ahead, and a first build
-  slice for the run after it.
-
-Left for others:
-
-- The index names a shelf file that only a queue line points to as
-  one that nothing points to, where the rubric takes a queue line as
-  enough.
-- The screenshot step, which [`helper`](helper.md) slice 3 and
-  [`toolkit`](toolkit.md) slice 7 build on the contract in
-  [`checks.md`](../../skills/nisse-start/checks.md).
-- Nothing in the kit brings a deferred slice back to `todo`: start
-  does it by hand for a design of its own run. A way for any run is
-  [`toolkit`](toolkit.md)'s to give.
-- Whether the scans catch what they are for, and reach what they
-  need from a session, what the research into the kinds and the
-  sketch cost, whether the sketch's page, or the file sent in its
-  place, can be opened and tried from a phone, and every acceptance
-  line above, are the Phase 4 trial's to prove.
-
-Sized M, M, M, M and M: about 370, 230, 300, 140 and 120 lines of
-skill, and 590, 380, 310, 170 and 150 of tests.
+Built on 13 December 2026.
