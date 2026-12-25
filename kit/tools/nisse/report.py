@@ -78,13 +78,13 @@ def slices(entries):
 
 
 def figured(entries, project):
-    """Each helper's newest figures in a run's log, with the size of
-    its slice, as (size, figures), for the ceilings beside the run's
+    """Each helper's newest figures in a run's log, with what its slice
+    is held to, as (held, figures), for the ceilings beside the run's
     medians (D42)."""
     found = []
     for one in slices(entries):
         known = project.slice(one["slice"])
-        found += [(known.size if known else "", each)
+        found += [(measure.held_as(known), each)
                   for each in one["helpers"] if each]
     return found
 
@@ -113,6 +113,7 @@ def rows(entries, project, run=None):
             "module": known.module if known
             else one["slice"].rpartition("-")[0],
             "size": known.size if known else "",
+            "held": measure.held_as(known),
             "kind": known.kind if known else "", "pr": one["pr"],
             "end": one["end"] or "open", "dollars": round(one["dollars"], 2),
             "tokens": tokens, "lines": lines,
@@ -130,10 +131,15 @@ def rows(entries, project, run=None):
 
 
 def landings(found):
-    """The size and the cost per changed line of each slice that landed
-    and was measured, for the medians."""
-    return [(one["size"], one["per_line"]) for one in found
-            if one["end"] == "landed" and one["size"] and one["per_line"]]
+    """What each slice that landed and was measured is held to, and its
+    cost: per changed line, or, for a design, a helper's whole cost. A
+    look lands more than once in a run where its module is marked again,
+    each time by a helper of its own, and the flag weighs each alone."""
+    costs = [(one, round(one["tokens"] / max(one["measured"], 1))
+              if one["held"] in measure.WHOLE else one["per_line"])
+             for one in found]
+    return [(one["held"], cost) for one, cost in costs
+            if one["end"] == "landed" and one["held"] and cost]
 
 
 def share(part, whole):
@@ -142,9 +148,9 @@ def share(part, whole):
 
 def total(found, project, kept, looked=(), ceilings=()):
     """The figures of a set of slices' rows, as `nisse report` gives
-    them. `kept` is the cost per changed line the medians stand on,
-    `looked` what the analyst's looks at a review said, and `ceilings`
-    each ceiling beside the median of its figures."""
+    them. `kept` is the costs the medians stand on, `looked` what the
+    analyst's looks at a review said, and `ceilings` each ceiling beside
+    the median of its figures."""
     ends = {end: sum(one["end"] == end for one in found)
             for end in ENDS + ("open",)}
     lost = [one for one in found if one["end"] in LOST]
@@ -186,6 +192,13 @@ def total(found, project, kept, looked=(), ceilings=()):
         "looks": list(looked), "rows": found}
 
 
+def median_said(held, one):
+    """A median in words, with how many slices it stands on."""
+    cost = one["cost" if held in measure.WHOLE else "per_line"]
+    return (f"{held} {cost:,} ({one['slices']} "
+            f"slice{'s' * (one['slices'] > 1)})")
+
+
 def lines(said, runs):
     """The report for a person."""
     count = said["slices"]
@@ -223,9 +236,13 @@ def lines(said, runs):
         "Flags: " + (", ".join(f"{name} {count}" for name, count in
                                said["flags"].items()) or "none") + ".",
         "Medians of the cost per changed line: " + ("; ".join(
-            f"{size} {one['per_line']:,} ({one['slices']} "
-            f"slice{'s' * (one['slices'] > 1)})"
-            for size, one in said["medians"].items()) or "none yet") + "."]
+            median_said(held, one) for held, one in said["medians"].items()
+            if held not in measure.WHOLE) or "none yet") + "."]
+    whole = [median_said(held, one) for held, one in said["medians"].items()
+             if held in measure.WHOLE]
+    if whole:
+        found.append("Medians of the whole cost of a design: "
+                     + "; ".join(whole) + ".")
     if said["ceilings"]:
         found.append("Ceilings beside the medians of the helpers' figures: "
                      + measure.compared(said["ceilings"]) + ".")

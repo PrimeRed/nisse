@@ -362,7 +362,8 @@ class Skill(unittest.TestCase):
         shown = (helper.TOOLS / "SCHEMA.md").read_text(encoding="utf-8")
         for name in ('"ceiling"', '"median"', '"over"', '"of"'):
             self.assertIn(name, shown)
-        for name in ("(`over`)", "(`of`)", "`per_line`"):
+        for name in ("(`over`)", "(`of`)", "`per_line`", "`cost`",
+                     "`look`", "`design`"):
             self.assertIn(name, flat)
         close = flat[flat.index("## The close"):]
         self.assertIn("- `ceilings`:", close)

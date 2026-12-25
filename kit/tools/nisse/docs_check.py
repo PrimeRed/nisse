@@ -392,31 +392,17 @@ def changed_files(root, base="origin/main"):
     return sorted(set(names.split("\0")) - {""})
 
 
-class Check:
-    """One pass over a project. `findings` is what it found."""
+class Project:
+    """A project's docs and its own format, as far as they can be read.
+    `findings` is what is wrong with them. `held` gives a file's bytes
+    in place of what the folder has, by its path."""
 
-    def __init__(self, root, changed=None, index=None, base="origin/main"):
-        self.root = Path(root).resolve()
+    def __init__(self, root, held=None):
+        self.root, self.held = Path(root).resolve(), held or {}
         self.findings = []
-        self.base, self.every = base, False
-        if changed is None:
-            changed = changed_files(self.root, base)
-        if changed is None:
-            self.every = True
-            changed = [self.rel(path) for path in self.root.rglob("*")
-                       if present(path, Path.is_file)
-                       and not self.rel(path).startswith(".git/")]
-        self.changed = sorted(changed)
         self.settings()
         self.modules, self.docs = {}, {}
         self.read_modules()
-        for name in self.docs:
-            self.module(name)
-        self.ownership()
-        self.sizes()
-        if index:
-            self.index(index)
-        self.changed_docs()
 
     def rel(self, path):
         return path.relative_to(self.root).as_posix()
@@ -426,6 +412,8 @@ class Check:
 
     def data(self, file):
         """A file's bytes, by its path in the project, or none at all."""
+        if file in self.held:
+            return self.held[file]
         try:
             return (self.root / file).read_bytes()
         except (OSError, ValueError):
@@ -491,8 +479,6 @@ class Check:
             return None
         return fields.get(name)
 
-    # Each module doc (acceptance 1, 3, 6).
-
     def read_modules(self):
         folder = self.root / self.folder
         if not present(folder, Path.is_dir):
@@ -510,6 +496,108 @@ class Check:
                 self.fail(self.rel(path), problem, SHAPE)
             self.docs[path.stem] = (self.rel(path), fields, body)
             self.modules[path.stem] = fields or {}
+
+
+class Sizes:
+    """The docs of a project held to their caps (acceptance 4). A cap
+    is said in bytes too, since its KB is 1000 of them and a doc is cut
+    to fit it."""
+
+    def __init__(self, project):
+        self.project, self.limits = project, project.limits
+        self.docs = [file for file, _, _ in project.docs.values()]
+
+    def counted(self, file):
+        data = self.project.data(file)
+        return unasked(data) if file in self.docs else data
+
+    def size(self, files, unit):
+        data = [self.counted(file) for file in files]
+        return sum(len(part.splitlines()) if unit == "lines" else len(part)
+                   for part in data)
+
+    def must_read(self, file):
+        """What is read with a module doc before a slice, and the doc."""
+        return ["CLAUDE.md", "docs/RULES.md", file]
+
+    def key(self, file):
+        """The limit that a doc is held to by itself."""
+        return file if file in self.limits else "module"
+
+    def cap(self, file, files, key, what, fix):
+        most, unit, label = self.limits[key]
+        used = self.size(files, unit)
+        label += f", which is {most:,} bytes" * (unit != "lines")
+        if used > most:
+            self.project.fail(file, f"{what} {shown(used, unit)}, over the "
+                              f"cap of {label}, by {used - most:,}", fix)
+        elif used * 10 >= most * 9:
+            self.project.fail(
+                file, f"{what} {shown(used, unit)} of a cap of {label}, so "
+                f"{most - used:,} are left", "Nothing fails until it is "
+                "over. " + fix, warning=True)
+
+    def check(self):
+        for file in self.limits:
+            if file not in self.docs + ["module", "must-read"]:
+                if present(self.project.root / file, Path.is_file):
+                    self.cap(file, [file], file, "it is", CUT)
+        for file in self.docs:
+            self.cap(file, [file], self.key(file),
+                     "it is", "Condense its Built entries, and move what is "
+                     "reference to the shelf with a pointer in its Map. "
+                     + RAISE + ", or splits a module")
+        if self.docs:
+            # Said once, for the largest module doc, on the largest part.
+            unit = self.limits["must-read"][1]
+            three = self.must_read(max(self.docs, key=lambda file: len(
+                self.counted(file))))
+            parts = ", ".join(f"{file} {shown(self.size([file], unit), unit)}"
+                              for file in three)
+            self.cap(max(three, key=lambda file: len(self.counted(file))),
+                     three, "must-read", f"the must-read ({parts}) is",
+                     "A helper reads these three before it builds. Cut the "
+                     "largest of them. " + RAISE)
+
+    def room(self, file):
+        """What a module doc has left: its size, its cap and its unit,
+        and the same for the must-read it is part of."""
+        return {name: {"used": self.size(files, self.limits[key][1]),
+                       "most": self.limits[key][0],
+                       "unit": self.limits[key][1].replace("KB", "bytes")}
+                for name, files, key in (
+                    ("doc", [file], self.key(file)),
+                    ("must_read", self.must_read(file), "must-read"))}
+
+
+def shown(used, unit):
+    """A size in words."""
+    return f"{used} lines" if unit == "lines" else f"{used:,} bytes"
+
+
+class Check(Project):
+    """One pass over a project. `findings` is what it found."""
+
+    def __init__(self, root, changed=None, index=None, base="origin/main"):
+        super().__init__(root)
+        self.base, self.every = base, False
+        if changed is None:
+            changed = changed_files(self.root, base)
+        if changed is None:
+            self.every = True
+            changed = [self.rel(path) for path in self.root.rglob("*")
+                       if present(path, Path.is_file)
+                       and not self.rel(path).startswith(".git/")]
+        self.changed = sorted(changed)
+        for name in self.docs:
+            self.module(name)
+        self.ownership()
+        Sizes(self).check()
+        if index:
+            self.index(index)
+        self.changed_docs()
+
+    # Each module doc (acceptance 1, 3, 6).
 
     def module(self, name):
         file, fields, body = self.docs[name]
@@ -756,59 +844,6 @@ class Check:
                     "every file counts as changed: in CI, check out the "
                     "whole history (`fetch-depth: 0`)" if self.every else ""))
 
-    # Sizes (acceptance 4).
-
-    def sizes(self):
-        docs = [file for file, _, _ in self.docs.values()]
-
-        def counted(file):
-            data = self.data(file)
-            return unasked(data) if file in docs else data
-
-        def size(files, unit):
-            data = [counted(file) for file in files]
-            if unit == "lines":
-                return sum(len(part.splitlines()) for part in data)
-            return sum(len(part) for part in data)
-
-        def shown(used, unit):
-            if unit == "lines":
-                return f"{used} lines"
-            # Rounded up, so that "over" never reads as equal.
-            return f"{math.ceil(used / 100) / 10:.1f} KB"
-
-        def cap(file, files, key, what, fix):
-            most, unit, label = self.limits[key]
-            used = size(files, unit)
-            if used > most:
-                self.fail(file, f"{what} {shown(used, unit)}, over the cap "
-                          f"of {label}", fix)
-            elif used * 10 >= most * 9:
-                self.fail(file, f"{what} {shown(used, unit)} of a cap of "
-                          f"{label}", "Nothing fails until it is over. "
-                          + fix, warning=True)
-
-        for file in self.limits:
-            if file not in docs + ["module", "must-read"]:
-                if present(self.root / file, Path.is_file):
-                    cap(file, [file], file, "it is", CUT)
-        for file in docs:
-            cap(file, [file], file if file in self.limits else "module",
-                "it is", "Condense its Built entries, and move what is "
-                "reference to the shelf with a pointer in its Map. "
-                + RAISE + ", or splits a module")
-        if docs:
-            # Said once, for the largest module doc, on the largest part.
-            unit = self.limits["must-read"][1]
-            three = ["CLAUDE.md", "docs/RULES.md",
-                     max(docs, key=lambda file: len(counted(file)))]
-            parts = ", ".join(f"{file} {shown(size([file], unit), unit)}"
-                              for file in three)
-            cap(max(three, key=lambda file: len(counted(file))), three,
-                "must-read", f"the must-read ({parts}) is",
-                "A helper reads these three before it builds. Cut the "
-                "largest of them. " + RAISE)
-
     # The generated index (acceptance 5).
 
     def index(self, write):
@@ -886,6 +921,20 @@ def check(root, changed=None, index=None, base="origin/main"):
     not checked.
     """
     return Check(root, changed, index, base).findings
+
+
+def oversized(root, held=None):
+    """The findings of the docs that are over their caps, and nothing
+    else, with `held` in place of what the folder has."""
+    project = Project(root, held)
+    project.findings = []
+    Sizes(project).check()
+    return [found for found in project.findings if not found.warning]
+
+
+def room(root, file):
+    """What a module doc has left under its caps: see `Sizes.room`."""
+    return Sizes(Project(root)).room(file)
 
 
 def report(findings, most=36):

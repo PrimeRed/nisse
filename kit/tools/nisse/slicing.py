@@ -11,6 +11,7 @@ from datetime import timezone
 from pathlib import Path
 
 import decide
+import designing
 import docs_check
 import finish
 import github
@@ -46,7 +47,8 @@ TAKEN_UP = ("{title}\n\nThe work in hand again, as `nisse park` kept it. "
 PULL = ("The slice `{module}` {id} of {project}: {what} ({kind}). Its "
         "helper pushes the work to this branch, and the run's keeper lands "
         "it once its checks are green. The run's log is #{run}.")
-ROOM = 30       # The most lines of a module's acceptance a brief prints.
+ROOM = 30       # The most lines of a module's acceptance a brief prints,
+SCREEN = 42     # and the most it prints in all, where it has a choice.
 # What a helper does with a choice about what the user sees, by the
 # run's `choices` setting.
 CHOICES = {
@@ -300,7 +302,7 @@ def next_(root, args):
     else:
         action = decide.decide(
             on_main(root), it.settings, entries, helper, reset,
-            datetime.now(timezone.utc), land.Seen(name, root), it.per_line)
+            datetime.now(timezone.utc), land.Seen(name, root), it.kept)
     return 0, [json.dumps(action)], action
 
 
@@ -541,7 +543,11 @@ def brief(root, asked, branch, head, built, module, one):
     if sources:
         lines += ["Sources, on the shelf:",
                   *(f"  {plan.clean(source)}" for source in sources)]
-    if len(accept) > ROOM:
+    ahead, told = designing.brief(root, module, one, marks,
+                                  SCREEN - len(lines))
+    lines += ahead
+    # Its heading takes a line too.
+    if len(accept) > min(ROOM, SCREEN - len(lines) - 1):
         lines.append(f"Acceptance: {len(accept)} lines, too many to print "
                      f"here. They are in {module.file}, under Acceptance.")
     elif accept:
@@ -553,6 +559,7 @@ def brief(root, asked, branch, head, built, module, one):
         "commit": head, "commits": built, "done_check": module.done_check,
         "choices": choose, "must_read": must, "sources": sources,
         "set_by": set_by, "changed": changed, "parked": kept,
+        "design": told,
         "acceptance": accept}
 
 

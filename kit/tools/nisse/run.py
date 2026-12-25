@@ -126,8 +126,7 @@ class Run:
             self.keeper and isinstance(settings, dict)
             and not check(settings)) else None
         # The project's figures from its closed runs, for the flag.
-        carried = held.get("per_line")
-        self.per_line = carried if isinstance(carried, dict) else {}
+        self.kept = measure.unwritten(held)
 
 
 class Issues:
@@ -428,10 +427,10 @@ def settle(pairs, before, modules, defects):
         problems
 
 
-def open_issue(repo, name, keeper, settings, per_line=None):
-    """Open a run's issue, with its label, and give it back. `per_line`
-    is the cost per changed line of the project's newest landings, by
-    size, which the flag's medians stand on."""
+def open_issue(repo, name, keeper, settings, kept=None):
+    """Open a run's issue, with its label, and give it back. `kept` is
+    the costs of the project's newest landings, as `measure.carried`
+    gives them, which the flag's medians stand on."""
     try:
         github.call(repo, "GET", f"/labels/{LABEL}")
     except github.Refused as error:
@@ -445,8 +444,7 @@ def open_issue(repo, name, keeper, settings, per_line=None):
             if error.status != 422:     # Made in the meantime: it is there.
                 raise
     held = json.dumps(dict({"keeper": keeper, "settings": settings}, **(
-        {"per_line": per_line, "medians": measure.medians(per_line)}
-        if per_line else {})), indent=1)
+        measure.written(kept) if kept else {})), indent=1)
     return github.call(repo, "POST", "/issues", {
         "title": f"{name}: nisse run", "labels": [LABEL],
         "body": f"The log of one run of the nisse on {name}. Each comment "

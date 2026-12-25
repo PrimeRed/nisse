@@ -261,6 +261,30 @@ class Over(unittest.TestCase):
             {"counter": "per_line", "value": 2500, "ceiling": 2000}])
         self.assertEqual(measure.over(found, "L", kept), [])
 
+    def test_a_design_is_held_to_its_whole_cost_and_not_by_the_line(self):
+        """A look reads much and changes little: every one was over the
+        ceiling on a line, however little it cost."""
+        look = plan.Slice("a", plan.LOOK, "design", "", "S", "todo", 1)
+        self.assertEqual([measure.held_as(one) for one in (
+            look, look._replace(id=1), look._replace(id=2, kind="build"),
+            look._replace(id="fix-0a1b2c", kind="fix"), None)],
+            ["look", "design", "S", "S", ""])
+        found = figures(per_line=90000, cost=2000000)
+        for held in ("look", "design"):
+            self.assertEqual(measure.over(found, held, {}), [], held)
+            most = measure.WHOLE[held]
+            self.assertEqual(measure.over(dict(found, cost=most + 1), held,
+                                          {}), [
+                {"counter": "cost", "value": most + 1, "ceiling": most}])
+        # A build is held by the line, as before, whatever it cost.
+        self.assertEqual(measure.over(dict(found, cost=10 ** 9), "S", {}), [
+            {"counter": "per_line", "value": 90000, "ceiling": 10000}])
+        # Five of its own kind set its ceiling: twice their median.
+        kept = {"look": [900000] * 5, "S": [10] * 5}
+        self.assertEqual(measure.over(found, "look", kept), [
+            {"counter": "cost", "value": 2000000, "ceiling": 1800000}])
+        self.assertEqual(measure.over(found, "design", kept), [])
+
     def test_with_no_line_known_to_have_changed_no_cost_is_flagged(self):
         # A diff that could not be read is no reason for a why.
         for lines in (None, 0):
@@ -608,7 +632,10 @@ class Report(base.InARun):
                 {"counter": "cold", "ceiling": 1, "median": 0, "over": 0,
                  "of": 3},
                 {"counter": "per_line", "size": "S", "ceiling": 10000,
-                 "median": 100, "over": 0, "of": 3}],
+                 "median": 100, "over": 0, "of": 1},
+                {"counter": "cost", "kind": "design",
+                 "ceiling": measure.WHOLE["design"], "median": 400,
+                 "over": 0, "of": 2}],
             "looks": [{"answer": "carry_on", "why": "the two were alike",
                        "proposals": "queue: store: a fact, 40 steps"}],
             "publishing": False})
@@ -638,7 +665,8 @@ class Report(base.InARun):
             "Ceilings beside the medians of the helpers' figures: steps: "
             "ceiling 80, median 10, 0 of 3 over; cold rebuilds of the cache: "
             "ceiling 1, median 0, 0 of 3 over; cost per changed line (S): "
-            "ceiling 10,000, median 100, 0 of 3 over."])
+            "ceiling 10,000, median 100, 0 of 1 over; cost in fresh input "
+            "tokens (design): ceiling 3,500,000, median 400, 0 of 2 over."])
         self.assertEqual(self.writes(), [])
         # A keeper that began to publish says so in the log, and the
         # report tells the next wake.
@@ -747,6 +775,46 @@ class Medians(base.InARun):
             "issues")[-1]["body"], re.S)[1])
         self.assertEqual((held["per_line"], held["medians"]), (
             closed["per_line"], closed["medians"]))
+
+    def test_a_designs_whole_cost_is_carried_apart_from_the_lines(self):
+        """A look's cost never moves the median that builds are held to,
+        and each of a look's landings in a run counts as one helper's."""
+        did = base.did
+        self.github(issues=[], comments={})
+        entries = [one for at in (1, 2) for one in (
+            did("started", "store-look", session=f"s{at}", title="h"),
+            did("pr", "store-look", pr=at, commit=f"{at}123456",
+                figures=carried(at * 1000, 10)),
+            did("landed", "store-look", pr=at, commit=f"{at}123456"))]
+        self.a_run(entries=[base.entry(base.runs_say(one), one)
+                            for one in entries],
+                   body=base.body(per_line={"S": [200]}))
+        self.nisse("run", "close", *self.ME, "done")
+        closed = self.entries(7)[-1]
+        self.assertEqual((closed["per_line"], closed["cost"],
+                          closed["medians"]), (
+            {"S": [200]}, {"look": [1500]},
+            {"S": {"per_line": 200, "slices": 1},
+             "look": {"cost": 1500, "slices": 1}}))
+        self.assertIn("Medians of the whole cost of a design: look 1,500 "
+                      "(1 slice).", self.nisse("report"))
+        self.nisse("run", "open", *self.ME, "model=opus-x")
+        held = json.loads(re.search(r"```json\n(.*?)\n```", self.held(
+            "issues")[-1]["body"], re.S)[1])
+        self.assertEqual((held["per_line"], held["cost"]), (
+            closed["per_line"], closed["cost"]))
+
+    def test_a_log_of_the_kit_before_it_is_read_as_it_was_written(self):
+        """0.1.0 wrote `per_line` and `medians`, and no `cost`."""
+        for held in ({"per_line": {"S": [3, 4]}, "medians": {
+                "S": {"per_line": 4, "slices": 2}}}, {
+                    "per_line": {"S": [3, 4]}, "cost": "?"}):
+            self.assertEqual(measure.unwritten(held), {"S": [3, 4]})
+        self.assertEqual(measure.unwritten({}), {})
+        self.assertEqual(measure.written({}), {"per_line": {},
+                                               "medians": {}})
+        both = {"S": [3], "look": [5]}
+        self.assertEqual(measure.unwritten(measure.written(both)), both)
 
     def test_a_run_closed_by_hand_is_added_up_from_its_log(self):
         self.github(issues=[], comments={})

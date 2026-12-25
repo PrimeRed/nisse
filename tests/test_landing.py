@@ -750,6 +750,27 @@ class FinishADesign(OnASlice):
                       doc)
         self.assertEqual(self.told()["state"], "approved")
 
+    def test_a_doc_over_its_cap_stops_it_before_any_check_runs(self):
+        """The checks take minutes, and a doc is cut and finished again.
+        The size is the doc's as the slice would leave it."""
+        doc = self.work / "docs/modules/history.md"
+        self.swap("docs/modules/history.md", "## 6. Map\n",
+                  "## 6. Map\n\n" + "x" * (24000 - doc.stat().st_size - 3)
+                  + "\n")
+        self.assertEqual(doc.stat().st_size, 23999)
+        before = doc.read_bytes()
+        said = self.finish(code=1)
+        self.assertRegex(said[0], r"^docs/modules/history\.md: it is "
+                         r"24,\d{3} bytes, over the cap of 24 KB, which is "
+                         r"24,000 bytes, by \d+\.$")
+        self.assertFalse([line for line in said if "check: ok" in line])
+        self.assertEqual(said[-1], "finish: stopped at the docs. Nothing "
+                         "was committed or pushed.")
+        self.assertEqual(doc.read_bytes(), before)
+        self.assertEqual(self.told(code=1)["checks"], [])
+        self.swap("docs/modules/history.md", "x" * 200, "")
+        self.finish()
+
     def test_a_design_with_a_question_that_blocks_is_designed(self):
         self.swap("docs/modules/history.md", "## 7. Open questions\n\nNone.",
                   "## 7. Open questions\n\n" + base.QUESTION.rstrip())
@@ -951,6 +972,21 @@ class AFix(OnASlice):
         self.assertEqual(plan.read(self.work).slice(self.SLICE).state,
                          "landed")
         self.assertEqual(self.entries("pr")[-1]["slice"], self.SLICE)
+
+    def test_the_queue_is_sized_as_the_fix_leaves_it(self):
+        import docs_check
+        import finishing
+        queue = (self.work / "docs/QUEUE.md").read_bytes()
+        one = plan.read(self.work).slice(self.SLICE)
+        after = finishing.put_right(queue, one)
+        self.assertLess(len(after), len(queue))
+        asked = []
+        with unittest.mock.patch.object(docs_check, "oversized",
+                                       lambda root, held:
+                                       asked.append(held) or []):
+            now = plan.read(self.work)
+            finishing.oversized(self.work, now, now, one)
+        self.assertEqual(asked[0]["docs/QUEUE.md"], after)
 
     def test_it_lands_and_the_line_has_left_mains_queue(self):
         made = self.finished()
@@ -1179,6 +1215,48 @@ class ALookMarkedByLandings(ALook):
             "slice": "commands-3", "commit": third, "all": 2, "files": [
                 {"path": "tally/store.py", "added": 1, "removed": 1}]})
         self.assertEqual(said["parked"], {})
+
+    def test_its_brief_quotes_what_each_landing_changed_of_the_lines(self):
+        """An `affects:` line names a module and not what is asked of
+        it. The lines that name it do, and one that was dropped shows
+        in the landing alone."""
+        file = "docs/modules/commands.md"
+        self.on_main(*self.third(), (
+            file, "WHEN `store` refuses the file, its message goes",
+            "WHEN `store` refuses a day, its message goes"), (
+            "docs/ARCHITECTURE.md", "| `store` |", "| the tally |"))
+        third = self.main()[:7]
+        lines = self.helper("begin", self.SLICE)
+        at = lines.index("What each landing changed of the lines that name "
+                         "`store` in the other docs:")
+        rest = lines.index("What the other docs say of `store`, by the "
+                           "lines that name it beside those:")
+        said = [re.sub(r":\d+: ", ": ", line) for line in lines[at:rest]]
+        self.assertEqual([line for line in said if "commands-3" in line], [
+            f"  commands-3, {third}, new in {file}: WHEN `store` refuses a "
+            "day, its message goes to the error stream and nothing is "
+            "changed.",
+            f"  commands-3, {third}, new in {file}: Adds to what `store` "
+            "keeps.",
+            f"  commands-3, {third}, taken out of docs/ARCHITECTURE.md: "
+            "`tally/commands.py` | turns what a person types into a change "
+            "and a printed line | `store`",
+            f"  commands-3, {third}, taken out of {file}: WHEN `store` "
+            "refuses the file, its message goes to the error stream and "
+            "nothing is changed."])
+        # The other lines, and none of them twice.
+        self.assertTrue(any("docs/QUEUE.md" in line and "`3.0`" in line
+                            for line in lines[rest:]), lines[rest:])
+        self.assertFalse(any("refuses a day" in line
+                             for line in lines[rest:]))
+        size = (self.work / "docs/modules/store.md").stat().st_size
+        self.assertIn(f"Size: docs/modules/store.md is {size:,} bytes, of a "
+                      f"cap of 24,000: {24000 - size:,} are left. Its open "
+                      "questions do not count.", lines)
+        said = json.loads(self.helper("begin", self.SLICE, "--json")[0])
+        told = said["design"]["told"][2]
+        self.assertEqual((told["slice"], len(told["new"]),
+                          len(told["gone"])), ("commands-3", 2, 2))
 
     def test_a_landings_line_names_five_files_and_counts_the_rest(self):
         files = [{"path": f"tally/{n}.py", "added": n, "removed": 0}

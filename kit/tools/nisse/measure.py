@@ -35,13 +35,21 @@ CEILINGS = {
     "largest": 50000,       # characters of the largest tool output,
                             # or a whole read of the largest module doc
     "per_line": 10000,      # cost per changed line, until medians stand
+    "cost": None,           # the whole cost of a design: see WHOLE
 }
+# A design is judged by its whole cost, and not by the line: it reads
+# much and changes little, so each line of one weighs heavily however
+# well it was done. These are guesses too, each about twice what a look
+# over a design and a whole design cost in the trials, until medians
+# stand.
+WHOLE = {"look": 2500000, "design": 3500000}
 SAID = {"steps": "steps", "peak": "peak context, in tokens",
         "rereads": "files read more than once",
         "full_checks": "runs of the full check outside `finish`",
         "cold": "cold rebuilds of the cache",
         "largest": "characters of the largest tool output",
-        "per_line": "cost per changed line"}
+        "per_line": "cost per changed line",
+        "cost": "cost in fresh input tokens"}
 ENOUGH = 5      # Slices of a size before their median stands in.
 TWICE = 2       # Past this many times the median, a slice is flagged.
 KEPT = 25       # Figures of each size carried from run to run.
@@ -342,6 +350,15 @@ def figure(value):
     return value if type(value) in (int, float) else None
 
 
+def held_as(one):
+    """What a slice's cost is held to: `look` or `design` for one that
+    designs, which is held to its whole cost, and its size for any
+    other, which is held to its cost per changed line."""
+    if not one or one.kind != "design":
+        return one.size if one else ""
+    return "look" if isinstance(one.id, str) else "design"
+
+
 def values(found):
     """The figures of a slice that a ceiling holds, by counter. One that
     is not known, or that a log holds in another form, is None."""
@@ -356,58 +373,68 @@ def values(found):
             "cold": figure(found.get("cold")),
             "largest": max([one for one in chars if one is not None],
                            default=0) if isinstance(largest, list) else None,
-            "per_line": figure(found.get("per_line"))}
+            "per_line": figure(found.get("per_line")),
+            "cost": figure(found.get("cost"))}
 
 
-def ceilings(size, kept, largest=0):
-    """Each counter's ceiling for a slice of a size. Cost per changed
-    line is held to twice the median of the project's slices of the
-    same size, once there are five of them, and until then to the
-    kit's own ceiling. `kept` holds those figures, by size, as the
-    run's body has them. The largest output is held to no less than
+def ceilings(held, kept, largest=0):
+    """Each counter's ceiling for a slice, by what it is held to:
+    `held_as` says. Its cost, whole or per changed line, is held to
+    twice the median of the project's slices that are held alike, once
+    there are five of them, and until then to the kit's own ceiling.
+    The other of the two costs has none. `kept` holds those figures, as
+    the run's body has them. The largest output is held to no less than
     `largest`, what a whole read of the project's largest module doc
     gives: a project whose rules have its docs read whole would
     otherwise pass the ceiling on every slice."""
     found = dict(CEILINGS)
     found["largest"] = max(found["largest"], largest or 0)
-    same = [value for value in (kept or {}).get(size, [])
+    same = [value for value in (kept or {}).get(held, [])
             if figure(value) is not None] if isinstance(kept, dict) else []
+    whole = held in WHOLE
+    counter = "cost" if whole else "per_line"
+    del found["per_line" if whole else "cost"]
+    if whole:
+        found["cost"] = WHOLE[held]
     if len(same) >= ENOUGH:
-        found["per_line"] = TWICE * median(same)
+        found[counter] = TWICE * median(same)
     return found
 
 
-def over(found, size, kept, largest=0):
+def over(found, held, kept, largest=0):
     """The counters of a slice's figures past their ceilings, each as
-    {"counter", "value", "ceiling"}."""
-    held, ceiling = values(found), ceilings(size, kept, largest)
-    return [{"counter": name, "value": held[name], "ceiling": ceiling[name]}
-            for name in CEILINGS if held[name] is not None
-            and held[name] > ceiling[name]]
+    {"counter", "value", "ceiling"}. `held` is as `ceilings` takes it."""
+    value, ceiling = values(found), ceilings(held, kept, largest)
+    return [{"counter": name, "value": value[name], "ceiling": ceiling[name]}
+            for name in ceiling if value[name] is not None
+            and value[name] > ceiling[name]]
 
 
 def beside(helpers, kept, largest=0):
     """Each ceiling beside the median of the figures it held a run's
     helpers to (D42), so that a ceiling every helper crosses reads as
     the ceiling's fault. `helpers` holds each helper's figures with
-    its slice's size, as (size, figures). A row for each counter that a
+    what its slice is held to, as (held, figures). A row for each counter that a
     figure is known for: its ceiling, the median, how many figures were
-    over the ceiling, and of how many. Cost per changed line is held by
-    size, so it has a row for each size, which the row names. `largest`
-    is as `ceilings` takes it."""
+    over the ceiling, and of how many. Cost per changed line has a row
+    for each size, which the row names, and the whole cost of a design
+    one for looks and one for whole designs, named as its `kind`.
+    `largest` is as `ceilings` takes it."""
     rows = []
     for name in CEILINGS:
-        sizes = sorted({size for size, _ in helpers}) \
-            if name == "per_line" else [None]
-        for size in sizes:
+        groups = sorted({one for one, _ in helpers if (one in WHOLE)
+                         == (name == "cost")}) \
+            if name in ("per_line", "cost") else [None]
+        for group in groups:
             held = [values(found)[name] for one, found in helpers
-                    if size is None or one == size]
+                    if group is None or one == group]
             held = [value for value in held if value is not None]
             if not held:
                 continue
-            ceiling = ceilings(size or "", kept, largest)[name]
+            ceiling = ceilings(group or "", kept, largest)[name]
             rows.append({"counter": name,
-                         **({"size": size} if size is not None else {}),
+                         **({"kind" if name == "cost" else "size": group}
+                            if group is not None else {}),
                          "ceiling": ceiling, "median": median(held),
                          "over": sum(value > ceiling for value in held),
                          "of": len(held)})
@@ -417,17 +444,19 @@ def beside(helpers, kept, largest=0):
 def compared(rows):
     """The ceilings beside the medians, in words."""
     return "; ".join(
-        f"{SAID[one['counter']]}" + (f" ({one['size']})"
-                                    if one.get("size") else "")
+        f"{SAID[one['counter']]}" + (
+            f" ({one.get('size') or one.get('kind')})"
+            if one.get("size") or one.get("kind") else "")
         + f": ceiling {one['ceiling']:,}, median {one['median']:,}, "
         f"{one['over']} of {one['of']} over" for one in rows)
 
 
 def carried(before, found):
-    """The figures carried to the next run: the cost per changed line
-    of the project's newest slices, by size, at most `KEPT` of each.
-    `before` is what the run's body held, and `found` this run's
-    landings as (size, cost per changed line)."""
+    """The figures carried to the next run, by what a slice is held to:
+    the cost per changed line of the project's newest slices, by size,
+    and the whole cost of its newest looks and designs, at most `KEPT`
+    of each. `before` is what the run's body held, and `found` this
+    run's landings as (what each is held to, its cost)."""
     kept = {size: [value for value in values
                    if type(value) in (int, float)][-KEPT:]
             for size, values in (before or {}).items()
@@ -438,9 +467,31 @@ def carried(before, found):
 
 
 def medians(kept):
-    """The median of each size's figures, with how many there are."""
-    return {size: {"per_line": median(values), "slices": len(values)}
-            for size, values in sorted((kept or {}).items()) if values}
+    """The median of each group's figures, with how many there are."""
+    return {held: {"cost" if held in WHOLE else "per_line": median(values),
+                   "slices": len(values)}
+            for held, values in sorted((kept or {}).items()) if values}
+
+
+def written(kept):
+    """The figures carried, as a run's body and its closing entry hold
+    them: `per_line` by size, as they have since 0.1.0, `cost` for looks
+    and designs where there are any, and the medians of both."""
+    whole = {held: some for held, some in kept.items() if held in WHOLE}
+    return {"per_line": {held: some for held, some in kept.items()
+                         if held not in WHOLE},
+            **({"cost": whole} if whole else {}), "medians": medians(kept)}
+
+
+def unwritten(held):
+    """The figures carried, read back from what `written` gave, or from
+    a body or an entry of 0.1.0, which holds no `cost`."""
+    lines, whole = ({key: value for key, value in one.items()
+                     if (key in WHOLE) == own} if isinstance(one, dict)
+                    else {} for one, own in (
+                        (held.get("per_line"), False),
+                        (held.get("cost"), True)))
+    return {**lines, **whole}
 
 
 def changed_lines(root, base="origin/main"):
