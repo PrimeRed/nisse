@@ -104,18 +104,18 @@ def new_run(step, root, name, seen, now, me, pairs):
 
 
 def carried_over(root, seen):
-    """The cost per changed line of the project's newest landings, by
-    size, as the newest closed run left it: in its closing entry, or,
+    """The costs of the project's newest landings, as `measure.carried`
+    gives them and as the newest closed run left it: in its closing entry, or,
     for a run closed by hand, worked out from its log."""
     last = next(iter(seen.closed()), None)
     if not last:
         return {}
     it, entries = runs.Run(last), seen.entries(last["number"])
-    said = next((one["per_line"] for one in reversed(entries)
+    said = next((measure.unwritten(one) for one in reversed(entries)
                  if one["event"] == "closed"
                  and isinstance(one.get("per_line"), dict)), None)
     return measure.carried(said, []) if said is not None else \
-        measure.carried(it.per_line, report.landings(
+        measure.carried(it.kept, report.landings(
             report.rows(entries, plan.read(root))))
 
 
@@ -199,7 +199,7 @@ def run_close(root, args):
             done[0].get("published")) or None
     # A slice's size is the same in every checkout.
     found = report.rows(entries, plan.read(root))
-    kept = measure.carried(it.per_line, report.landings(found))
+    kept = measure.carried(it.kept, report.landings(found))
     # The deferred slices' states, and the analyst's lines for the
     # queue, go to main in one pull request of their own, which lands
     # through the gate once the run is closed.
@@ -209,8 +209,7 @@ def run_close(root, args):
         if deferred or proposed["queue"] else None
     if not done:
         runs.write(repo, it.number, {
-            "event": "closed", "reason": reason, "per_line": kept,
-            "medians": measure.medians(kept),
+            "event": "closed", "reason": reason, **measure.written(kept),
             **({"proposals": proposed}
                if any(proposed.values()) else {}),
             **({"published": published} if published else {}),
@@ -456,12 +455,12 @@ def report_(root, args):
             entry["event"] == "publishing" for entry in entries)
     # The medians the newest of them gives the run after it.
     newest = chosen[0] if chosen else None
-    kept = measure.carried(runs.Run(newest).per_line, report.landings(
+    kept = measure.carried(runs.Run(newest).kept, report.landings(
         [one for one in found if one["run"] == newest["number"]])) \
         if newest else {}
     # The ceilings are as the newest run held its helpers to them, and
     # the one on one output as main's docs set it now.
-    ceilings = measure.beside(helpers, runs.Run(newest).per_line,
+    ceilings = measure.beside(helpers, runs.Run(newest).kept,
                               now.largest) if newest else []
     said = dict({"runs": [issue["number"] for issue in chosen]},
                 **report.total(found, now, kept, looked, ceilings),

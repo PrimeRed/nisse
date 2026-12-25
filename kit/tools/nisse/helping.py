@@ -51,8 +51,8 @@ def figured(root, one, run, path):
     full = plan.word(plan.front(root / "docs" / "NISSE.md")[0].get(
         "full_check"))
     found = measure.figures(path, full, measure.changed_lines(root))
-    return found, measure.over(found, one.size if one else "",
-                               run.per_line if run else {},
+    return found, measure.over(found, measure.held_as(one),
+                               run.kept if run else {},
                                largest(root))
 
 

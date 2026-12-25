@@ -74,7 +74,7 @@ class Walkthrough(base.InARun):
                                    stop_hook_active=False), (0, ""))
         # CI runs the kit's two commands on the pushed commit, as steps.
         self.assertEqual(self.helper("check")[-3:-1],
-                         ["docs check: ok", "kit: ok, version 0.1.0"])
+                         ["docs check: ok", "kit: ok, version 0.2.0"])
         self.assertEqual(timed(self.helper("done-checks")), [
             "done-check of commands: ok, in 0 s", "done-checks: ok, 1 ran"])
         # The keeper waits for the checks, and lands on green.

@@ -628,10 +628,10 @@ class Caps(OnTheFixture):
         self.assertEqual(self.check(), [])
         self.write("CLAUDE.md", text + "line\n" * (200 - lines))
         self.assertEqual([one.rule for one in self.check()],
-                         ["it is 200 lines of a cap of 200 lines"])
+                         ["it is 200 lines of a cap of 200 lines, so 0 are left"])
         self.write("CLAUDE.md", text + "line\n" * (201 - lines))
         self.assert_teaches(self.failures(), "CLAUDE.md",
-                            "it is 201 lines, over the cap of 200 lines", "")
+                            "it is 201 lines, over the cap of 200 lines, by 1", "")
 
     def test_the_must_read_is_capped_as_a_whole(self):
         self.grow("CLAUDE.md", 14000)
@@ -639,14 +639,14 @@ class Caps(OnTheFixture):
         self.grow("docs/modules/commands.md", 19001)
         self.assert_teaches(
             self.failures(), "docs/modules/commands.md",
-            "the must-read (CLAUDE.md 14.0 KB, docs/RULES.md 7.0 KB, "
-            "docs/modules/commands.md 19.1 KB) is 40.1 KB, over the cap of "
-            "40 KB", "Cut the largest of them")
+            "the must-read (CLAUDE.md 14,000 bytes, docs/RULES.md 7,000 bytes, "
+            "docs/modules/commands.md 19,001 bytes) is 40,001 bytes, over the "
+            "cap of 40 KB, which is 40,000 bytes, by 1", "Cut the largest of them")
 
     def test_the_must_read_is_said_once_on_its_largest_part(self):
         self.grow("CLAUDE.md", 36000)
         self.assert_teaches(self.failures(), "CLAUDE.md",
-                            "the must-read (CLAUDE.md 36.0 KB", "")
+                            "the must-read (CLAUDE.md 36,000 bytes", "")
 
     def test_no_cap_counts_a_module_docs_open_questions(self):
         # A question for the owner, and the answer under it, are never
@@ -934,7 +934,8 @@ class WritesNothing(OnTheFixture):
             "docs/modules/commands.md: its `state` is `done`.",
             "  Fix: `state` is one of stub, designed, approved, building, "
             "built, parked.",
-            "warning: docs/PLAN.md: it is 11.0 KB of a cap of 12 KB.",
+            "warning: docs/PLAN.md: it is 11,000 bytes of a cap of 12 KB, "
+            "which is 12,000 bytes, so 1,000 are left.",
             "  Fix: Nothing fails until it is over. " + docs_check.CUT + ".",
             "docs check: 1 to fix, 1 to watch", ""])
         self.assertEqual(self.snapshot(), before)
@@ -1000,12 +1001,16 @@ class OwnFormat(OnTheFixture):
         # What grows store.md, which is built, lands under its Built.
         self.assertEqual(
             sorted(one.rule for one in self.check() if "cap" in one.rule),
-            ["it is 12.1 KB of a cap of 12.5 KB",
-             "it is 30.0 KB of a cap of 30 KB",
-             "it is 30.1 KB of a cap of 31 KB"])
+            ["it is 12,001 bytes of a cap of 12.5 KB, which is 12,500 bytes, "
+             "so 499 are left",
+             "it is 30,000 bytes of a cap of 30 KB, which is 30,000 bytes, "
+             "so 0 are left",
+             "it is 30,001 bytes of a cap of 31 KB, which is 31,000 bytes, "
+             "so 999 are left"])
         self.grow("docs/QUEUE.md", 3000)
         self.assert_teaches(self.failures(), "docs/QUEUE.md",
-                            "it is 3.0 KB, over the cap of 2 KB", "")
+                            "it is 3,000 bytes, over the cap of 2 KB, which is 2,000 "
+                            "bytes, by 1,000", "")
 
     def test_nine_tenths_is_exact_whatever_the_cap(self):
         self.setting("limits: {module: 13 KB}")

@@ -24,6 +24,7 @@ slices:
   - {id: 10, kind: build, title: "GitHub checks only what lands, and main", size: S, state: landed, phase: 4}
   - {id: 11, kind: build, title: "one module to each job (D49)", size: M, state: landed, phase: 4}
   - {id: 12, kind: build, title: "one job to each function (D49)", size: M, state: landed, phase: 4}
+  - {id: 13, kind: build, title: "0.2.0: briefs that quote the other docs, designs held to their whole cost", size: M, state: landed, phase: 4}
 ---
 
 # toolkit: the `nisse` command
@@ -117,7 +118,7 @@ open pull requests, and prints exactly one action:
 
 | Action | When |
 |---|---|
-| `land` | the slice's pull request has a green run on its head commit, and `finish` logged that commit |
+| `land` | the slice's pull request has a green run on its head commit, `finish` logged that commit, and the helper has ended its turn or had an hour to |
 | `send_back` | the pull request is red on its merits with attempts left, conflicts with `main`, or is green with a diff that `land` refuses. The reason and the failing lines are given |
 | `rerun` | a red run that passed locally and has not been rerun yet |
 | `wait` | the helper is working, a CI run is in progress, or usage is at a limit. A wake time is given |
@@ -166,8 +167,10 @@ task (F18).
 3. Prints the brief, copied and never composed: the slice (module,
    title, kind), the module's acceptance lines and the done-check,
    the must-read by path, and, for a design slice, the module's
-   `sources`. A look's brief names the landings that set its mark,
-   what each changed of the module's files, and what a look may
+   `sources`, what its doc may still grow by, a finished design as a
+   pattern, and what the other docs say of the module. A look's brief
+   names the landings that set its mark, what each changed of the
+   module's files and of what the docs say of it, and what a look may
    change. A slice whose parking landed is told the commit of the
    work it kept out of main.
 
@@ -176,7 +179,8 @@ task (F18).
 In order, stopping at the first failure:
 
 1. what `land` refuses in a diff (its steps 3 and 4), said here
-   while the helper can still put it right; then the quick checks;
+   while the helper can still put it right; the docs' sizes; then the
+   quick checks;
 2. the project's full check, which is exactly what CI runs;
 3. the module's done-check, whose command and last lines of output
    are kept as evidence. A design slice runs none: nothing is built
@@ -268,12 +272,13 @@ short thinking pass over these figures, which the keeper calls (see
   `SCHEMA.md` lists, into the pull request. `finish`, `park` and
   `blocked` put them in their entries in the run issue.
 - **A slice is flagged** when a figure passes its ceiling. The cost
-  per changed line is held to the project's own medians, carried
-  from run to run; `SCHEMA.md` gives the rule and the ceilings, which
-  are guesses: `review` and `report` set each beside the median of
-  the run's figures, for the analyst to weigh (D42). The ceiling on
-  one output is no lower than a whole read of the project's largest
-  module doc, which its rules may have a helper read.
+  per changed line, or for a slice that designs its whole cost, is
+  held to the project's own medians, carried from run to run;
+  `SCHEMA.md` gives the rule and the ceilings, which are guesses:
+  `review` and `report` set each beside the median of the run's
+  figures, for the analyst to weigh (D42). The ceiling on one output
+  is no lower than a whole read of the project's largest module doc,
+  which its rules may have a helper read.
 - **A flagged helper explains itself** before it ends, while its
   context is still warm and the answer is nearly free: five lines in
   the pull request on what cost most and which missing fact would
@@ -388,6 +393,11 @@ holds every subcommand the kit has.
 24. WHEN the last two landings were both flagged since the analyst
     last looked, `nisse next` SHALL start nothing until a `reviewed`
     entry. Proved by `tests.test_toolkit.Decide`.
+25. WHEN a green push's helper is still in its turn, `nisse next`
+    SHALL answer `wait`, for at most an hour after the push. Proved
+    by `tests.test_toolkit.Decide`.
+26. WHEN a doc is over its cap, `nisse finish` SHALL stop before it
+    runs any check. Proved by `tests.test_landing.Finish`.
 
 Each is proved by unit tests against a fixture repository and
 recorded API responses. No model is needed to test the toolkit.
@@ -444,13 +454,9 @@ None.
     build slice waits for its own phase. Ready slices come by their
     own phase, then their modules' order.
   - In a project only `tools/nisse/` must hold nothing unlisted.
-
-  Sized M: about 830 lines of code, 1,100 of tests.
 - **Slice 2, 8 December 2026.** `run open`, `run close`, `log`, and
   the run in `status`. `SCHEMA.md` holds what the build settled.
   The run is read by its number: a listing lags.
-
-  Sized S: about 810 lines of code, 1,280 of tests.
 - **Slice 3, 9 December 2026.** `next`, `open` and `begin`, for the
   plain path. `SCHEMA.md` holds their forms. The build settled:
   - `next` brings `origin/main` up to date itself and reads the
@@ -466,18 +472,12 @@ None.
     run and its state is `built`. The phase a run stops at the end
     of is the one it began in. Past either, only the designs one
     phase ahead are started.
-  - A garden slice a module doc lists is always ready.
-
-  Sized M: about 880 lines of code, 1,740 of tests.
 - **Slice 4, 9 December 2026.** `finish`, `land` and `done-checks`,
   and the Phase 1 walkthrough, in `tests/test_walkthrough.py`.
   `SCHEMA.md` holds their forms. The build settled:
   - `finish` first asks of the helper's own diff what `land` would
     refuse. A step's failures count in a row: a pass sets them back.
     A done-check that names a trial is never run as a command.
-  - `finish` finds the modules to look over on an `affects:` line of
-    the slice's entry under Built, as `affects: history, look-back`.
-    A name that is no other module stops it.
   - `land` reads the diff with git, from the head commit back to
     where the branch left main.
   - Front matter is compared as the scripts read it: a comment is no
@@ -488,14 +488,9 @@ None.
     message gives a module's accounts as leave only once it is
     approved.
   - A module doc that is a link counts as a doc that cannot be read.
-  - A slice changes nothing in its module's list of slices but its
-    own state (D37). What `park` and `blocked` write there lands
-    by rules of its own, and so will `revert`'s.
   - When main has moved, `land` takes only a merge of the finished
     commit with main that holds just what git's own merge gives, and
     its checks run again before it lands.
-  - Docs that fail their check are put back as the helper had them,
-    so a slice that is not finished never says `landed`.
   - Of a green run `land` asks its app, repository, job and commit,
     not its workflow, event or pull request: a helper's second pull
     request could carry the two step names.
@@ -509,13 +504,9 @@ None.
     branch a finished slice says `landed` already.
   - Left for slice 7: the count of test lines a diff removed (D24,
     D26).
-
-  Sized M: about 1,290 lines of code, 2,170 of tests.
 - **Slice 5, 9 December 2026.** `park`, `blocked`, `answer`,
   `run take`, and `next`'s `send_back`, `rerun`, `recover` and
   `defer`. `SCHEMA.md` holds their forms. The build settled:
-  - `defer` is an action of its own. `recover` and `defer` carry
-    `interrupt` where the helper is `stuck`.
   - One `send_back` and one `rerun` for a commit, and no `rerun` for
     a merge with main that `land` made.
   - A helper cut off by a limit since lifted is recovered (S8's
@@ -532,19 +523,12 @@ None.
   - `answer` refuses while a run is open, and builds only on answers
     in an open pull request that change docs alone. A question for an
     account takes a yes or a no; a no takes it out of `connectors`.
-  - From the first landing: `check` on a slice's branch only notes
-    a stale index.
-
-  Sized M: about 1,290 lines of code, 1,390 of tests.
 - **Slice 6, 9 December 2026.** `measure`, the flag, `review`,
   `report` and the medians; fixes, looks, and the helper in flight
   in `status`. `SCHEMA.md` holds every subcommand, and the ceilings.
   The build settled:
   - The record is the session's own file in Claude Code's folder,
     its subagents' beside it.
-  - A flag stops `finish`, uncounted, until the helper gives
-    `--why`. It writes `flagged` before `pr`. Figures go into `pr`,
-    `parked` and `blocked` entries.
   - `review` carries both slices' figures and why, and waits out a
     usage limit. The analyst's brief is `skills/nisse/analyst.md`;
     it answers carry on or close.
@@ -555,37 +539,36 @@ None.
   - `run close` keeps 25 landings a size, and writes deferred
     states in one pull request, landed with `--setup`. `open` puts
     back the work of a parking whose run closed first.
-  - A helper's cost is logged on `deferred`, `recovered` and, since
-    slice 8, `priced`.
   - Whether a limit spends a try waits for S8.
-
-  Sized M: about 1,230 lines of code, 1,000 of tests.
 - **Slice 8, 10 December 2026.** The Phase 2 trial's asks.
   `SCHEMA.md` holds the forms. The build settled:
   - The landings that set a look's mark are read from main's own
     line of commits, the newest 30 that changed a module doc or the
     queue.
-  - A ceiling is set beside the median of one helper's newest
-    figures each. The cost per changed line has one to each size.
   - A close over a slice in flight names it, a stop's too, and its
     helper is priced. `report` counts the helpers none prices, and
     its `why` holds a parking's question and a blocked report's
     words. A parking's pull request has its figures table.
-
-  Sized S: about 290 lines of code, 380 of tests.
 - **Slice 9, 12 December 2026.** The Phase 3 trial's asks, its
   findings 3 to 5. `SCHEMA.md` holds the forms. The build settled:
   - A parking is found by its commit's message in main's history,
     and its landing as the first commit of main's own line after
     it. The newest that kept work is named, and none on a branch
     with work of its own.
-  - A look counts only a parking that landed while its mark was on:
-    one before was an earlier look's.
   - `finish` sets the ceiling on one output from the larger of the
     branch's docs and main's, `review` and `report` from main's.
-
-  Sized M: about 200 lines of code, 130 of tests.
 - **Slice 10, 19 December 2026.** GitHub checks only what lands,
   as D48 says.
 - **Slices 11 and 12, 19 December 2026.** One module to each job,
   and no function over 60 lines, which a test holds (D49).
+- **Slice 13, 25 December 2026.** The kit's 0.2.0: what the first
+  runs on a real project asked for. `SCHEMA.md` holds the forms. The
+  build settled:
+  - A brief quotes the lines of other docs that name the module and
+    says where each stands. It forbids the helper to read nothing.
+    What a landing took out is quoted too, so a dropped request shows.
+  - A slice that designs has no ceiling on its cost per line. Its two
+    ceilings on the whole cost are guesses until five have landed.
+  - A log written by 0.1.0 is read as it is.
+  - The kit holds no trial runner for a browser: it is the standard
+    library alone, for projects of any kind.

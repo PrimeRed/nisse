@@ -234,7 +234,7 @@ class Check(Installed):
     def test_a_project_in_order_passes_in_three_lines(self):
         lines = self.nisse("check")
         self.assertEqual(lines[:2], ["docs check: ok",
-                                     "kit: ok, version 0.1.0"])
+                                     "kit: ok, version 0.2.0"])
         self.assertRegex(lines[2], r"^quick check: ok, in \d+\.\d s$")
         self.assertEqual(len(lines), 3)
 
@@ -566,7 +566,7 @@ class Kit(Installed):
             "kit/tools/nisse/MANIFEST")
         self.assertEqual(self.nisse("manifest", command=command),
                          [f"tools/nisse/MANIFEST: written, {FILES} files"])
-        self.assertIn("kit: ok, version 0.1.0",
+        self.assertIn("kit: ok, version 0.2.0",
                       self.nisse("check", command=command))
 
     def test_the_list_is_written_once_and_is_one_sha256sum_reads(self):
@@ -954,7 +954,7 @@ class Command(Installed):
                      ["run", "away"], ["run"]):
             lines = self.nisse(*args, code=2)
             self.assertEqual(lines[0], f"nisse: `nisse {' '.join(args)}` is "
-                             "not in this kit, version 0.1.0.")
+                             "not in this kit, version 0.2.0.")
             self.assertIn("  Fix: Run one of these.", lines[1])
             self.assertIn("  status: the run, what is now and next, and "
                           "what is parked", lines)
@@ -2822,10 +2822,11 @@ class Next(InARun):
             self.assertNotEqual(self.next(helper)["action"], "land", helper)
         self.log({"event": "pr", "slice": "commands-1", "pr": number,
                   "commit": made})
-        for helper in ("working", "idle"):
-            self.assertEqual(self.next(helper), {
-                "action": "land", "slice": "commands-1", "pr": number,
-                "commit": made})
+        self.assertEqual(self.next("idle"), {
+            "action": "land", "slice": "commands-1", "pr": number,
+            "commit": made})
+        # Its helper may be about to push again: it is held till then.
+        self.assertEqual(self.next("working")["action"], "wait")
         later = self.pushed(logged=False)       # Pushed after `finish`.
         self.checks(later, GREEN)
         for helper in ("none", "working", "idle", "stuck", "failed",
@@ -2847,7 +2848,7 @@ class Next(InARun):
         self.assertEqual((said["action"], said["why"]), (
             "wait", "the helper of commands-1 is working"))
         self.log(pushed)
-        self.assertEqual(self.next("working")["action"], "land")
+        self.assertEqual(self.next("idle")["action"], "land")
 
     def test_a_commit_is_logged_by_its_whole_name_or_its_start(self):
         number = self.opened()
@@ -2859,7 +2860,10 @@ class Next(InARun):
             self.log({"event": "pr", "slice": "commands-1", "pr": number,
                       "commit": commit} if commit else
                      {"event": "pr", "slice": "commands-1", "pr": number})
-            self.assertEqual(self.next("working")["action"], action, commit)
+            self.assertEqual("still in its turn" in self.next("working")[
+                "why"], action == "land", commit)
+            if action == "land":
+                self.assertEqual(self.next("idle")["action"], "land")
 
     def test_while_the_checks_run_or_have_not_started_it_waits(self):
         number = self.opened()
@@ -3172,7 +3176,7 @@ class Next(InARun):
         self.opened()
         made = self.pushed()
         self.checks(made, GREEN)
-        self.assertEqual(self.next("working")["action"], "land")
+        self.assertEqual(self.next("idle")["action"], "land")
         other = self.clone("other")
         file = "docs/modules/commands.md"
         text = (other / file).read_text(encoding="utf-8")
@@ -3538,7 +3542,7 @@ class Decide(unittest.TestCase):
                 self.assertIn(helper, ("idle", "working"), about)
                 self.assertEqual(said["session"], "h1", about)
             if "interrupt" in said:
-                self.assertEqual(helper, "stuck", about)
+                self.assertIn(helper, ("stuck", "working"), about)
             if said["action"] == "wait":
                 self.assertTrue(said["why"], about)
                 wake = decide.moment(said["wake"])
@@ -3908,6 +3912,42 @@ class Decide(unittest.TestCase):
                                seen=Seen(pull(), runs, conflicts=None))
             self.assertEqual(said["action"], action, runs)
             self.assertNotIn("can be merged", said.get("why", ""))
+
+    def test_a_green_push_is_held_while_its_helper_is_still_in_its_turn(
+            self):
+        """A helper that has finished may still be mending what a second
+        review found, and finish again. Landed under it, its branch is
+        gone and the fix is lost. It is held until the helper is idle,
+        and an hour at the most, so that no run hangs on it."""
+        for event, parks in (("pr", False), ("parked", True)):
+            def said(minutes, helper):
+                return self.decide(self.TWO, [
+                    did("started", "a-1", -90, session="h1"),
+                    did(event, "a-1", minutes, commit=pull()["head"],
+                        pr=12)], helper, seen=Seen(pull(), [GREEN]))
+            for minutes, wake in ((-1, 5), (-9, 5), (-10, 10), (-49, 10),
+                                  (-57, 3)):
+                held = said(minutes, "working")
+                self.assertEqual((held["action"], held.get("minutes"),
+                                  held.get("why")), (
+                    "wait", wake, "pull request 12 is green, and the helper "
+                    "of a-1 is still in its turn"), minutes)
+            # One that never ends its turn is interrupted, then landed.
+            ended = said(-60, "working")
+            self.assertEqual((ended["action"], ended.get("interrupt"),
+                              "parks" in ended), ("land", "h1", parks))
+            # A wake never falls inside a usage limit, this one neither.
+            held = self.decide(self.TWO, [
+                did("started", "a-1", -90, session="h1"),
+                did(event, "a-1", -1, commit=pull()["head"], pr=12)],
+                "working", NOON + timedelta(hours=2),
+                seen=Seen(pull(), [GREEN]))
+            self.assertEqual((held["action"], held["minutes"]),
+                             ("wait", 125))
+            for helper in ("idle", "none", "stuck", "failed", "limit"):
+                landed = said(-1, helper)
+                self.assertEqual(landed["action"], "land", helper)
+                self.assertNotIn("interrupt", landed, helper)
 
     def test_github_is_asked_only_what_the_decision_turns_on(self):
         aloft = [did("started", "a-1")]
@@ -4602,6 +4642,17 @@ class Begin(InARun):
             "  docs/RULES.md", "Sources, on the shelf:",
             "  docs/sources/first-plan.md#looking-back"])
         self.assertNotIn("Sources, on the shelf:", BRIEF)
+        # What it may grow to, a design to take the shape from, and what
+        # the docs it is linked to say of it.
+        size = (helper / "docs/modules/history.md").stat().st_size
+        self.assertEqual(lines[10:13], [
+            f"Size: docs/modules/history.md is {size:,} bytes, of a cap of "
+            f"24,000: {24000 - size:,} are left. Its open questions do not "
+            "count.",
+            "A finished design to take the shape from: "
+            "docs/modules/store.md. Its facts are its own.",
+            "Linked modules: it depends on `store` and `commands`, and "
+            "`look-back` depends on it."])
         said = json.loads(self.begin(helper, "history-1", "--json")[0])
         self.assertEqual(said["done_check"],
                          "python3 -m unittest tests.test_history")
@@ -4636,7 +4687,7 @@ class Begin(InARun):
             "choices": "park",
             "must_read": ["CLAUDE.md", "docs/modules/commands.md",
                           "docs/RULES.md"], "sources": [], "set_by": [],
-            "changed": [], "parked": {},
+            "changed": [], "parked": {}, "design": {},
             "acceptance": [line[2:] for line in BRIEF[9:]]})
 
     def test_a_long_acceptance_is_named_and_not_printed(self):

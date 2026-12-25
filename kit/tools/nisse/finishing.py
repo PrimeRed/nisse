@@ -304,6 +304,11 @@ def proved(root, now, base, one, was, steps):
     if said:
         return None, steps.failed("rules", said)
     steps.passed("rules")
+    # A doc over its cap is cut and finished again, so it is said before
+    # the checks, which may take minutes, and again with the docs.
+    said = oversized(root, now, base, one)
+    if said:
+        return None, steps.failed("docs", said)
     stopped = checked_work(root, one, module, steps)
     if stopped:
         return None, stopped
@@ -332,6 +337,26 @@ def proved(root, now, base, one, was, steps):
             "The docs are put back as you had them."])
     steps.passed("review")
     return (kept, state, review, held), None
+
+
+def oversized(root, now, base, one):
+    """The lines for each doc over its cap, as the slice would leave the
+    docs: its states are written into them, a few bytes more, and the
+    line of a defect it fixes leaves the queue. The index is left to the
+    docs' own check, which reads it as written anew. Nothing is written
+    here."""
+    changes = finish.states(now, base, one, datetime.now(
+        timezone.utc).strftime("%Y-%m-%d"))[0]
+    held = {file: finish.apply((root / file).read_bytes().decode(
+        "utf-8", "surrogateescape"), change).encode(
+        "utf-8", "surrogateescape") for file, change in changes.items()
+        if (root / file).is_file()}
+    queue = root / plan.QUEUE
+    if one.kind == "fix" and plan.virtual(one) and queue.is_file():
+        held[plan.QUEUE] = put_right(queue.read_bytes(), one)
+    found = [each for each in docs_check.oversized(root, held)
+             if each.file != INDEX]
+    return docs_check.report(found, most=20)[0] if found else []
 
 
 def broken_rules(root, base, now, one, was, module):
@@ -454,6 +479,14 @@ def checked_work(root, one, module, steps):
     return None
 
 
+def put_right(queue, one):
+    """The queue's bytes with the line of the defect a fix puts right
+    taken out."""
+    return finish.unqueued(
+        queue.decode("utf-8", "surrogateescape"),
+        f"{one.module}: {one.title}").encode("utf-8", "surrogateescape")
+
+
 def docs_written(root, now, base, one, module):
     """The docs as the slice leaves them: the states, the queue where it
     fixes a defect, and the index, written and then checked. Each file
@@ -475,9 +508,8 @@ def docs_written(root, now, base, one, module):
             "written, and run it again")[1]
     if fixed and not said and kept[plan.QUEUE] is not None:
         # The defect is put right, so its line leaves the queue.
-        said += write(root, plan.QUEUE, finish.unqueued(
-            kept[plan.QUEUE].decode("utf-8", "surrogateescape"),
-            f"{one.module}: {one.title}").encode("utf-8", "surrogateescape"),
+        said += write(
+            root, plan.QUEUE, put_right(kept[plan.QUEUE], one),
             "Make the file one that can be written, and run it again")[1]
     if not said:
         code, written, _ = index(root)

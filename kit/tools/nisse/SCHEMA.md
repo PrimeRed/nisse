@@ -164,10 +164,12 @@ written. Then `reason`, `proposals` and `published` are the ones
 written the first time, whatever was given now.
 
 `medians` gives, by size, the median cost per changed line of the
-project's newest landings, this run's among them, and how many it
-stands on. The closing entry keeps them, with the figures under
-them, and the next `nisse run open` copies those into its body, for
-the flag (see `nisse measure`).
+project's newest landings, this run's among them, and how many it stands
+on. For slices that design it gives the median of their whole cost,
+under `look` and `design`, as `{"cost": 1300000, "slices": 6}`. The
+closing entry keeps them, with the figures under them, and the next
+`nisse run open` copies those into its body, for the flag (see `nisse
+measure`).
 
 `pr` is the pull request that writes what the run leaves behind it:
 the states of the slices it deferred, each one's row in its module's
@@ -259,7 +261,12 @@ or `park` logged, and its checks are green: every one has ended,
 none failed, and one at least passed. The gate of `nisse land` has
 been asked about it too, apart from whether main has moved on: a
 green pull request that `land` would refuse is never answered with
-`land`. A parking adds `parks`, as `"parks": "commands"`, with the
+`land`. While `--helper` is `working` the answer is `wait`, for up to
+an hour after the commit was logged: a helper may still be mending
+what a review found, and a push after the landing would be lost. After
+that hour `land` is given all the same, with `interrupt`, as
+`"interrupt": "session_02"`, the helper's session: it is interrupted
+first. A parking adds `parks`, as `"parks": "commands"`, with the
 module it parks: what lands is the question, and the slice has not
 landed.
 
@@ -284,13 +291,13 @@ for while it works and replaced once it has stopped.
  "rerun": ["repos/owner/tally/actions/runs/77/rerun-failed-jobs"]}
 ```
 
-Checks failed on work that passed them where it was built, so the
-failed jobs are run again, once for a commit, a parking's too. `rerun` holds a call
-for `gh api -X POST` for each workflow run of the repository's that
-holds a failed job. It is never answered for a commit that `land`
-made in bringing a branch up to date with main. For up to 10
-minutes after the `rerun` entry, while each failure seen ended
-before it, the answer is `wait`.
+Checks failed on work that passed them where it was built, so the failed
+jobs are run again, once for a commit, a parking's too. `rerun` holds a
+call for `gh api -X POST` for each workflow run of the repository's that
+holds a failed job. It is never answered for a commit that `land` made
+in bringing a branch up to date with main. For up to 10 minutes after
+the `rerun` entry, while each failure seen ended before it, the answer
+is `wait`.
 
 ```json
 {"action": "recover", "slice": "commands-1", "pr": 12,
@@ -348,18 +355,21 @@ not count again.
  "slice": "commands-1", "pr": 12}
 ```
 
-`wake` is when the keeper runs `nisse next` again, and `minutes` is
-how far off that is, rounded up. Under a working helper it is 15
-minutes after the helper's `started` or `recovered` entry, the
-keeper's first check-in (D41), and 50 once that is 5 minutes off or
-less, or the helper has been sent back since. It is 10 while checks run or have yet to start, and 5 while a
-helper with no slice in flight ends its turn. Two waits are for
-GitHub to catch up: up to 5 while its listing does not name a pull
-request opened a moment ago, and 1 while it has not said whether a
-green pull request can be merged. While usage is at a limit the wake
-is 5 minutes after it lifts, so that it falls outside the limit.
-`slice` is given when a slice is in flight, and `pr` once its pull
-request is found.
+`wake` is when the keeper runs `nisse next` again, and `minutes` is how
+far off that is, rounded up. Under a working helper it is 15 minutes
+after the helper's `started` or `recovered` entry, the keeper's first
+check-in (D41), and 50 once that is 5 minutes off or less, or the helper
+has been sent back since. It is 10 while checks run or have yet to
+start, and 5 while a helper with no slice in flight ends its turn. While
+a green push is held for its helper to end its turn it is 5 for the
+first 10 minutes after the push was logged, then 10, and never past the
+hour. A usage limit moves that wake as it does any other: nothing could
+start sooner. Two waits are for GitHub to catch up: up to 5 while its
+listing does not name a pull request opened a moment ago, and 1 while it
+has not said whether a green pull request can be merged. While usage is
+at a limit the wake is 5 minutes after it lifts, so that it falls
+outside the limit. `slice` is given when a slice is in flight, and `pr`
+once its pull request is found.
 
 ```json
 {"action": "close", "reason": "the helper of commands-1 reports that the task or the environment is broken: CI will not start",
@@ -447,31 +457,41 @@ right.
  "must_read": ["CLAUDE.md", "docs/modules/history.md", "docs/RULES.md"],
  "sources": ["docs/sources/first-plan.md#looking-back"], "set_by": [],
  "changed": [], "parked": {},
+ "design": {
+  "room": {"doc": {"used": 2349, "most": 24000, "unit": "bytes"},
+           "must_read": {"used": 5517, "most": 40000, "unit": "bytes"}},
+  "pattern": "docs/modules/store.md",
+  "linked": ["store", "commands", "look-back"], "told": [],
+  "said": [
+   {"file": "docs/modules/commands.md", "line": 27,
+    "text": "Not its purpose: reading or writing the file, which is `store`'s, or remembering when a change happened, which is `history`'s in phase 2."},
+   {"file": "docs/modules/look-back.md", "line": 26,
+    "text": "Not its purpose: trying the corners of `history`."}]},
  "acceptance": ["1. WHEN a count changes, ..."]}
 ```
 
 `commits` counts the commits of work on the branch, beyond its first
 one, and is null where the clone's history is too short to tell.
-`choices` is the run's setting, `park` or `decide`, and empty where
-no run's settings can be read. The lines for a person say what it
-means for a choice about what the user sees, and give a design
-slice no done-check: it builds nothing for one to prove yet.
-`must_read` names the files that are there. `sources` is the
-module's, for a design slice, and empty for any other. `acceptance`
-is every line under the module doc's Acceptance heading, as written:
-the lines for a person leave them out, and say where they are, when
-there are more than 30. For a fix the lines for a person give the
-defect line, and that its test fails without the fix; for a look,
-why the module is marked, by which landings, and what a look may
-change. `set_by` names those landings for a look, oldest first, and
-is empty for any other slice: the slice whose landing set the mark
-that main's module doc has now, and each since that named the module
-under `affects:` too. Each is found in main's own line of commits,
-the newest 30 that changed a module doc or the queue: a slice its
-module's list says landed there, a fix whose line left the queue, or
-else a look whose mark came off. A mark that no landing set, as
-start or adapt sets one, names none. Where those 30 do not reach back
-to where the mark was set, the lines for a person say so.
+`choices` is the run's setting, `park` or `decide`, and empty where no
+run's settings can be read. The lines for a person say what it means for
+a choice about what the user sees, and give a design slice no
+done-check: it builds nothing for one to prove yet. `must_read` names
+the files that are there. `sources` is the module's, for a design slice,
+and empty for any other. `acceptance` is every line under the module
+doc's Acceptance heading, as written: the lines for a person leave them
+out, and say where they are, when there are more than 30, or fewer where
+the brief would pass 42 lines. For a fix the lines for a person give the
+defect line, and that its test fails without the fix; for a look, why
+the module is marked, by which landings, and what a look may change.
+`set_by` names those landings for a look, oldest first, and is empty for
+any other slice: the slice whose landing set the mark that main's module
+doc has now, and each since that named the module under `affects:` too.
+Each is found in main's own line of commits, the newest 30 that changed
+a module doc or the queue: a slice its module's list says landed there,
+a fix whose line left the queue, or else a look whose mark came off. A
+mark that no landing set, as start or adapt sets one, names none. Where
+those 30 do not reach back to where the mark was set, the lines for a
+person say so.
 
 `changed` says, for a look, what each of those landings changed of
 the module's own files, as the docs had them then, oldest first:
@@ -487,6 +507,31 @@ change is the one from its first parent. `all` counts every path it
 changed, and `added` and `removed` are null for a file that is not
 text. The lines for a person name five files of each at the most,
 and say "none of them" for a landing that changed none.
+
+`design` is for a slice that designs, a look among them, and `{}` for
+any other. It is where the helper starts to read, and forbids it to
+read nothing:
+
+- `room`: what the module doc, and the must-read as a whole, hold now
+  and may hold at most, in the unit of the cap. The doc's open
+  questions are not counted, as the docs check does not count them.
+- `pattern`: the doc of one finished design to take the shape from,
+  for a whole design: of the same kind of part and still to be built
+  where there is one, and of those the middle one by size. Empty for a
+  look, and where no design is finished.
+- `linked`: the modules it depends on, then those that depend on it.
+- `said`: the sentences and table rows that name the module in the
+  other docs, those of the linked modules' first. The docs read are
+  those straight under `docs/`, but for the index and the settings, and
+  the other module docs. A doc in any other folder is not read.
+- `told`, for a look: for each landing in `set_by`, as `slice` and
+  `commit`, the lines naming the module that it put into the docs
+  (`new`) and took out of them (`gone`), each as in `said`. A request
+  that a landing dropped shows under `gone`.
+
+The lines for a person quote at most ten of each kind, each cut at 300
+characters. Where any are left out, all of them are in a file whose
+path is printed.
 
 `parked` is the newest parking of the slice that landed on main and
 kept work in hand out of main, and empty where none did. A parking
@@ -510,23 +555,23 @@ clone too short to reach the parking finds none.
 
 ## `nisse finish --json`
 
-`nisse finish`, for a helper on its slice's branch, once the slice
-is built. In turn, and stopping at the first that fails: what
-`nisse land` would refuse in the slice's diff, the project's quick
-check, its full check, the module's done-check, the docs and the
-review. For the docs it writes the slice as `landed` and the
-module's new state, sets `review: true` on each module that the
-slice's entry under Built names on an `affects:` line, writes the
-index and runs the docs check. A fix's line leaves `docs/QUEUE.md`
-and a look's mark comes off: that is how each says it has landed.
-For the review it asks for a record of the kit's reviewer, which
-the SubagentStop hook keeps: one that answered in this session, on
-a diff of this slice that had every file the helper's work now
-changes. Fixes to those files after it need no other. A garden
-slice is not reviewed. Then it measures the helper's work, commits
-everything, pushes the branch, writes what it found, the review and
-the figures into the pull request's body, and writes the `pr`
-entry.
+`nisse finish`, for a helper on its slice's branch, once the slice is
+built. In turn, and stopping at the first that fails: what `nisse land`
+would refuse in the slice's diff, the size of each doc as the slice
+would leave it (a doc over its cap fails as `docs`, before any check has
+run), the project's quick check, its full check, the module's
+done-check, the docs and the review. For the docs it writes the slice as
+`landed` and the module's new state, sets `review: true` on each module
+that the slice's entry under Built names on an `affects:` line, writes
+the index and runs the docs check. A fix's line leaves `docs/QUEUE.md`
+and a look's mark comes off: that is how each says it has landed. For
+the review it asks for a record of the kit's reviewer, which the
+SubagentStop hook keeps: one that answered in this session, on a diff of
+this slice that had every file the helper's work now changes. Fixes to
+those files after it need no other. A garden slice is not reviewed. Then
+it measures the helper's work, commits everything, pushes the branch,
+writes what it found, the review and the figures into the pull request's
+body, and writes the `pr` entry.
 
 ```json
 {"slice": "commands-1", "branch": "nisse/commands-1", "pr": 12,
@@ -588,17 +633,16 @@ entry before the `pr` entry.
              "output": "/tmp/nisse-session_02/full-check.txt"}]}
 ```
 
-A step that fails gives this, with exit code 1, and nothing is
-committed or pushed. Docs that fail their check are put back as they
-were, and so are the docs `finish` wrote when the review is wanting.
-`failed` is `rules`, `quick check`, `full check`, `done-check`,
-`docs` or `review`. `checks` holds the checks that
-were run, the failed one last. `times` counts that step's failures
-in a row, for this slice in this session: a pass sets it back. At
-the third the exit code is 2, `deferred` is true, and `stopped` and
-`fix` say to report it with `nisse blocked`, which defers the slice. From then on `finish` runs nothing in
-that session and gives `slice`, `branch`, `failed`, `deferred`,
-`stopped` and `fix`.
+A step that fails gives this, with exit code 1, and nothing is committed
+or pushed. Docs that fail their check are put back as they were, and so
+are the docs `finish` wrote when the review is wanting. `failed` is
+`rules`, `quick check`, `full check`, `done-check`, `docs` or `review`.
+`checks` holds the checks that were run, the failed one last. `times`
+counts that step's failures in a row, for this slice in this session: a
+pass sets it back. At the third the exit code is 2, `deferred` is true,
+and `stopped` and `fix` say to report it with `nisse blocked`, which
+defers the slice. From then on `finish` runs nothing in that session and
+gives `slice`, `branch`, `failed`, `deferred`, `stopped` and `fix`.
 
 The pull request's body keeps what `nisse open` wrote. Under the
 line `<!-- nisse finish -->` stands what the newest `finish` found:
@@ -669,10 +713,15 @@ run's median, for the analyst to weigh (D42):
 | `full_checks` | 8 runs |
 | `cold` | 1 |
 | `largest` | 50,000 characters, or a whole read of the largest module doc |
-| `per_line` | 10,000, or twice the median |
+| `per_line`, for a slice that does not design | 10,000, or twice the median |
+| `cost`, for a look | 2,500,000, or twice the median |
+| `cost`, for a whole design | 3,500,000, or twice the median |
 
+A slice that designs reads much and changes little, so it is held to
+its whole cost and not to its cost per changed line.
 `per_line` is held to twice the median of the project's slices of
-the same size once five of them are in the figures the run's body
+the same size, and `cost` to twice that of its looks or of its whole
+designs, once five of them are in the figures the run's body
 carries (see "The run issue"), and to the kit's ceiling until then.
 `largest` is held to no less than what a whole read of the
 project's largest module doc gives: its characters, and seven for
@@ -718,7 +767,8 @@ one and the newest hundred closed. It changes nothing.
             "proposals": "queue: store: ..."}],
  "publishing": false,
  "rows": [{"slice": "store-1", "run": 14, "module": "store",
-           "size": "S", "kind": "build", "pr": 12, "end": "landed",
+           "size": "S", "held": "S", "kind": "build", "pr": 12,
+           "end": "landed",
            "dollars": 2.1, "tokens": 600000, "lines": 140,
            "per_line": 4286, "measured": 1, "helpers": 1,
            "unpriced": 0, "first_pass": true, "cold": 0,
@@ -728,7 +778,8 @@ one and the newest hundred closed. It changes nothing.
 
 Each slice a log names is a row, in the order the log first names
 it. `kind` is the slice's kind, as its module's doc gives it, and
-empty for a slice the docs no longer name. `pr` is the newest pull
+empty for a slice the docs no longer name. `held` is what its cost is
+held to: `look` or `design`, or its size. `pr` is the newest pull
 request its log names. `end` is what became of it: `landed`,
 `deferred`, `parked` or `blocked`, by the newest such entry, and
 `open` while it is in flight. A slice that did not land is one that
@@ -759,7 +810,8 @@ the figures and the `flagged` entries. `medians` are the newest run's,
 as its close would carry them (see `nisse run close`). `ceilings`
 sets each ceiling beside the median of the figures of the runs it
 reports, one helper's newest to each (D42): the counter, its `size`
-for `per_line`, which has a ceiling to each size, the ceiling, as
+for `per_line`, which has a ceiling to each size, or its `kind`,
+`look` or `design`, for `cost`, the ceiling, as
 the newest run holds a helper to it, the median, and how many `over`
 it `of` how many gave the counter. A counter none gave is left out.
 `looks` gives each `reviewed` entry: what the analyst's look at a
@@ -1115,12 +1167,14 @@ fenced JSON block, the first in the body:
              "S": {"per_line": 4200, "slices": 3}}}
 ```
 
-`per_line` holds, by size, the cost per changed line of the
-project's newest landings, at most 25 of each, the newest last.
-`medians` gives each size's median of them. `nisse run open` copies
-both from the newest closed run: from its `closed` entry, or, for a
-run closed by hand, from its own body and its landings. Both are
-left out where no run has landed a measured slice.
+`per_line` holds, by size, the cost per changed line of the project's
+newest landings, at most 25 of each, the newest last. `cost` holds,
+under `look` and `design`, the whole cost of its newest slices that
+design, as many, and is left out where there are none, as in a run
+opened by the kit's 0.1.0. `medians` gives the median of each. `nisse
+run open` copies them from the newest closed run: from its `closed`
+entry, or, for a run closed by hand, from its own body and its landings.
+They are left out where no run has landed a measured slice.
 
 | Setting | Holds | A first run gets |
 |---|---|---|
@@ -1178,4 +1232,4 @@ are left to the JSON.
 | `taken` | `nisse run take`, and nothing else | `keeper`, the new one, and `from`, the one before |
 | `stop` | any of the owner's conversations, with `nisse log stop` | nothing |
 | `publishing` | the keeper, with `nisse log`, as it starts to publish at the close, so that a keeper that wakes again never publishes twice | nothing |
-| `closed` | `nisse run close`, and nothing else | `reason`, `per_line` and `medians` (see `nisse run close`); `proposals`, as `{"queue": [], "ask": []}`, where the analyst gave any; `published` where the keeper published; and `pr` where it opened one for what the run leaves behind it |
+| `closed` | `nisse run close`, and nothing else | `reason`, `per_line`, `cost` and `medians` (see `nisse run close`); `proposals`, as `{"queue": [], "ask": []}`, where the analyst gave any; `published` where the keeper published; and `pr` where it opened one for what the run leaves behind it |

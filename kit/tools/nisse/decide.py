@@ -30,6 +30,8 @@ CHECKS = 10         # While a pull request's checks run.
 UNCHECKED = 20      # A finished push with no check by then closes the run.
 LISTED = 5          # A pull request just opened is listed by then.
 TURN = 5            # While a helper with no slice ends its turn.
+HELD = 60           # A green push is held this long for a helper that is
+                    # still in its turn, and may push again.
 LIFTED = 5          # A wake at a usage limit comes this long after it
                     # lifts, so that it falls outside it (S8's fallback).
 # A slice gets its first helper's try and this many more in a run,
@@ -494,8 +496,10 @@ class Wake:
                                  **about)
             refused = self.github.refused(pull, one, checks["runs"], parks)
             if not refused:
-                return {"action": "land", **about, "commit": pull["head"],
-                        **({"parks": one.module} if parks else {})}
+                return self.held(logged, about) or {
+                    "action": "land", **about, "commit": pull["head"],
+                    **({"parks": one.module} if parks else {}),
+                    **self.unending(since)}
             why = (f"pull request {number} of {name} is green and may not "
                    f"land: {refused[0]}")
             wrong = lambda: (                               # noqa: E731
@@ -526,6 +530,29 @@ class Wake:
             return self.close(f"{why}, and it only parks {one.module}",
                               **about)
         return self.mend(pull, logged, about, one, since, why, wrong)
+
+    def held(self, logged, about):
+        """A green push whose helper is still in its turn is not landed
+        yet: it may be mending what a second review found, and a push
+        after the landing would be lost. One that has not ended its turn
+        in an hour is held no longer, but for a usage limit, which every
+        wait outlasts: nothing else could start before it lifts. Nothing
+        where none is held."""
+        left = self.left(logged, HELD)
+        if self.helper != "working" or left <= 0:
+            return None
+        return self.wait(
+            f"pull request {about['pr']} is green, and the helper of "
+            f"{about['slice']} is still in its turn", min(
+                TURN if HELD - left < CHECKS else CHECKS, math.ceil(left)),
+            **about)
+
+    def unending(self, since):
+        """A helper still in its turn as its push lands is interrupted
+        first, so that it builds no more on what has landed."""
+        session = self.helper_of(since)
+        return {"interrupt": session} if self.helper == "working" \
+            and session else {}
 
     def rerun(self, pull, logged, about, since, runs):
         """A red run on work that passed its checks where it was built

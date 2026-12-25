@@ -63,7 +63,9 @@ And for the whole run:
 - `ceilings`: each ceiling beside the median of that figure over
   the run's helpers, one helper's newest figures to each, and how
   many of them passed it (`over`) of how many gave it (`of`). For
-  `per_line` there is one to a size.
+  `per_line` there is one to a size, and for `cost` one to a `look`
+  and one to a whole `design`: a slice that designs is held to its
+  whole cost, never to its cost per line.
 
 Read nothing else: no record, no file, no pull request. Think about
 what went wrong for efficiency, why, and whether it will go wrong

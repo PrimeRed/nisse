@@ -60,8 +60,9 @@ its cap is said once, on the largest of its three parts. Everything
 else is reached through a module's Map when the work needs it.
 
 The sizes in the table are caps, and a project names its own under
-`limits` (see Interface). A KB is 1000 bytes. A doc at nine tenths
-of its cap brings a warning, and one over it fails the docs check.
+`limits` (see Interface). A KB is 1000 bytes, and the check
+says a size and its cap in bytes. A doc at nine tenths of its cap
+brings a warning, and one over it fails the docs check.
 No cap counts the questions of a module doc's Open questions, each
 from its heading on, so a question for the owner, and the answer
 under it, are never stopped by a doc's size.
